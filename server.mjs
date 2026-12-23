@@ -558,6 +558,7 @@ export function createGameServer({ log = console.log, busSpeed = 13, busDwellMs 
         }
         if (!a.inventory.fish || typeof a.inventory.fish !== 'object') a.inventory.fish = {};
         if (!a.inventory.ores || typeof a.inventory.ores !== 'object') a.inventory.ores = {};
+        if (typeof a.renameUsed !== 'boolean') { a.renameUsed = false; migrated = true; } // 体验包：老账号补一次免费改名
         const tools = sanitizeTools(a.inventory.tools);
         if (JSON.stringify(a.inventory.tools) !== JSON.stringify(tools)) {
           a.inventory.tools = tools; migrated = true;
@@ -680,7 +681,7 @@ export function createGameServer({ log = console.log, busSpeed = 13, busDwellMs 
     const team = a.teamId ? world.teams.get(a.teamId) : null;
     const isGM = isGMUsername(a.username);
     return { account: { id: a.id, uid: a.uid ?? null, username: a.username,
-        displayName: a.displayName, isGM }, isGM,
+        displayName: a.displayName, renameUsed: !!a.renameUsed, isGM }, isGM,
       friends: fs2.friends, requestsIn: fs2.requestsIn,
       team: team ? teamStateFor(team).team : null };
   }
@@ -751,7 +752,7 @@ export function createGameServer({ log = console.log, busSpeed = 13, busDwellMs 
     const isGM = isGMUsername(a.username);
     conn.send({ type: 'auth_ok', ...issueToken(a), isGM,
       account: { id: a.id, uid: a.uid ?? null, username: a.username,
-        displayName: a.displayName, isGM,
+        displayName: a.displayName, renameUsed: !!a.renameUsed, isGM,
         inventory: { ...a.inventory, tools: sanitizeTools(a.inventory && a.inventory.tools),
           coins: a.coins | 0 }, coins: a.coins | 0,
         position: a.position }, ...extra });
@@ -785,6 +786,7 @@ export function createGameServer({ log = console.log, busSpeed = 13, busDwellMs 
                      ores: sanitizeCounts(null, Object.keys(ORE_HP)), tools: {} },
         position: { x: 0, z: 0, heading: Math.PI },
         friends: [], friendRequestsIn: [], teamId: null, sessions: [], bannedUntil: 0,
+        renameUsed: false, // 每账号一次免费改名（新老账号一致）
         coins: COIN_START };
       world.accounts.set(un, a);
       saveDataNow();
@@ -1105,6 +1107,42 @@ export function createGameServer({ log = console.log, busSpeed = 13, busDwellMs 
     log(`[maodou] ${player.id}「${player.name}」在 ${BUS_STOPS[stopIndex][1]} 站下车`);
   }
 
+
+  /* ---- 体验包：一次免费改名（账号专属，服务端权威） ----
+     规则：每账号（含老账号迁移补发）一次免费改名；昵称 1~12 字、敏感词拒绝、
+     与他人昵称/用户名不重名（大小写不敏感）；同名不消耗次数；改后广播
+     player_rename 并刷新好友/队伍状态与地块主人名。 */
+  function handleRename(player, msg) {
+    const reject = reason => player.conn.send({ type: 'rename_rejected', reason });
+    const a = accountOf(player);
+    if (!a) return reject('need_account'); // 访客不可改名
+    if (a.renameUsed) return reject('rename_used');
+    const name = String(msg.displayName || '').replace(/\s+/g, ' ').trim();
+    if (!name || [...name].length > 12 || /[\u0000-\u001f\u007f]/.test(name))
+      return reject('bad_name');
+    if (filterChat(name) !== name) return reject('bad_name'); // 敏感词
+    if (name === a.displayName) return reject('same_name');
+    const lower = name.toLowerCase();
+    for (const other of world.accounts.values()) {
+      if (other === a) continue;
+      if (String(other.displayName || '').toLowerCase() === lower ||
+          String(other.username || '').toLowerCase() === lower)
+        return reject('name_taken');
+    }
+    const oldName = a.displayName;
+    a.displayName = name; a.renameUsed = true; player.name = name;
+    for (const lease of world.plots.values())
+      if (lease.ownerLower === player.usernameLower) lease.ownerName = name;
+    saveDataNow();
+    player.conn.send({ type: 'rename_ok', displayName: name, renameUsed: true });
+    broadcast({ type: 'player_rename', id: player.id, uid: player.uid ?? null,
+      username: player.username, displayName: name }, player.id);
+    // 好友/队友列表里的昵称同步刷新（含自己）
+    pushFriendState(player.usernameLower);
+    for (const un of a.friends || []) pushFriendState(un);
+    if (player.teamId) pushTeamState(world.teams.get(player.teamId));
+    log(`[maodou] 账号 ${a.id} 改名「${oldName}」->「${name}」`);
+  }
 
   /* ---- 三期：世界聊天（world/team/friend 私聊，服务端过滤+限速） ---- */
   function handleChat(player, msg) {
@@ -1948,6 +1986,7 @@ export function createGameServer({ log = console.log, busSpeed = 13, busDwellMs 
       case 'bus_alight': handleBusAlight(player); break;
       case 'bike_dismount': handleBikeDismount(player, msg); break;
       case 'chat': handleChat(player, msg); break;
+      case 'rename': handleRename(player, msg); break;
       case 'friend_search': case 'friend_request': case 'friend_respond':
       case 'friend_list': case 'friend_remove': handleFriend(player, msg); break;
       case 'team_create': case 'team_invite': case 'team_respond':
