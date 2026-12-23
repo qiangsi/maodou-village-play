@@ -1,4 +1,4 @@
-// 毛豆村 · 联机服务端（一期砍树/单车 + 二期钓鱼/挖矿 + 公交车 + 三期社交 + 四期经济，零依赖，Node >= 18）
+// 毛豆村 · 联机服务端（一至五期：采集/公交/社交/经济/租地盖房，零依赖，Node >= 18）
 // 手写 RFC6455 WebSocket（握手/帧编解码/分片/ping-pong/close），不装任何包，
 // 方便直接拷到云服务器 `node server.mjs` 运行。
 //
@@ -107,6 +107,48 @@ const toolsSummary = p => ({
   stone_axe: !!(p && p.tools && p.tools.stone_axe > 0),
   stone_pick: !!(p && p.tools && p.tools.stone_pick > 0),
 });
+
+/* ================= 五期：租地盖房 =================
+   24 块 16×16 米宅基地环绕乔村出生点（中心距出生点 56~103 米），
+   选址实测避开道路（地块边缘距路中心线 ≥9.9 米）、真实建筑、浍河、
+   出生点/公交站/工作台/收购站；客户端同常量硬编码，并排除程序化民房/树木压地。
+   规则（界面明示）：200 豆币租 7 天、一人限租 1 块、续租每次 +7 天
+   （到期时间最多提前续到 28 天后）、提前退租不退租金、到期自动释放并清除建筑。
+   建造：2 米网格（8×8 格）、主人或同队队友可建/拆、材料服务端扣、
+   拆除返还一半材料（向下取整）给地块主人、每块建筑上限 200 件。
+   访客只能看，租地/建造账号专属（need_account）。租约与建筑持久化。 */
+const PLOT_SIZE = 16, PLOT_CELL = 2, PLOT_GRID = 8;
+const PLOTS = [
+  [-40,-40],[-40,40],[40,40],[50,-30],[-60,0],[0,-60],[60,0],[-20,60],
+  [-70,-30],[-70,30],[-30,-70],[30,70],[70,30],[80,-20],[-60,-60],[-60,60],
+  [60,-60],[60,60],[-40,80],[-90,0],[0,-90],[-10,90],[90,10],[-90,-50],
+].map(([x,z],i)=>({ id:'plot-'+(i+1), n:i+1, x, z, size:PLOT_SIZE }));
+const PLOT_BY_ID = new Map(PLOTS.map(pl=>[pl.id,pl]));
+const PLOT_RENT_COINS = 200;
+const PLOT_RENT_MS = 7*24*3600*1000;
+const PLOT_MAX_AHEAD_MS = 28*24*3600*1000; // 续租上限：到期最多到 28 天后
+const PLOT_MAX_BUILDINGS = 200;
+const PLOT_RENT_RANGE = 14;   // 租/续/退：玩家到地块矩形距离（米）
+const PLOT_BUILD_RANGE = 10;  // 建/拆：玩家到地块矩形距离（米）
+// 建造件：group=同格同层占用槽；cost 只收木头/石头（与采集经济挂钩）
+const BUILD_PIECES = {
+  foundation:{ group:'base',      cost:{ wood:2, stone:2 } },
+  floor:     { group:'base',      cost:{ wood:3 } },
+  wall:      { group:'structure', cost:{ wood:4 } },
+  door_wall: { group:'structure', cost:{ wood:5 } },
+  window_wall:{ group:'structure',cost:{ wood:3, stone:1 } },
+  fence:     { group:'structure', cost:{ wood:2 } },
+  roof:      { group:'top',       cost:{ wood:6, stone:1 } },
+  campfire:  { group:'decor',     cost:{ wood:3, stone:2 } },
+  chest:     { group:'decor',     cost:{ wood:5, stone:1 } },
+  table:     { group:'decor',     cost:{ wood:3 } },
+};
+const BUILD_PIECE_IDS = Object.keys(BUILD_PIECES);
+function plotRectDist(px,pz,plot){
+  const dx=Math.max(Math.abs(px-plot.x)-plot.size/2,0);
+  const dz=Math.max(Math.abs(pz-plot.z)-plot.size/2,0);
+  return Math.hypot(dx,dz);
+}
 
 /* ================= 三期社交：账号/聊天/好友/组队 =================
    账号密码 scrypt 哈希存储（禁止明文、禁止回传/打日志）；会话 token 只存哈希；
@@ -391,6 +433,8 @@ export function createWorld() {
     nextListingSeq: 1,
     nextTradeSeq: 1,
     nextUid: 10001,       // 数字用户ID分配器（持久化，老账号迁移补发）
+    plots: new Map(),     // plotId -> 租约 {ownerLower,ownerName,uid,rentedAt,expiresAt,buildings[]}（持久化）
+    nextBuildingSeq: 1,
     gmAudit: [],          // GM 操作审计（持久化，封顶 500）
     nextAccountSeq: 1,
     nextTeamSeq: 1,
@@ -421,6 +465,10 @@ export function createGameServer({ log = console.log, busSpeed = 13, busDwellMs 
     path.join(path.dirname(fileURLToPath(import.meta.url)), 'maodou-data.json'),
   adminToken = process.env.MAODOU_ADMIN_TOKEN || '',
   gmUsers = process.env.MAODOU_GM_USERS || '',
+  // 租地参数可由环境变量覆盖（自检用短租期/低租金/小上限；生产默认 200豆币/7天/200件）
+  plotRentCoins = Number(process.env.MAODOU_PLOT_RENT_COINS) || PLOT_RENT_COINS,
+  plotRentMs = Number(process.env.MAODOU_PLOT_RENT_MS) || PLOT_RENT_MS,
+  plotMaxBuildings = Number(process.env.MAODOU_PLOT_MAX_BUILDINGS) || PLOT_MAX_BUILDINGS,
   tokenTtlMs = TOKEN_TTL_MS } = {}) {
   // GM 名单只来自环境变量 MAODOU_GM_USERS（逗号分隔用户名），代码不写死任何账号
   const gmUserSet = new Set(
@@ -477,6 +525,29 @@ export function createGameServer({ log = console.log, busSpeed = 13, busDwellMs 
         if (n >= world.nextListingSeq) world.nextListingSeq = n + 1;
       }
       world.economyLog = Array.isArray(d.economyLog) ? d.economyLog.slice(-500) : [];
+      // 五期租约载入：只认已知地块/建造件/网格范围，坏数据丢弃不崩服
+      for (const [pid, lease] of Object.entries(d.plots || {})) {
+        if (!PLOT_BY_ID.has(pid) || !lease || typeof lease.ownerLower !== 'string') continue;
+        const buildings = [];
+        for (const b of Array.isArray(lease.buildings) ? lease.buildings : []) {
+          if (!b || !BUILD_PIECES[b.type]) continue;
+          if (![b.gx,b.gz].every(v=>Number.isInteger(v)&&v>=0&&v<PLOT_GRID)) continue;
+          buildings.push({ id:String(b.id||('b'+(world.nextBuildingSeq++))),
+            type:b.type, gx:b.gx, gz:b.gz,
+            rot:Number.isInteger(b.rot)?((b.rot%4)+4)%4:0,
+            level:b.level===1?1:0, by:String(b.by||lease.ownerLower) });
+          const bn = parseInt(String(b.id).replace(/\D/g,''),10);
+          if (bn >= world.nextBuildingSeq) world.nextBuildingSeq = bn + 1;
+        }
+        world.plots.set(pid, { ownerLower:lease.ownerLower,
+          ownerName:String(lease.ownerName||lease.ownerLower),
+          uid:Number.isInteger(lease.uid)?lease.uid:null,
+          rentedAt:finite(lease.rentedAt)?lease.rentedAt:Date.now(),
+          expiresAt:finite(lease.expiresAt)?lease.expiresAt:0,
+          buildings:buildings.slice(0, plotMaxBuildings) });
+      }
+      if (Number.isInteger(d.nextBuildingSeq) && d.nextBuildingSeq > world.nextBuildingSeq)
+        world.nextBuildingSeq = d.nextBuildingSeq;
       world.gmAudit = Array.isArray(d.gmAudit) ? d.gmAudit.slice(-500) : [];
       // 老账号迁移：补初始豆币一次、补 tools、补数字 uid（按 createdAt，无则用户名顺序）
       let migrated = false;
@@ -524,6 +595,8 @@ export function createGameServer({ log = console.log, busSpeed = 13, busDwellMs 
         listings: Object.fromEntries(world.listings),
         economyLog: world.economyLog.slice(-500),
         nextUid: world.nextUid,
+        plots: Object.fromEntries(world.plots),
+        nextBuildingSeq: world.nextBuildingSeq,
         gmAudit: world.gmAudit.slice(-500) };
       const tmp = dataFile + '.tmp';
       fs.writeFileSync(tmp, JSON.stringify(data), { mode: 0o600 });
@@ -798,6 +871,7 @@ export function createGameServer({ log = console.log, busSpeed = 13, busDwellMs 
       economy: { coins: player.coins, prices: SELL_PRICES, shop: SHOP,
         feeRate: MARKET_FEE_RATE, coinStart: COIN_START },
       workbench: WORKBENCH, recipes: RECIPES,
+      land: (expirePlots(), landSnapshot()), // 五期地块/租约/建筑快照（旧客户端忽略）
       x: player.x, z: player.z, heading: player.heading, // 账号玩家以服务端位置为准
     });
     if (account) { // 通知好友/队友我上线了
@@ -1570,6 +1644,149 @@ export function createGameServer({ log = console.log, busSpeed = 13, busDwellMs 
     broadcast({ type: 'player_tools', id: player.id, tools: toolsSummary(player) });
   }
 
+
+  /* ---- 五期：租地盖房（服务端权威；访客 need_account） ---- */
+  function publicPlot(plot) {
+    const lease = world.plots.get(plot.id);
+    return { id:plot.id, n:plot.n, x:plot.x, z:plot.z, size:plot.size,
+      owner:lease?lease.ownerLower:null,
+      ownerName:lease?lease.ownerName:null,
+      uid:lease?(lease.uid??null):null,
+      rentedAt:lease?lease.rentedAt:null,
+      expiresAt:lease?lease.expiresAt:null,
+      buildings:lease?lease.buildings.map(b=>({...b})):[] };
+  }
+  function landSnapshot() {
+    return { rentCoins:plotRentCoins, rentMs:plotRentMs, rentDays:plotRentMs/86400000,
+      plotSize:PLOT_SIZE, cell:PLOT_CELL, grid:PLOT_GRID,
+      maxBuildings:plotMaxBuildings,
+      pieces:Object.fromEntries(BUILD_PIECE_IDS.map(id=>[id,
+        { group:BUILD_PIECES[id].group, cost:{...BUILD_PIECES[id].cost} }])),
+      plots:PLOTS.map(publicPlot) };
+  }
+  function expirePlots(now = Date.now()) {
+    let changed = false;
+    for (const [pid, lease] of [...world.plots.entries()]) {
+      if (lease.expiresAt > now) continue;
+      world.plots.delete(pid); changed = true; // 到期释放并清除建筑，不退租金
+      broadcast({ type:'plot_update', action:'expired',
+        plot:publicPlot(PLOT_BY_ID.get(pid)) });
+      log(`[maodou] 地块 ${pid} 到期释放（原主人 ${lease.ownerLower}，建筑清除）`);
+    }
+    if (changed) saveDataNow();
+    return changed;
+  }
+  function myPlotId(usernameLower) {
+    for (const [pid, lease] of world.plots)
+      if (lease.ownerLower === usernameLower) return pid;
+    return null;
+  }
+  function canBuildOn(player, lease) {
+    if (!lease || !player.usernameLower) return false;
+    if (lease.ownerLower === player.usernameLower) return true;
+    const ownerAcc = world.accounts.get(lease.ownerLower);
+    return !!(ownerAcc && ownerAcc.teamId && player.teamId &&
+      player.teamId === ownerAcc.teamId); // 同队队友可建/拆
+  }
+  function handleLand(player, msg) {
+    const reject = reason => player.conn.send(
+      { type:'land_rejected', action:msg.type, plotId:msg.plotId||null, reason });
+    const a = accountOf(player);
+    if (!a) return reject('need_account');
+    expirePlots();
+    const plot = PLOT_BY_ID.get(String(msg.plotId || ''));
+    if (!plot) return reject('unknown_plot');
+    const lease = world.plots.get(plot.id);
+    const me = player.usernameLower;
+    const near = range => plotRectDist(player.x, player.z, plot) <= range;
+    const done = (action, extra = {}) => {
+      broadcast({ type:'plot_update', action, plot:publicPlot(plot), by:me });
+      player.conn.send({ type:'land_result', action, plot:publicPlot(plot), ...extra });
+      saveDataNow();
+    };
+    if (msg.type === 'plot_rent') {
+      if (lease) return reject('plot_taken');
+      if (myPlotId(me)) return reject('already_have_plot'); // 一人限租 1 块
+      if (!near(PLOT_RENT_RANGE)) return reject('too_far');
+      if (player.coins < plotRentCoins) return reject('not_enough_coins');
+      player.coins -= plotRentCoins;
+      world.plots.set(plot.id, { ownerLower:me, ownerName:a.displayName,
+        uid:a.uid ?? null, rentedAt:Date.now(),
+        expiresAt:Date.now() + plotRentMs, buildings:[] });
+      logEconomy({ kind:'plot_rent', user:me, plot:plot.id, coins:plotRentCoins });
+      pushInventory(player); persistPlayer(player);
+      log(`[maodou] ${me} 租下地块 ${plot.id}（${plotRentCoins} 豆币）`);
+      return done('rent');
+    }
+    if (msg.type === 'plot_renew') {
+      if (!lease) return reject('plot_free');
+      if (lease.ownerLower !== me) return reject('not_owner');
+      if (!near(PLOT_RENT_RANGE)) return reject('too_far');
+      if (lease.expiresAt + plotRentMs > Date.now() + PLOT_MAX_AHEAD_MS)
+        return reject('renew_too_far_ahead');
+      if (player.coins < plotRentCoins) return reject('not_enough_coins');
+      player.coins -= plotRentCoins;
+      lease.expiresAt += plotRentMs;
+      logEconomy({ kind:'plot_renew', user:me, plot:plot.id, coins:plotRentCoins });
+      pushInventory(player); persistPlayer(player);
+      return done('renew');
+    }
+    if (msg.type === 'plot_release') {
+      if (!lease) return reject('plot_free');
+      if (lease.ownerLower !== me) return reject('not_owner');
+      if (!near(PLOT_RENT_RANGE)) return reject('too_far');
+      world.plots.delete(plot.id); // 提前退租不退租金、建筑清除（界面明示）
+      logEconomy({ kind:'plot_release', user:me, plot:plot.id });
+      return done('release');
+    }
+    if (msg.type === 'build_place') {
+      const piece = BUILD_PIECES[msg.piece];
+      if (!piece) return reject('unknown_piece');
+      if (!lease) return reject('plot_free');
+      if (!canBuildOn(player, lease)) return reject('not_owner');
+      if (!near(PLOT_BUILD_RANGE)) return reject('too_far');
+      const { gx, gz } = msg;
+      if (![gx,gz].every(v=>Number.isInteger(v)&&v>=0&&v<PLOT_GRID))
+        return reject('bad_grid');
+      const rot = Number.isInteger(msg.rot) ? ((msg.rot%4)+4)%4 : 0;
+      const level = (piece.group==='structure'||piece.group==='top') && msg.level===1 ? 1 : 0;
+      if (lease.buildings.length >= plotMaxBuildings) return reject('too_many_buildings');
+      const clash = lease.buildings.some(b => b.gx===gx && b.gz===gz &&
+        b.level===level && BUILD_PIECES[b.type].group===piece.group);
+      if (clash) return reject('cell_occupied');
+      const costWood = piece.cost.wood|0, costStone = piece.cost.stone|0;
+      if (player.wood < costWood || (player.ores.stone|0) < costStone)
+        return reject('not_enough_materials');
+      player.wood -= costWood; player.ores.stone -= costStone;
+      const building = { id:'b'+(world.nextBuildingSeq++), type:msg.piece,
+        gx, gz, rot, level, by:me };
+      lease.buildings.push(building);
+      pushInventory(player); persistPlayer(player);
+      return done('build', { building });
+    }
+    if (msg.type === 'build_remove') {
+      if (!lease) return reject('plot_free');
+      if (!canBuildOn(player, lease)) return reject('not_owner');
+      if (!near(PLOT_BUILD_RANGE)) return reject('too_far');
+      const idx = lease.buildings.findIndex(b => b.id === String(msg.buildingId||''));
+      if (idx < 0) return reject('unknown_building');
+      const [removed] = lease.buildings.splice(idx, 1);
+      const cost = BUILD_PIECES[removed.type].cost;
+      const refund = { wood:Math.floor((cost.wood|0)/2),
+                       stone:Math.floor((cost.stone|0)/2) };
+      // 返还一半材料给地块主人（队友拆也不进自己口袋，防搬空）
+      const view = accountInvView(lease.ownerLower);
+      if (view) {
+        if (!view.inv.ores) view.inv.ores = {};
+        view.inv.wood = Math.min(ITEM_MAX, (view.inv.wood|0) + refund.wood);
+        view.inv.ores.stone = Math.min(ITEM_MAX, (view.inv.ores.stone|0) + refund.stone);
+        if (view.online) { pushInventory(view.online); persistPlayer(view.online); }
+      }
+      return done('demolish', { building:removed, refund });
+    }
+    return reject('unknown_action');
+  }
+
   /* ---- GM 后台（名单只认环境变量 MAODOU_GM_USERS，访客/非GM一律 not_gm） ----
      审计落盘 data.gmAudit（封顶 500）；封禁复用现有 bannedUntil 机制；
      MAODOU_ADMIN_TOKEN 接口（handleAdmin）保留不变。 */
@@ -1579,7 +1796,8 @@ export function createGameServer({ log = console.log, busSpeed = 13, busDwellMs 
         playerId: pl.id, uid: pl.uid ?? null, username: pl.username || null,
         name: pl.name, x: Math.round(pl.x * 10) / 10, z: Math.round(pl.z * 10) / 10,
         isGuest: !pl.usernameLower })),
-      reports: world.reports.slice(-100) };
+      reports: world.reports.slice(-100),
+      plots: (expirePlots(), PLOTS.map(publicPlot)) };
   }
   function auditGM(player, action, target, detail) {
     world.gmAudit.push({ ts: Date.now(), gm: player.username, action,
@@ -1681,6 +1899,21 @@ export function createGameServer({ log = console.log, busSpeed = 13, busDwellMs 
         { username: target.username, uid: target.uid ?? null,
           coins: view.coinsObj.coins | 0, item, qty: grantedQty });
     }
+    if (msg.type === 'gm_clear_plot') {
+      expirePlots();
+      const plot = PLOT_BY_ID.get(String(msg.plotId || ''));
+      if (!plot) return result('clear_plot', false, 'unknown_plot');
+      const lease = world.plots.get(plot.id);
+      if (!lease) return result('clear_plot', false, 'plot_free');
+      const n = lease.buildings.length;
+      lease.buildings = []; // 只清建筑，租约保留
+      auditGM(player, 'clear_plot', plot.id,
+        `owner=${lease.ownerLower} buildings=${n}`);
+      broadcast({ type:'plot_update', action:'gm_clear', plot:publicPlot(plot) });
+      saveDataNow();
+      return result('clear_plot', true, `cleared ${n} buildings on ${plot.id}`,
+        { plotId:plot.id, cleared:n });
+    }
     if (msg.type === 'gm_announce') {
       const text = filterChat(String(msg.text || '').replace(/\s+/g, ' ').trim().slice(0, 200));
       if (!text) return result('announce', false, 'empty');
@@ -1708,6 +1941,8 @@ export function createGameServer({ log = console.log, busSpeed = 13, busDwellMs 
       case 'fish_cancel': player.fishing = null; break;
       case 'mine': handleMine(player, msg); break;
       case 'craft': handleCraft(player, msg); break;
+      case 'plot_rent': case 'plot_renew': case 'plot_release':
+      case 'build_place': case 'build_remove': handleLand(player, msg); break;
       case 'bike_mount': handleBikeMount(player, msg); break;
       case 'bus_board': handleBusBoard(player, msg); break;
       case 'bus_alight': handleBusAlight(player); break;
@@ -1805,6 +2040,7 @@ export function createGameServer({ log = console.log, busSpeed = 13, busDwellMs 
     if (tickCount % 50 === 0)
       for (const p of world.players.values()) if (p.usernameLower) persistPlayer(p);
     if (tickCount % 300 === 0) expireListings(); // 每 30 秒巡检交易行过期挂单
+    if (tickCount % 100 === 0) expirePlots();    // 每 10 秒巡检地块到期
     if (dirtyMoves.size) {
       for (const m of dirtyMoves.values()) broadcast(m, m.id, m.group);
       dirtyMoves = new Map();

@@ -173,6 +173,40 @@
   #craftPanel button.craftGo:disabled{background:#666;opacity:.55;cursor:not-allowed}
   #craftClose{float:right;background:transparent;border:none;color:#fff;font-size:18px;cursor:pointer}
   #touchBtns button.held{background:rgba(232,163,61,.95)}
+  /* 五期：租地盖房 */
+  #landBtn{cursor:pointer;text-decoration:underline}
+  #landPanel{position:fixed;right:14px;bottom:14px;z-index:11;width:min(430px,94vw);
+    max-height:min(78vh,680px);display:none;flex-direction:column;box-sizing:border-box}
+  #landPanel h3{margin:0 0 8px;font-size:17px}
+  #landPanel .note{font-size:12px;opacity:.88;line-height:1.55}
+  #landList{overflow-y:auto;font-size:14px;line-height:1.65;min-height:80px}
+  #landList .plotRow{padding:5px 8px;border-radius:8px;cursor:pointer;border:1px solid transparent}
+  #landList .plotRow:hover{background:rgba(255,255,255,.12)}
+  #landList .plotRow.sel{background:rgba(232,163,61,.4);border-color:rgba(255,255,255,.4)}
+  #landList .free{color:#9fe8a8} #landList .mine{color:#ffd76a} #landList .taken{opacity:.75}
+  #landDetail{border-top:1px solid rgba(255,255,255,.25);padding-top:9px;margin-top:8px;
+    font-size:14px;line-height:1.65}
+  #landDetail .row2{display:flex;gap:6px;flex-wrap:wrap;margin-top:7px}
+  #landPanel .act,#buildBar .act{padding:7px 14px;border:none;border-radius:8px;
+    background:#e8a33d;color:#fff;cursor:pointer;font-size:14px}
+  #landPanel .act.alt,#buildBar .act.alt{background:#3a7bd5}
+  #landPanel .act.danger{background:#c23b2e}
+  #landPanel .act:disabled,#buildBar .act:disabled{background:#666;opacity:.55;cursor:not-allowed}
+  #buildBar{position:fixed;left:50%;bottom:16px;transform:translateX(-50%);z-index:11;
+    width:min(640px,96vw);display:none;box-sizing:border-box}
+  #buildBar h3{margin:0 0 8px;font-size:16px}
+  #pieceGrid{display:grid;grid-template-columns:repeat(5,1fr);gap:6px}
+  #pieceGrid button{padding:8px 2px;border:2px solid rgba(255,255,255,.35);border-radius:10px;
+    background:rgba(255,255,255,.08);color:inherit;cursor:pointer;font-size:13px;line-height:1.45}
+  #pieceGrid button.on{border-color:#e8a33d;background:rgba(232,163,61,.45)}
+  #pieceGrid button:disabled{opacity:.45;cursor:not-allowed}
+  #buildCtl{display:flex;gap:6px;flex-wrap:wrap;margin-top:9px;align-items:center}
+  #buildHint{font-size:12px;opacity:.88;margin-top:7px;line-height:1.5}
+  @media (max-width:820px){
+    #landPanel{right:3vw;bottom:96px;width:94vw;max-height:62vh}
+    #buildBar{bottom:96px;max-height:56vh;overflow-y:auto}
+    #pieceGrid{grid-template-columns:repeat(3,1fr)}
+  }
   @media (max-width:820px){
     #gm{left:3vw;bottom:96px;width:94vw;max-height:62vh}
     #craftBtn{bottom:196px}
@@ -236,7 +270,7 @@
   <div class="row"><b id="hudName"></b> · <span id="hudPlace">乔村</span></div>
   <div class="row">🪵 <span id="t-wood">木材</span> × <b id="woodCount">0</b> · 🎣 <b id="fishCount">0</b> · ⛏ <b id="oreCount">0</b> · 🫘 <b id="coinCount">0</b></div>
   <div class="row" id="toolHud" style="font-size:13px;opacity:.95"></div>
-  <div class="row"><span id="mapBtn">🗺 <span id="t-map">大地图 (M)</span></span> · <span id="bagBtn">🎒 <span id="t-bag">背包 (B)</span></span> · <span id="socialBtn">💬 <span id="t-social">社交</span></span> · <span id="marketBtn">🛒 <span id="t-market">交易行</span></span> <span id="gmBtn">🛡 <span id="t-gm">GM后台</span></span></div>
+  <div class="row"><span id="mapBtn">🗺 <span id="t-map">大地图 (M)</span></span> · <span id="bagBtn">🎒 <span id="t-bag">背包 (B)</span></span> · <span id="socialBtn">💬 <span id="t-social">社交</span></span> · <span id="marketBtn">🛒 <span id="t-market">交易行</span></span> <span id="landBtn">🏡 <span id="t-land">租地盖房</span></span> <span id="gmBtn">🛡 <span id="t-gm">GM后台</span></span></div>
   <div class="row" id="hudKeys" style="opacity:.85;font-size:13px"></div>
   <div class="row" id="netState" style="font-size:12px;opacity:.9"></div>
   <div class="row" style="font-size:12px;opacity:.85"><span id="saveState"></span> · <a href="#" id="resetSave" style="color:inherit"></a></div>
@@ -335,7 +369,27 @@
   </div>
   <div class="row2"><input id="gmAnnounceText" maxlength="200" style="flex:1" placeholder="公告内容…">
     <button class="act" id="gmAnnounceBtn">发送公告</button></div>
+  <h4 id="t-gmPlots">地块</h4><div class="list" id="gmPlotList"></div>
   <h4 id="t-gmReports">举报列表</h4><div class="list" id="gmReportList"></div>
+</div>
+<div id="landPanel" class="panel">
+  <h3><span id="t-landTitle">🏡 宅基地</span>
+    <button class="act danger" id="landClose" style="float:right">✕</button></h3>
+  <div class="note" id="landRule"></div>
+  <div id="landList"></div>
+  <div id="landDetail"></div>
+</div>
+<div id="buildBar" class="panel">
+  <h3><span id="t-buildTitle">🔨 建造</span>
+    <button class="act danger" id="buildClose" style="float:right">✕</button></h3>
+  <div id="pieceGrid"></div>
+  <div id="buildCtl">
+    <button class="act alt" id="buildRotate">↻ 旋转 (R)</button>
+    <button class="act alt" id="buildLevel">层：1</button>
+    <button class="act" id="buildPlace">放置 (V)</button>
+    <button class="act danger" id="buildDemolish">拆除 (X)</button>
+  </div>
+  <div id="buildHint"></div>
 </div>
 <div id="touchUI">
   <div id="joyBase"><div id="joyKnob"></div></div>
@@ -380,11 +434,12 @@ const I18N = {
     busStopHint:'🚌 {stop}站 · 下一班约 {s} 秒 · 票价 2 木头全程',busStopLabel:'公交站',
     busFare:'票价 2 木头 · 全程票',busRoute:'毛豆村公交',
     social:'社交',chat:'聊天',friends:'好友',team:'组队',chanWorld:'世界',chanTeam:'队伍',chanFriend:'私聊',chatPh:'说点什么…',send:'发送',acctUser:'账号（3-16位）',acctPass:'密码（至少6位）',acctLogin:'账号登录',acctRegister:'注册账号',acctHint:'账号登录可云存背包/位置、加好友组队；上方按钮为访客进入',acctSoloHint:'单机模式只能访客进入；联机链接打开后可注册/登录账号',acctNeedFields:'请填账号和密码',acctOk:'登录成功，欢迎回来 {name}',acctRegistered:'注册成功，已登录',acctErr:'账号操作失败：{r}',sessionExpired:'登录已过期，已以访客进入',guestSocial:'访客只能看世界聊天；注册账号后可发言、加好友组队',chatTooFast:'发太快了，慢一点',chatNeedTeam:'先加入队伍才能队伍聊天',chatOffline:'对方不在线',friendSearchPh:'搜用户名或 #ID（如 #10001）',search:'搜索',friendReqs:'好友请求',friendList:'我的好友',addFriend:'加好友',accept:'接受',decline:'拒绝',online:'在线',offline:'离线',noFriends:'还没有好友，搜个用户名添加吧',friendReqSent:'好友请求已发送',friendAdded:'已成为好友',dm:'私聊',report:'举报',reportDone:'举报已提交',teamCreate:'创建队伍',teamInvitePh:'邀请好友（用户名）',invite:'邀请',teamLeave:'离队',teamDisband:'解散队伍',teamLeader:'队长',teamNone:'还没组队，创建一个再邀请好友吧',teamInviteText:'{name} 邀请你加入队伍',teamInviteSent:'组队邀请已发送',teamJoined:'已加入队伍',banned:'账号被封禁，已下线',nearbyInvite:'邀请附近玩家',
-    coins:'豆币',market:'交易行',shop:'收购站',trade:'交易',guestLimit:'访客可逛村、采集、骑车坐公交、看世界聊天；发言/好友/组队/交易/交易行/豆币钱包/云存档需注册账号。访客与注册玩家在同一村庄互相可见。',guestChatReadonly:'访客只能看世界聊天，注册账号后可发言',needAccountFeature:'注册账号后可用',coinNote:'豆币是游戏内货币，只在游戏内使用，不可兑换人民币、不可提现、不可用真实货币购买',sell:'出售',sellAll:'全卖',shopFar:'到乔村收购站旁才能出售（出生点旁）',shopSold:'出售成功 +{n} 豆币',tradeReq:'发起交易',tradeWith:'与 {name} 交易',offerMine:'我的报价',offerOther:'对方报价',confirmTrade:'确认交易',cancel:'取消',confirmed:'已确认',waitingConfirm:'等待对方确认',updateOffer:'更新报价',tradeDone:'交易完成',tradeClosed:'交易已关闭',tradeIncoming:'{name} 想与你交易',acceptTrade:'接受交易',marketCreate:'挂单出售',marketMine:'我的挂单',marketAll:'全部挂单',unitPrice:'单价（豆币）',qty:'数量',duration:'有效期',buy:'购买',feeNote:'成交手续费 5%（豆币回收）',marketSold:'你的挂单成交 +{n} 豆币',marketBought:'购买成功',notEnoughCoins:'豆币不足',notEnoughItem:'物资不足',econNeedOnline:'玩家交易/交易行需联机并登录账号；单机可在收购站出售',nearbyTrade:'附近可交易玩家',tradeTargetPh:'交易对象用户名',hours:'{n}小时',days:'{n}天',prevPage:'上一页',nextPage:'下一页',allItems:'全部物资',wallet:'钱包',
+    coins:'豆币',market:'交易行',shop:'收购站',trade:'交易',guestLimit:'访客可逛村、采集、骑车坐公交、看世界聊天；发言/好友/组队/交易/交易行/豆币钱包/云存档/租地盖房需注册账号。访客与注册玩家在同一村庄互相可见。',guestChatReadonly:'访客只能看世界聊天，注册账号后可发言',needAccountFeature:'注册账号后可用',coinNote:'豆币是游戏内货币，只在游戏内使用，不可兑换人民币、不可提现、不可用真实货币购买',sell:'出售',sellAll:'全卖',shopFar:'到乔村收购站旁才能出售（出生点旁）',shopSold:'出售成功 +{n} 豆币',tradeReq:'发起交易',tradeWith:'与 {name} 交易',offerMine:'我的报价',offerOther:'对方报价',confirmTrade:'确认交易',cancel:'取消',confirmed:'已确认',waitingConfirm:'等待对方确认',updateOffer:'更新报价',tradeDone:'交易完成',tradeClosed:'交易已关闭',tradeIncoming:'{name} 想与你交易',acceptTrade:'接受交易',marketCreate:'挂单出售',marketMine:'我的挂单',marketAll:'全部挂单',unitPrice:'单价（豆币）',qty:'数量',duration:'有效期',buy:'购买',feeNote:'成交手续费 5%（豆币回收）',marketSold:'你的挂单成交 +{n} 豆币',marketBought:'购买成功',notEnoughCoins:'豆币不足',notEnoughItem:'物资不足',econNeedOnline:'玩家交易/交易行需联机并登录账号；单机可在收购站出售',nearbyTrade:'附近可交易玩家',tradeTargetPh:'交易对象用户名',hours:'{n}小时',days:'{n}天',prevPage:'上一页',nextPage:'下一页',allItems:'全部物资',wallet:'钱包',
     guestTag:'访客',localTag:'单机',copied:'已复制 ID',copyIdHint:'点击复制 ID',showMyName:'显示我的名字牌',
     gm:'GM后台',gmOnline:'在线玩家',gmReports:'举报列表',gmTarget:'目标（用户名）',gmKick:'踢下线',gmBan:'封禁',gmUnban:'解封',gmBanMinutes:'分钟',gmGrantCoins:'发豆币',gmGrantItem:'发物资',gmRefresh:'刷新',gmNoReports:'暂无举报',gmNoOnline:'暂无在线玩家',gmPickTarget:'先点选一位在线玩家或填用户名',gmDone:'GM操作完成',gmFail:'GM操作失败：{r}',announceTitle:'📣 公告',announcePh:'公告内容…',gmSendAnnounce:'发送公告',
     kickedTitle:'你已被管理员请离村子',kickedBack:'回登录页',kickedSolo:'单机继续逛',
     workbench:'工作台',craftHint:'按 F 打开工作台合成工具',craftOpen:'🛠 工作台',craftBtn:'合成',craftNeed:'材料不足',craftDone:'合成成功：{tool}（耐久100）',craftFail:'合成失败：{r}',craftRecipe:'{wood} 木材 + {stone} 石头',tool_stone_axe:'石斧',tool_stone_pick:'石镐',durability:'耐久 {n}/100',toolNone:'未持有',toolBroke:'{tool} 耐久耗尽，已损坏',toolsHud:'工具',craftFar:'走近乔村工作台才能合成',craftDescAxe:'砍树伤害翻倍（2斧倒树）',craftDescPick:'挖矿伤害翻倍（敲击减半）',
+    land:'租地盖房',landTitle:'🏡 宅基地（16×16米）',plotN:'{n}号地',plotFree:'空地可租',plotMine:'我的地',plotOwner:'主人 {name}',plotExpires:'到期 {date}',plotLeft:'剩 {d} 天 {h} 小时',plotRent:'租地 {n} 豆币/{d}天',plotRenew:'续租 +{d}天（{n} 豆币）',plotRelease:'退租',plotRule:'规则：{n} 豆币租 {d} 天 · 一人限租 1 块 · 续租每次 +{d} 天 · 到期自动释放并清除建筑 · 提前退租不退租金 · 队友可帮忙建造 · 拆除返还一半材料给主人。租的是游戏内地块，与现实土地无关。',plotDist:'距你 {d} 米',plotNearHint:'走到地块边才能租/续/退/建造',plotBuildings:'建筑 {n} 件',build:'建造',buildTitle:'🔨 建造（2米网格）',buildOpen:'打开建造',rotate:'↻ 旋转 (R)',level:'层',place:'放置 (V)',demolish:'拆除 (X)',buildHint:'走到自己的地里，面朝要放的格子（半透明预览），点放置。墙/门/窗/栅栏贴格子边，R 旋转方向；二层墙和屋顶切到 2 层。拆除拆离你最近的建筑，返还一半材料给主人。',piece_foundation:'地基',piece_floor:'地板',piece_wall:'墙',piece_door_wall:'门墙',piece_window_wall:'窗墙',piece_fence:'栅栏',piece_roof:'屋顶',piece_campfire:'篝火',piece_chest:'储物箱',piece_table:'桌子',landNeedAccount:'租地盖房需注册账号（访客只能看）',landOkRent:'租地成功！打开建造盖房子吧',landOkRenew:'续租成功',landOkRelease:'已退租，建筑已清除',landExpired:'你的地块到期了，建筑已清除',buildOk:'建好了',demolishOk:'已拆除，返还一半材料给主人',landFail:'操作失败：{r}',plotHint:'🏡 {n}号地 · {state} · 按 G 打开宅基地',gmPlots:'地块',gmClearPlot:'清建筑',gmPlotFree:'空地',lr_need_account:'需注册账号',lr_not_enough_coins:'豆币不足',lr_already_have_plot:'一人限租一块，先退掉现在的',lr_plot_taken:'这块地已被租走',lr_not_owner:'不是你的地（队友才能帮忙建造）',lr_too_far:'离地块太远，走近点',lr_not_enough_materials:'木头/石头不足',lr_cell_occupied:'这个格子已有同类建筑',lr_too_many_buildings:'建筑数量已达上限',lr_plot_free:'这块地还没人租',lr_renew_too_far_ahead:'续租已到上限（最多提前28天）',lr_unknown_piece:'未知建造件',lr_bad_grid:'格子不在地块内',
     stop_qiaocun:'乔村',stop_qiaocunbei:'乔村北社区',stop_xintian:'新田路口',
     stop_gongye:'工业区',stop_houhou:'侯后线',stop_huihe:'浍河边'},
   'zh-TW':{title:'毛豆村',sub:'山西侯馬 · 喬村（1:1 現實地圖原型）',nick:'暱稱',enter:'進入村子',wood:'木材',
@@ -403,11 +458,12 @@ const I18N = {
     busStopHint:'🚌 {stop}站 · 下一班約 {s} 秒 · 票價 2 木頭全程',busStopLabel:'公車站',
     busFare:'票價 2 木頭 · 全程票',busRoute:'毛豆村公車',
     social:'社交',chat:'聊天',friends:'好友',team:'組隊',chanWorld:'世界',chanTeam:'隊伍',chanFriend:'私聊',chatPh:'說點什麼…',send:'發送',acctUser:'帳號（3-16位）',acctPass:'密碼（至少6位）',acctLogin:'帳號登入',acctRegister:'註冊帳號',acctHint:'帳號登入可雲存背包/位置、加好友組隊；上方按鈕為訪客進入',acctSoloHint:'單機模式只能訪客進入；聯機連結打開後可註冊/登入帳號',acctNeedFields:'請填帳號和密碼',acctOk:'登入成功，歡迎回來 {name}',acctRegistered:'註冊成功，已登入',acctErr:'帳號操作失敗：{r}',sessionExpired:'登入已過期，已以訪客進入',guestSocial:'訪客只能看世界聊天；註冊帳號後可發言、加好友組隊',chatTooFast:'發太快了，慢一點',chatNeedTeam:'先加入隊伍才能隊伍聊天',chatOffline:'對方不在線',friendSearchPh:'搜使用者名稱或 #ID（如 #10001）',search:'搜尋',friendReqs:'好友請求',friendList:'我的好友',addFriend:'加好友',accept:'接受',decline:'拒絕',online:'在線',offline:'離線',noFriends:'還沒有好友，搜個使用者名稱新增吧',friendReqSent:'好友請求已發送',friendAdded:'已成為好友',dm:'私聊',report:'檢舉',reportDone:'檢舉已提交',teamCreate:'建立隊伍',teamInvitePh:'邀請好友（使用者名稱）',invite:'邀請',teamLeave:'離隊',teamDisband:'解散隊伍',teamLeader:'隊長',teamNone:'還沒組隊，建立一個再邀請好友吧',teamInviteText:'{name} 邀請你加入隊伍',teamInviteSent:'組隊邀請已發送',teamJoined:'已加入隊伍',banned:'帳號被封禁，已下線',nearbyInvite:'邀請附近玩家',
-    coins:'豆幣',market:'交易行',shop:'收購站',trade:'交易',guestLimit:'訪客可逛村、採集、騎車坐公車、看世界聊天；發言/好友/組隊/交易/交易行/豆幣錢包/雲存檔需註冊帳號。訪客與註冊玩家在同一村莊互相可見。',guestChatReadonly:'訪客只能看世界聊天，註冊帳號後可發言',needAccountFeature:'註冊帳號後可用',coinNote:'豆幣是遊戲內貨幣，只在遊戲內使用，不可兌換人民幣、不可提現、不可用真實貨幣購買',sell:'出售',sellAll:'全賣',shopFar:'到喬村收購站旁才能出售（出生點旁）',shopSold:'出售成功 +{n} 豆幣',tradeReq:'發起交易',tradeWith:'與 {name} 交易',offerMine:'我的報價',offerOther:'對方報價',confirmTrade:'確認交易',cancel:'取消',confirmed:'已確認',waitingConfirm:'等待對方確認',updateOffer:'更新報價',tradeDone:'交易完成',tradeClosed:'交易已關閉',tradeIncoming:'{name} 想與你交易',acceptTrade:'接受交易',marketCreate:'掛單出售',marketMine:'我的掛單',marketAll:'全部掛單',unitPrice:'單價（豆幣）',qty:'數量',duration:'有效期',buy:'購買',feeNote:'成交手續費 5%（豆幣回收）',marketSold:'你的掛單成交 +{n} 豆幣',marketBought:'購買成功',notEnoughCoins:'豆幣不足',notEnoughItem:'物資不足',econNeedOnline:'玩家交易/交易行需聯機並登入帳號；單機可在收購站出售',nearbyTrade:'附近可交易玩家',tradeTargetPh:'交易對象使用者名稱',hours:'{n}小時',days:'{n}天',prevPage:'上一頁',nextPage:'下一頁',allItems:'全部物資',wallet:'錢包',
+    coins:'豆幣',market:'交易行',shop:'收購站',trade:'交易',guestLimit:'訪客可逛村、採集、騎車坐公車、看世界聊天；發言/好友/組隊/交易/交易行/豆幣錢包/雲存檔/租地蓋房需註冊帳號。訪客與註冊玩家在同一村莊互相可見。',guestChatReadonly:'訪客只能看世界聊天，註冊帳號後可發言',needAccountFeature:'註冊帳號後可用',coinNote:'豆幣是遊戲內貨幣，只在遊戲內使用，不可兌換人民幣、不可提現、不可用真實貨幣購買',sell:'出售',sellAll:'全賣',shopFar:'到喬村收購站旁才能出售（出生點旁）',shopSold:'出售成功 +{n} 豆幣',tradeReq:'發起交易',tradeWith:'與 {name} 交易',offerMine:'我的報價',offerOther:'對方報價',confirmTrade:'確認交易',cancel:'取消',confirmed:'已確認',waitingConfirm:'等待對方確認',updateOffer:'更新報價',tradeDone:'交易完成',tradeClosed:'交易已關閉',tradeIncoming:'{name} 想與你交易',acceptTrade:'接受交易',marketCreate:'掛單出售',marketMine:'我的掛單',marketAll:'全部掛單',unitPrice:'單價（豆幣）',qty:'數量',duration:'有效期',buy:'購買',feeNote:'成交手續費 5%（豆幣回收）',marketSold:'你的掛單成交 +{n} 豆幣',marketBought:'購買成功',notEnoughCoins:'豆幣不足',notEnoughItem:'物資不足',econNeedOnline:'玩家交易/交易行需聯機並登入帳號；單機可在收購站出售',nearbyTrade:'附近可交易玩家',tradeTargetPh:'交易對象使用者名稱',hours:'{n}小時',days:'{n}天',prevPage:'上一頁',nextPage:'下一頁',allItems:'全部物資',wallet:'錢包',
     guestTag:'訪客',localTag:'單機',copied:'已複製 ID',copyIdHint:'點擊複製 ID',showMyName:'顯示我的名字牌',
     gm:'GM後台',gmOnline:'在線玩家',gmReports:'檢舉列表',gmTarget:'目標（使用者名稱）',gmKick:'踢下線',gmBan:'封禁',gmUnban:'解封',gmBanMinutes:'分鐘',gmGrantCoins:'發豆幣',gmGrantItem:'發物資',gmRefresh:'重新整理',gmNoReports:'暫無檢舉',gmNoOnline:'暫無在線玩家',gmPickTarget:'先點選一位在線玩家或填使用者名稱',gmDone:'GM操作完成',gmFail:'GM操作失敗：{r}',announceTitle:'📣 公告',announcePh:'公告內容…',gmSendAnnounce:'發送公告',
     kickedTitle:'你已被管理員請離村子',kickedBack:'回登入頁',kickedSolo:'單機繼續逛',
     workbench:'工作台',craftHint:'按 F 打開工作台合成工具',craftOpen:'🛠 工作台',craftBtn:'合成',craftNeed:'材料不足',craftDone:'合成成功：{tool}（耐久100）',craftFail:'合成失敗：{r}',craftRecipe:'{wood} 木材 + {stone} 石頭',tool_stone_axe:'石斧',tool_stone_pick:'石鎬',durability:'耐久 {n}/100',toolNone:'未持有',toolBroke:'{tool} 耐久耗盡，已損壞',toolsHud:'工具',craftFar:'走近喬村工作台才能合成',craftDescAxe:'砍樹傷害翻倍（2斧倒樹）',craftDescPick:'挖礦傷害翻倍（敲擊減半）',
+    land:'租地蓋房',landTitle:'🏡 宅基地（16×16米）',plotN:'{n}號地',plotFree:'空地可租',plotMine:'我的地',plotOwner:'主人 {name}',plotExpires:'到期 {date}',plotLeft:'剩 {d} 天 {h} 小時',plotRent:'租地 {n} 豆幣/{d}天',plotRenew:'續租 +{d}天（{n} 豆幣）',plotRelease:'退租',plotRule:'規則：{n} 豆幣租 {d} 天 · 一人限租 1 塊 · 續租每次 +{d} 天 · 到期自動釋放並清除建築 · 提前退租不退租金 · 隊友可幫忙建造 · 拆除返還一半材料給主人。租的是遊戲內地塊，與現實土地無關。',plotDist:'距你 {d} 米',plotNearHint:'走到地塊邊才能租/續/退/建造',plotBuildings:'建築 {n} 件',build:'建造',buildTitle:'🔨 建造（2米網格）',buildOpen:'開啟建造',rotate:'↻ 旋轉 (R)',level:'層',place:'放置 (V)',demolish:'拆除 (X)',buildHint:'走到自己的地裡，面朝要放的格子（半透明預覽），點放置。牆/門/窗/柵欄貼格子邊，R 旋轉方向；二層牆和屋頂切到 2 層。拆除拆離你最近的建築，返還一半材料給主人。',piece_foundation:'地基',piece_floor:'地板',piece_wall:'牆',piece_door_wall:'門牆',piece_window_wall:'窗牆',piece_fence:'柵欄',piece_roof:'屋頂',piece_campfire:'篝火',piece_chest:'儲物箱',piece_table:'桌子',landNeedAccount:'租地蓋房需註冊帳號（訪客只能看）',landOkRent:'租地成功！開啟建造蓋房子吧',landOkRenew:'續租成功',landOkRelease:'已退租，建築已清除',landExpired:'你的地塊到期了，建築已清除',buildOk:'建好了',demolishOk:'已拆除，返還一半材料給主人',landFail:'操作失敗：{r}',plotHint:'🏡 {n}號地 · {state} · 按 G 開啟宅基地',gmPlots:'地塊',gmClearPlot:'清建築',gmPlotFree:'空地',lr_need_account:'需註冊帳號',lr_not_enough_coins:'豆幣不足',lr_already_have_plot:'一人限租一塊，先退掉現在的',lr_plot_taken:'這塊地已被租走',lr_not_owner:'不是你的地（隊友才能幫忙建造）',lr_too_far:'離地塊太遠，走近點',lr_not_enough_materials:'木頭/石頭不足',lr_cell_occupied:'這個格子已有同類建築',lr_too_many_buildings:'建築數量已達上限',lr_plot_free:'這塊地還沒人租',lr_renew_too_far_ahead:'續租已到上限（最多提前28天）',lr_unknown_piece:'未知建造件',lr_bad_grid:'格子不在地塊內',
     stop_qiaocun:'喬村',stop_qiaocunbei:'喬村北社區',stop_xintian:'新田路口',
     stop_gongye:'工業區',stop_houhou:'侯後線',stop_huihe:'澮河邊'},
   'en':{title:'Maodou Village',sub:'Qiaocun, Houma, Shanxi (1:1 real-map prototype)',nick:'Nickname',enter:'Enter village',wood:'Wood',
@@ -432,6 +488,7 @@ const I18N = {
     gm:'GM panel',gmOnline:'Online players',gmReports:'Reports',gmTarget:'Target (username)',gmKick:'Kick',gmBan:'Ban',gmUnban:'Unban',gmBanMinutes:'minutes',gmGrantCoins:'Grant coins',gmGrantItem:'Grant item',gmRefresh:'Refresh',gmNoReports:'No reports',gmNoOnline:'No players online',gmPickTarget:'Pick an online player or enter a username',gmDone:'GM action done',gmFail:'GM action failed: {r}',announceTitle:'📣 Announcement',announcePh:'Announcement…',gmSendAnnounce:'Broadcast',
     kickedTitle:'An admin has removed you from the village',kickedBack:'Back to login',kickedSolo:'Keep exploring solo',
     workbench:'Workbench',craftHint:'Press F to craft tools at the workbench',craftOpen:'🛠 Workbench',craftBtn:'Craft',craftNeed:'Not enough materials',craftDone:'Crafted: {tool} (durability 100)',craftFail:'Crafting failed: {r}',craftRecipe:'{wood} wood + {stone} stone',tool_stone_axe:'Stone axe',tool_stone_pick:'Stone pick',durability:'Durability {n}/100',toolNone:'Not owned',toolBroke:'{tool} broke (durability used up)',toolsHud:'Tools',craftFar:'Go to the Qiaocun workbench to craft',craftDescAxe:'Double chopping damage (2 hits per tree)',craftDescPick:'Double mining damage (half the hits)',
+    land:'Land & Build',landTitle:'🏡 Homestead plots (16×16 m)',plotN:'Plot {n}',plotFree:'Vacant',plotMine:'My plot',plotOwner:'Owner {name}',plotExpires:'Expires {date}',plotLeft:'{d}d {h}h left',plotRent:'Rent {n} coins/{d}d',plotRenew:'Renew +{d}d ({n} coins)',plotRelease:'Release',plotRule:'Rules: {n} coins for {d} days · one plot per person · renew adds {d} days · on expiry the plot is released and buildings cleared · early release refunds nothing · teammates may help build · demolishing refunds half the materials to the owner. In-game land only, unrelated to real land.',plotDist:'{d} m away',plotNearHint:'Walk to the plot to rent/renew/release/build',plotBuildings:'{n} buildings',build:'Build',buildTitle:'🔨 Build (2 m grid)',buildOpen:'Open build menu',rotate:'↻ Rotate (R)',level:'Floor',place:'Place (V)',demolish:'Demolish (X)',buildHint:'Stand on your plot, face the target cell (ghost preview) and place. Walls/doors/windows/fences sit on the cell edge; R rotates. Switch to floor 2 for upper walls and roofs. Demolish removes the nearest building and refunds half its materials to the owner.',piece_foundation:'Foundation',piece_floor:'Floor',piece_wall:'Wall',piece_door_wall:'Door wall',piece_window_wall:'Window wall',piece_fence:'Fence',piece_roof:'Roof',piece_campfire:'Campfire',piece_chest:'Chest',piece_table:'Table',landNeedAccount:'Renting/building needs an account (guests can only look)',landOkRent:'Plot rented! Open the build menu',landOkRenew:'Renewed',landOkRelease:'Released, buildings cleared',landExpired:'Your plot expired; buildings cleared',buildOk:'Built',demolishOk:'Demolished; half the materials refunded to the owner',landFail:'Failed: {r}',plotHint:'🏡 Plot {n} · {state} · press G for plots',gmPlots:'Plots',gmClearPlot:'Clear buildings',gmPlotFree:'vacant',lr_need_account:'account required',lr_not_enough_coins:'not enough coins',lr_already_have_plot:'one plot per person; release yours first',lr_plot_taken:'already rented',lr_not_owner:'not your plot (teammates may help)',lr_too_far:'too far from the plot',lr_not_enough_materials:'not enough wood/stone',lr_cell_occupied:'cell already has that kind of piece',lr_too_many_buildings:'building limit reached',lr_plot_free:'plot is vacant',lr_renew_too_far_ahead:'renewal cap reached (28 days ahead max)',lr_unknown_piece:'unknown piece',lr_bad_grid:'cell outside the plot',
     stop_qiaocun:'Qiaocun',stop_qiaocunbei:'Qiaocun North',stop_xintian:'Xintian Road',
     stop_gongye:'Industrial Park',stop_houhou:'Houhou Line',stop_huihe:'Hui River'},
   'ja':{title:'毛豆村',sub:'山西省侯馬市・喬村（1:1 実地図プロトタイプ）',nick:'ニックネーム',enter:'村に入る',wood:'木材',
@@ -456,10 +513,11 @@ const I18N = {
     gm:'GMパネル',gmOnline:'オンラインプレイヤー',gmReports:'通報一覧',gmTarget:'対象（ユーザー名）',gmKick:'キック',gmBan:'BAN',gmUnban:'BAN解除',gmBanMinutes:'分',gmGrantCoins:'コイン付与',gmGrantItem:'アイテム付与',gmRefresh:'更新',gmNoReports:'通報はありません',gmNoOnline:'オンラインの人はいません',gmPickTarget:'オンラインの人を選ぶかユーザー名を入力',gmDone:'GM操作完了',gmFail:'GM操作失敗：{r}',announceTitle:'📣 お知らせ',announcePh:'お知らせ内容…',gmSendAnnounce:'放送する',
     kickedTitle:'管理者により村から退出させられました',kickedBack:'ログインに戻る',kickedSolo:'ソロで続ける',
     workbench:'作業台',craftHint:'Fキーで作業台を開いて道具を作る',craftOpen:'🛠 作業台',craftBtn:'作る',craftNeed:'材料不足',craftDone:'作成成功：{tool}（耐久100）',craftFail:'作成失敗：{r}',craftRecipe:'木材{wood} + 石{stone}',tool_stone_axe:'石の斧',tool_stone_pick:'石のツルハシ',durability:'耐久 {n}/100',toolNone:'未所持',toolBroke:'{tool} が壊れました（耐久切れ）',toolsHud:'道具',craftFar:'喬村の作業台に近づいてください',craftDescAxe:'伐採ダメージ2倍（2回で倒木）',craftDescPick:'採掘ダメージ2倍（回数半分）',
+    land:'土地と建築',landTitle:'🏡 宅地（16×16m）',plotN:'{n}番地',plotFree:'空き地',plotMine:'自分の土地',plotOwner:'所有者 {name}',plotExpires:'期限 {date}',plotLeft:'残り{d}日{h}時間',plotRent:'借りる {n}コイン/{d}日',plotRenew:'更新 +{d}日（{n}コイン）',plotRelease:'解約',plotRule:'ルール：{n}コインで{d}日 · 一人1区画 · 更新で+{d}日 · 期限切れで自動返却・建築物撤去 · 途中解約は返金なし · チームメイトも建築可 · 解体で材料半分を所有者に返却。ゲーム内の土地で現実とは無関係。',plotDist:'あと{d}m',plotNearHint:'区画のそばで借用/更新/解約/建築できます',plotBuildings:'建築物{n}件',build:'建築',buildTitle:'🔨 建築（2mグリッド）',buildOpen:'建築メニュー',rotate:'↻ 回転 (R)',level:'階',place:'設置 (V)',demolish:'解体 (X)',buildHint:'自分の土地に立ち、置きたいマスを向いて（半透明プレビュー）設置。壁/ドア/窓/柵はマスの辺に付き、Rで回転。2階の壁と屋根は2階に切替。解体は最も近い建築物を壊し、材料の半分を所有者に返します。',piece_foundation:'基礎',piece_floor:'床',piece_wall:'壁',piece_door_wall:'ドア壁',piece_window_wall:'窓壁',piece_fence:'柵',piece_roof:'屋根',piece_campfire:'焚き火',piece_chest:'収納箱',piece_table:'テーブル',landNeedAccount:'土地と建築にはアカウント登録が必要（ゲストは閲覧のみ）',landOkRent:'借りられました！建築メニューを開こう',landOkRenew:'更新しました',landOkRelease:'解約しました。建築物は撤去済み',landExpired:'土地の期限が切れ、建築物は撤去されました',buildOk:'建てました',demolishOk:'解体しました。材料の半分を所有者に返却',landFail:'失敗：{r}',plotHint:'🏡 {n}番地 · {state} · Gキーで宅地',gmPlots:'区画',gmClearPlot:'建築物撤去',gmPlotFree:'空き',lr_need_account:'アカウント登録が必要',lr_not_enough_coins:'コイン不足',lr_already_have_plot:'一人1区画まで。先に解約を',lr_plot_taken:'借りられています',lr_not_owner:'自分の土地ではありません（チームメイトは手伝えます）',lr_too_far:'区画から遠すぎます',lr_not_enough_materials:'木材/石が不足',lr_cell_occupied:'そのマスには同種の建築物があります',lr_too_many_buildings:'建築物の上限です',lr_plot_free:'空き地です',lr_renew_too_far_ahead:'更新上限（最大28日先まで）',lr_unknown_piece:'不明な部材',lr_bad_grid:'マスが区画の外です',
     stop_qiaocun:'喬村',stop_qiaocunbei:'喬村北コミュニティ',stop_xintian:'新田路口',
     stop_gongye:'工業区',stop_houhou:'侯後線',stop_huihe:'澮河のほとり'}
 };
-const BUILD_VERSION='2026-12-23.3'; // 版本标识：登录页/HUD 显示，排查缓存旧版
+const BUILD_VERSION='2026-12-23.4'; // 版本标识：登录页/HUD 显示，排查缓存旧版
 const DEFAULT_SERVER='wss://1-94-255-126.sslip.io';
 // 默认联机：无 ?server= 也连默认服务器（旧版无参数=单机，互相看不见的根因）；
 // ?server= 覆盖，?solo=1 才单机
@@ -528,6 +586,10 @@ function applyLang(){
   try{ renderMyId(); }catch(e){}
   try{ renderGm(); }catch(e){}
   try{ renderCraft(); }catch(e){}
+  try{ $('t-land').textContent=t.land; $('t-landTitle').textContent=t.landTitle;
+    $('t-gmPlots').textContent=t.gmPlots;
+    if(Land.open) renderLand(); if(Land.buildOpen) renderBuild();
+    refreshAllPlots(); }catch(e){}
   try{ drawWorkbenchSign(); }catch(e){}
   try{ refreshAllNameplates(); }catch(e){}
   try{ updateHudCounts(); }catch(e){}
@@ -576,6 +638,32 @@ const inventory = { items:{ wood:{item_id:'wood',name:'木材',count:0} },
 /* 工作台配方（与服务端一致）：石斧=木3+石2，石镐=木3+石3，耐久100，伤害翻倍 */
 const WORKBENCH={x:6,z:-8,range:5};
 const RECIPES={stone_axe:{wood:3,stone:2},stone_pick:{wood:3,stone:3}};
+/* 五期宅基地：24 块 16×16 米环绕出生点，与服务端 PLOTS 完全一致（确定性常量）；
+   选址避开道路/真实建筑/浍河/出生点/公交站/工作台/收购站，民房与树木生成时避让 */
+const PLOT_SIZE=16,PLOT_CELL=2,PLOT_GRID=8;
+const PLOTS=[[-40,-40],[-40,40],[40,40],[50,-30],[-60,0],[0,-60],[60,0],[-20,60],
+  [-70,-30],[-70,30],[-30,-70],[30,70],[70,30],[80,-20],[-60,-60],[-60,60],
+  [60,-60],[60,60],[-40,80],[-90,0],[0,-90],[-10,90],[90,10],[-90,-50]]
+  .map(([x,z],i)=>({id:'plot-'+(i+1),n:i+1,x,z,size:PLOT_SIZE}));
+const PLOT_RENT_COINS=200,PLOT_RENT_DAYS=7,PLOT_MAX_BUILDINGS=200;
+const BUILD_PIECES={ // 与服务端一致：group=同格同层占用槽，cost 只收木头/石头
+  foundation:{group:'base',cost:{wood:2,stone:2},icon:'🧱'},
+  floor:{group:'base',cost:{wood:3},icon:'🟫'},
+  wall:{group:'structure',cost:{wood:4},icon:'🧱'},
+  door_wall:{group:'structure',cost:{wood:5},icon:'🚪'},
+  window_wall:{group:'structure',cost:{wood:3,stone:1},icon:'🪟'},
+  fence:{group:'structure',cost:{wood:2},icon:'🪵'},
+  roof:{group:'top',cost:{wood:6,stone:1},icon:'🏠'},
+  campfire:{group:'decor',cost:{wood:3,stone:2},icon:'🔥'},
+  chest:{group:'decor',cost:{wood:5,stone:1},icon:'📦'},
+  table:{group:'decor',cost:{wood:3},icon:'🪑'}};
+const BUILD_PIECE_IDS=Object.keys(BUILD_PIECES);
+function inPlotArea(x,z,margin){ return PLOTS.some(pl=>
+  Math.abs(x-pl.x)<=pl.size/2+(margin||0)&&Math.abs(z-pl.z)<=pl.size/2+(margin||0)); }
+function plotRectDist(px,pz,plot){
+  const dx=Math.max(Math.abs(px-plot.x)-plot.size/2,0);
+  const dz=Math.max(Math.abs(pz-plot.z)-plot.size/2,0);
+  return Math.hypot(dx,dz); }
 const CAM_MIN=4,CAM_MAX=18; // 相机距离可调范围（米）
 let showMyName=!!(SAVE&&SAVE.showMyName); // 自己名字牌开关（存档，默认关）
 /* ---- 纯逻辑（可抽出自检） ---- */
@@ -940,6 +1028,7 @@ for(let tries=0;tries<6000 && houses.length<150;tries++){
   const z=Math.min(...zs)+rand()*(Math.max(...zs)-Math.min(...zs));
   if(!pointInPoly(x,z,poly)) continue;
   if(Math.hypot(x,z)<16) continue;                       // 出生点留空地
+  if(inPlotArea(x,z,7)) continue;                        // 宅基地留空地盖房
   const rd=distToRoads(x,z);
   if(rd.d<9||rd.d>70) continue;                          // 沿村道但不压路
   if(houses.some(h=>dist2(x,z,h.x,h.z)<15*15)) continue;
@@ -977,6 +1066,7 @@ const resources=[]; // {id,type,x,z,tile_id,remaining,respawn_at,state,scale,fal
 function treeSpotOk(x,z){
   if(Math.abs(x)>980||Math.abs(z)>980) return false;
   if(Math.hypot(x,z)<10) return false;
+  if(inPlotArea(x,z,2)) return false; // 宅基地内不种树
   if(distToRoads(x,z).d<5) return false;
   if(houses.some(h=>dist2(x,z,h.x,h.z)<9*9)) return false;
   if(resources.some(r=>dist2(x,z,r.x,r.z)<6*6)) return false;
@@ -1799,6 +1889,7 @@ function updateNetHud(){
     if(handleCraftMessage(msg)) return;
     if(handleSocialMessage(msg)) return;
     if(handleEconomyMessage(msg)) return;
+    if(handleLandMessage(msg)) return;
     switch(msg.type){
       case 'welcome':{
         Net.myId=msg.playerId; Net.connected=true; Net.connecting=false; Net.retryCount=0; Net.lastError=null; clearTimeout(Net.connectTimer);
@@ -1817,6 +1908,7 @@ function updateNetHud(){
         if(msg.isGM!==undefined) Social.isGM=!!msg.isGM;
         updateGmVisibility(); renderMyId(); refreshAllNameplates();
         if(msg.economy) Economy.applySnapshot(msg.economy);
+        applyLandSnapshot(msg.land); // 五期地块/建筑快照
         toast(I18N[lang].netOnline.replace('{n}',Net.remotes.size+1));
         updateNetHud(); saveGame();
         break;
@@ -1915,6 +2007,7 @@ function updateNetHud(){
     Social.account=null; Social.team=null; Social.isGM=false;
     updateGmVisibility(); renderSocial(); renderMyId(); refreshSelfNameplate();
     Economy.trade=null; Economy.listings=[]; try{ renderEconomy(); }catch(e){}
+    try{ landOnDisconnect(); }catch(e){}
     updateNetHud();
     if(!started&&resolveServerUrl(location.search)){
       // 进村前连接失败：停登录页显示错误+可重试，不静默回退单机/访客
@@ -2060,8 +2153,14 @@ addEventListener('keydown',e=>{
   if(e.code==='KeyM'&&started) toggleBigmap();
   if(e.code==='KeyB'&&started) toggleBackpack();
   if(e.code==='KeyC'&&started) toggleSocial();
+  if(e.code==='KeyG'&&started) toggleLand();
+  if(e.code==='KeyR'&&started&&Land.buildOpen){ Land.rot=(Land.rot+1)%4; }
+  if(e.code==='KeyT'&&started&&Land.buildOpen){ Land.level=Land.level?0:1; renderBuild(); }
+  if(e.code==='KeyV'&&started&&Land.buildOpen) tryPlaceBuilding();
+  if(e.code==='KeyX'&&started&&Land.buildOpen) tryDemolishBuilding();
   if(e.code==='Escape'){ if(mapOpen) toggleBigmap(false); if(bagOpen) toggleBackpack(false);
-    if(craftOpen) toggleCraft(false); if(GM.open) toggleGm(false); }
+    if(craftOpen) toggleCraft(false); if(GM.open) toggleGm(false);
+    if(Land.open) toggleLand(false); if(Land.buildOpen) toggleBuild(false); }
 });
 addEventListener('keyup',e=>keys[e.code]=false);
 let dragging=false,lastMX=0,lastMY=0;
@@ -2545,6 +2644,11 @@ function drawMinimap(){
   for(const m of markers){ const x=X(m.x),z=Z(m.z);
     if(x<-4||x>184||z<-4||z>184) continue;
     mm.beginPath(); mm.arc(x,z,3,0,7); mm.fill(); }
+  for(const pl of PLOTS){ const x=X(pl.x),z=Z(pl.z); // 宅基地
+    if(x<-8||x>188||z<-8||z>188) continue;
+    const st=landPlotState(pl);
+    mm.fillStyle=isMyPlot(pl)?'#e8a33d':(st.owner?'#9a9a92':'#7fbf6a');
+    const w=Math.max(3,16*S); mm.fillRect(x-w/2,z-w/2,w,w); }
   for(const bus of Bus.buses){ if(!bus.state) continue; // 公交实时位置
     const x=X(bus.state.x),z=Z(bus.state.z);
     if(x<-6||x>186||z<-6||z>186) continue;
@@ -2666,6 +2770,16 @@ function drawBigmap(){
   g.lineWidth=2.2; g.strokeStyle='#ffd76a'; g.stroke();
   label('🛠 '+I18N[lang].workbench,WORKBENCH.x+34/Math.sqrt(mapView.zoom),
     WORKBENCH.z+30/Math.sqrt(mapView.zoom),'#6b4423');
+  for(const pl of PLOTS){ // 宅基地：绿=空地 金=我的 灰=已租
+    const st=landPlotState(pl);
+    g.fillStyle=isMyPlot(pl)?'rgba(232,163,61,.75)'
+      :(st.owner?'rgba(140,140,135,.65)':'rgba(90,180,90,.6)');
+    g.strokeStyle='#fff'; g.lineWidth=1.6;
+    const w=16*S; g.fillRect(X(pl.x)-w/2,Z(pl.z)-w/2,w,w);
+    g.strokeRect(X(pl.x)-w/2,Z(pl.z)-w/2,w,w);
+    if(mapView.zoom>=1.6) label('🏡'+pl.n,pl.x,pl.z+4/Math.sqrt(mapView.zoom),'#2e5d2e');
+  }
+  label('🏡 '+I18N[lang].land,0,128,'#2e5d2e');
   for(const r of Net.remotes.values()){ g.fillStyle='#2b7cd3'; g.beginPath();
     g.arc(X(r.x),Z(r.z),dotR,0,7); g.fill(); g.lineWidth=2; g.strokeStyle='#fff'; g.stroke();
     if(Social.team&&r.username&&Social.team.members.some(m=>m.username===r.username)){
@@ -3010,7 +3124,7 @@ function applySocialSnapshot(social){
 }
 
 /* ============ GM 后台（仅 isGM 显示入口与面板）+ 公告/被踢 ============ */
-const GM={open:false,online:[],reports:[],targetUsername:'',targetPlayerId:null};
+const GM={open:false,online:[],reports:[],plots:[],targetUsername:'',targetPlayerId:null};
 function updateGmVisibility(){
   const show=gmVisible(Social.isGM)&&started;
   $('gmBtn').style.display=show?'inline':'none';
@@ -3052,6 +3166,7 @@ function renderGm(){
       renderGm(); };
     list.appendChild(row);
   }
+  try{ renderGmPlots(); }catch(e){}
   const rl=$('gmReportList'); rl.innerHTML='';
   if(!GM.reports.length) rl.appendChild(socialEl('div',t.gmNoReports));
   for(const r of GM.reports){
@@ -3121,6 +3236,7 @@ function handleGmMessage(msg){
     case 'gm_state':
       GM.online=msg.online||[];
       if(msg.reports) GM.reports=msg.reports;
+      if(msg.plots) GM.plots=msg.plots;
       renderGm(); return true;
     case 'gm_reports_result':
       GM.reports=msg.reports||[]; renderGm(); return true;
@@ -3375,6 +3491,580 @@ document.querySelectorAll('#economy .tabs button[data-epane]').forEach(b=>
 $('economyClose').onclick=()=>toggleEconomy(false);
 $('marketBtn').onclick=()=>{ Sound.ui(); toggleEconomy(); };
 
+
+/* ============ 五期：租地盖房（联机服务端权威 / 单机本地同规则） ============
+   24 块 16×16 米宅基地，200 豆币租 7 天、一人一块、续租 +7 天、
+   到期释放清建筑、退租不退钱；2 米网格模块化建造（10 件），
+   主人/队友可建拆，拆除返还一半材料给主人。访客只能看。 */
+const Land={open:false,buildOpen:false,piece:'wall',rot:0,level:0,
+  selectedId:null,serverPlots:new Map(),rentCoins:PLOT_RENT_COINS,
+  rentDays:PLOT_RENT_DAYS,maxBuildings:PLOT_MAX_BUILDINGS,
+  local:{plotId:null,expiresAt:0,buildings:[]}, // 单机租约（存 localStorage）
+  pads:new Map(),signs:new Map(),buildingGroups:new Map(),ghost:null,ghostKey:'',
+  flames:[],checkTimer:0};
+function landOnline(){ return Net.connected; }
+function myUsernameLower(){
+  return (typeof Social!=='undefined'&&Social.account&&Social.account.username)
+    ? Social.account.username.toLowerCase() : null; }
+function landPlotState(plot){ // 统一视图：{owner,ownerName,expiresAt,buildings}
+  if(landOnline()){
+    const sp=Land.serverPlots.get(plot.id);
+    return sp?{owner:sp.owner,ownerName:sp.ownerName,uid:sp.uid,
+      expiresAt:sp.expiresAt,buildings:sp.buildings||[]}
+      :{owner:null,ownerName:null,expiresAt:0,buildings:[]};
+  }
+  if(Land.local.plotId===plot.id)
+    return {owner:'me',ownerName:playerName,expiresAt:Land.local.expiresAt,
+      buildings:Land.local.buildings};
+  return {owner:null,ownerName:null,expiresAt:0,buildings:[]};
+}
+function isMyPlot(plot){
+  const st=landPlotState(plot);
+  if(!st.owner) return false;
+  return landOnline()?st.owner===myUsernameLower():st.owner==='me'; }
+function canBuildPlot(plot){
+  const st=landPlotState(plot);
+  if(!st.owner) return false;
+  if(isMyPlot(plot)) return true;
+  if(!landOnline()) return false;
+  return !!(typeof Social!=='undefined'&&Social.team&&
+    Social.team.members.some(m=>m.username&&
+      m.username.toLowerCase()===st.owner)); // 队友可帮忙建造
+}
+function myPlot(){ return PLOTS.find(pl=>isMyPlot(pl))||null; }
+function nearestPlot(maxDist){
+  let best=null,bd=1e9;
+  for(const pl of PLOTS){ const d=plotRectDist(P.x,P.z,pl);
+    if(d<bd){ bd=d; best=pl; } }
+  return (best&&bd<=(maxDist===undefined?1e9:maxDist))?{plot:best,dist:bd}:null;
+}
+function plotStateText(plot){
+  const t=I18N[lang], st=landPlotState(plot);
+  if(!st.owner) return t.plotFree;
+  if(isMyPlot(plot)) return t.plotMine;
+  return t.plotOwner.replace('{name}',st.ownerName||st.owner);
+}
+function plotLeftText(expiresAt){
+  const t=I18N[lang], ms=Math.max(0,expiresAt-Date.now());
+  return t.plotLeft.replace('{d}',Math.floor(ms/86400000))
+    .replace('{h}',Math.floor(ms%86400000/3600000));
+}
+
+/* ---- 地块边界：半透明地垫 + 木桩 + 绳 + 编号牌 ---- */
+function makePlotSign(plot){
+  const c=document.createElement('canvas'); c.width=384; c.height=160;
+  const tex=new THREE.CanvasTexture(c);
+  const draw=()=>{ const g=c.getContext('2d'), t=I18N[lang], st=landPlotState(plot);
+    g.fillStyle=isMyPlot(plot)?'#8a5a12':(st.owner?'#5a5a5a':'#2e7d4f');
+    g.fillRect(0,0,384,160);
+    g.strokeStyle='#fff'; g.lineWidth=7; g.strokeRect(8,8,368,144);
+    g.fillStyle='#fff'; g.textAlign='center';
+    g.font='bold 52px "PingFang SC","Microsoft YaHei",sans-serif';
+    g.fillText('🏡 '+t.plotN.replace('{n}',plot.n),192,66);
+    g.font='bold 38px "PingFang SC","Microsoft YaHei",sans-serif';
+    g.fillStyle='#ffe9a8';
+    g.fillText(plotStateText(plot),192,124);
+    tex.needsUpdate=true; };
+  const sp=new THREE.Sprite(new THREE.SpriteMaterial({map:tex,transparent:true}));
+  sp.scale.set(4.4,1.83,1);
+  sp.position.set(plot.x-plot.size/2+0.6,2.6,plot.z-plot.size/2+0.6);
+  Land.signs.set(plot.id,draw);
+  return sp;
+}
+{
+  const postGeo=new THREE.CylinderGeometry(0.09,0.11,0.85,7);
+  const postMat=new THREE.MeshLambertMaterial({color:0x8a6a48});
+  for(const plot of PLOTS){
+    const pad=new THREE.Mesh(new THREE.PlaneGeometry(plot.size,plot.size),
+      new THREE.MeshLambertMaterial({color:0x7fbf6a,transparent:true,opacity:0.2,
+        depthWrite:false}));
+    pad.rotation.x=-Math.PI/2; pad.position.set(plot.x,0.045,plot.z);
+    pad.receiveShadow=true; scene.add(pad);
+    Land.pads.set(plot.id,pad);
+    const half=plot.size/2, pts=[];
+    for(const [ox,oz] of [[-half,-half],[0,-half],[half,-half],[half,0],
+        [half,half],[0,half],[-half,half],[-half,0]]){
+      const post=new THREE.Mesh(postGeo,postMat);
+      post.position.set(plot.x+ox,0.42,plot.z+oz); post.castShadow=true;
+      scene.add(post);
+      if(Math.abs(ox)===half&&Math.abs(oz)===half)
+        pts.push(new THREE.Vector3(plot.x+ox,0.78,plot.z+oz));
+    }
+    const rope=new THREE.LineLoop(
+      new THREE.BufferGeometry().setFromPoints(pts),
+      new THREE.LineBasicMaterial({color:0xd8c9a3}));
+    scene.add(rope);
+    scene.add(makePlotSign(plot));
+    const grp=new THREE.Group(); scene.add(grp);
+    Land.buildingGroups.set(plot.id,grp);
+  }
+}
+function refreshPlotVisual(plot){
+  const st=landPlotState(plot), pad=Land.pads.get(plot.id);
+  if(pad) pad.material.color.set(isMyPlot(plot)?0xe8a33d:(st.owner?0x9a9a92:0x7fbf6a));
+  const draw=Land.signs.get(plot.id); if(draw) draw();
+  rebuildPlotBuildings(plot);
+}
+function refreshAllPlots(){ for(const pl of PLOTS) refreshPlotVisual(pl); }
+
+/* ---- 建造件模型（格子中心为原点，墙类贴北边 z=-0.91，rot 绕 Y） ---- */
+function box(w,h,d,color,x,y,z){
+  const m=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),
+    new THREE.MeshLambertMaterial({color}));
+  m.position.set(x||0,y||0,z||0); m.castShadow=true; m.receiveShadow=true;
+  return m;
+}
+function makeBuildingMesh(type){
+  const g=new THREE.Group();
+  const wood=0xa9743f, woodLight=0xc99a5e, stone=0x9a958c, wallC=0xe6d7bd;
+  if(type==='foundation'){
+    g.add(box(2,0.28,2,stone,0,0.14,0));
+    g.add(box(2.06,0.1,2.06,0x7d786e,0,0.05,0));
+  }else if(type==='floor'){
+    for(let i=0;i<4;i++) g.add(box(2,0.14,0.46,i%2?wood:woodLight,0,0.07,-0.75+i*0.5));
+  }else if(type==='wall'){
+    g.add(box(2,3,0.18,wallC,0,1.5,-0.91));
+    g.add(box(2.04,0.18,0.24,wood,0,3.02,-0.91));
+    g.add(box(0.16,3,0.22,wood,-0.94,1.5,-0.91));
+    g.add(box(0.16,3,0.22,wood,0.94,1.5,-0.91));
+  }else if(type==='door_wall'){
+    g.add(box(0.56,3,0.18,wallC,-0.72,1.5,-0.91));
+    g.add(box(0.56,3,0.18,wallC,0.72,1.5,-0.91));
+    g.add(box(0.92,0.85,0.18,wallC,0,2.58,-0.91));
+    const door=box(0.84,2.12,0.09,0x7a4a26,-0.42,1.06,-0.82);
+    door.geometry.translate(0.42,0,0); door.rotation.y=-0.7; g.add(door); // 半开木门
+    g.add(box(2.04,0.18,0.24,wood,0,3.02,-0.91));
+  }else if(type==='window_wall'){
+    g.add(box(2,1.05,0.18,wallC,0,0.52,-0.91));
+    g.add(box(2,0.75,0.18,wallC,0,2.62,-0.91));
+    g.add(box(0.42,1.2,0.18,wallC,-0.79,1.65,-0.91));
+    g.add(box(0.42,1.2,0.18,wallC,0.79,1.65,-0.91));
+    const glass=new THREE.Mesh(new THREE.PlaneGeometry(1.16,1.2),
+      new THREE.MeshLambertMaterial({color:0x9fd4e8,transparent:true,opacity:0.55,
+        side:THREE.DoubleSide}));
+    glass.position.set(0,1.65,-0.91); g.add(glass);
+    g.add(box(0.08,1.2,0.22,wood,0,1.65,-0.91));
+    g.add(box(1.2,0.08,0.22,wood,0,1.65,-0.91));
+    g.add(box(2.04,0.18,0.24,wood,0,3.02,-0.91));
+  }else if(type==='fence'){
+    for(const ox of [-0.9,-0.3,0.3,0.9]) g.add(box(0.13,1.15,0.13,wood,ox,0.57,-0.91));
+    g.add(box(2,0.14,0.07,woodLight,0,0.95,-0.91));
+    g.add(box(2,0.14,0.07,woodLight,0,0.45,-0.91));
+  }else if(type==='roof'){
+    const shape=new THREE.Shape();
+    shape.moveTo(-1.18,0); shape.lineTo(1.18,0); shape.lineTo(0,0.95); shape.closePath();
+    const geo=new THREE.ExtrudeGeometry(shape,{depth:2.3,bevelEnabled:false});
+    geo.translate(0,0,-1.15);
+    const roof=new THREE.Mesh(geo,new THREE.MeshLambertMaterial({color:0x9a4a38}));
+    roof.castShadow=true; roof.receiveShadow=true; g.add(roof);
+    g.add(box(0.18,0.14,2.34,0x6e3527,0,0.98,0));
+  }else if(type==='campfire'){
+    for(let i=0;i<8;i++){ const a=i/8*Math.PI*2;
+      g.add(box(0.3,0.24,0.26,stone,Math.cos(a)*0.55,0.12,Math.sin(a)*0.55)); }
+    for(let i=0;i<3;i++){ const log=box(0.85,0.14,0.14,0x5a3d28,0,0.16,0);
+      log.rotation.y=i*Math.PI/3; g.add(log); }
+    const flame=new THREE.Mesh(new THREE.ConeGeometry(0.34,0.95,8),
+      new THREE.MeshBasicMaterial({color:0xff8c2e,transparent:true,opacity:0.9}));
+    flame.position.y=0.62; flame.userData.flame=true; g.add(flame);
+    const inner=new THREE.Mesh(new THREE.ConeGeometry(0.18,0.62,8),
+      new THREE.MeshBasicMaterial({color:0xffd76a,transparent:true,opacity:0.95}));
+    inner.position.y=0.55; inner.userData.flame=true; g.add(inner);
+  }else if(type==='chest'){
+    g.add(box(1.05,0.62,0.66,0x8a5a2e,0,0.31,0));
+    g.add(box(1.12,0.2,0.72,0xa9743f,0,0.72,0));
+    g.add(box(0.16,0.84,0.74,0x555555,0,0.42,0));
+    g.add(box(0.2,0.24,0.08,0xe8c33d,0,0.55,0.38));
+  }else if(type==='table'){
+    g.add(box(1.5,0.1,0.95,woodLight,0,0.78,0));
+    for(const [ox,oz] of [[-0.62,-0.36],[0.62,-0.36],[-0.62,0.36],[0.62,0.36]])
+      g.add(box(0.11,0.74,0.11,wood,ox,0.37,oz));
+    g.add(box(0.42,0.3,0.42,0x2e7d4f,0.25,0.98,0)); // 桌上小盆栽
+  }
+  return g;
+}
+function buildingWorldPos(plot,b){
+  return { x:plot.x-plot.size/2+(b.gx+0.5)*PLOT_CELL,
+           z:plot.z-plot.size/2+(b.gz+0.5)*PLOT_CELL };
+}
+function buildingY(b){
+  if(b.type==='roof') return b.level?6.05:3.05;
+  return b.level?3:0;
+}
+function rebuildPlotBuildings(plot){
+  const grp=Land.buildingGroups.get(plot.id); if(!grp) return;
+  while(grp.children.length) grp.remove(grp.children[0]);
+  for(let i=colliders.length-1;i>=0;i--)
+    if(colliders[i].landPlot===plot.id) colliders.splice(i,1);
+  Land.flames=Land.flames.filter(f=>f.plotId!==plot.id);
+  const st=landPlotState(plot);
+  for(const b of st.buildings){
+    const pos=buildingWorldPos(plot,b);
+    const mesh=makeBuildingMesh(b.type);
+    mesh.position.set(pos.x,buildingY(b),pos.z);
+    mesh.rotation.y=(b.rot||0)*Math.PI/2;
+    grp.add(mesh);
+    mesh.traverse(o=>{ if(o.userData.flame)
+      Land.flames.push({mesh:o,plotId:plot.id,phase:Math.random()*6}); });
+    // 碰撞：墙类贴边 OBB（门墙留门洞两段），家具小盒，地基/地板/屋顶不挡人
+    const rot=(b.rot||0)*Math.PI/2, cos=Math.cos(rot), sin=Math.sin(rot);
+    const edge=(lx,hw)=>{ const lz=-0.91;
+      colliders.push({x:pos.x+lx*cos+lz*sin,z:pos.z-lx*sin+lz*cos,
+        hw,hd:0.14,cos,sin,landPlot:plot.id,landId:b.id}); };
+    if(b.type==='wall'||b.type==='window_wall'||b.type==='fence') edge(0,1);
+    else if(b.type==='door_wall'){ edge(-0.72,0.3); edge(0.72,0.3); }
+    else if(b.type==='chest'||b.type==='campfire'||b.type==='table'){
+      const hw=b.type==='table'?0.75:0.55;
+      colliders.push({x:pos.x,z:pos.z,hw,hd:hw*0.8,cos,sin,
+        landPlot:plot.id,landId:b.id});
+    }
+  }
+}
+
+/* ---- 面板 ---- */
+function toggleLand(force){
+  Land.open=(force!==undefined)?force:!Land.open;
+  $('landPanel').style.display=Land.open?'flex':'none';
+  if(Land.open){ if(document.pointerLockElement) document.exitPointerLock();
+    Sound.ui();
+    if(!Land.selectedId){ const near=nearestPlot(); const mine=myPlot();
+      Land.selectedId=(mine||(near&&near.plot)||PLOTS[0]).id; }
+    renderLand(); }
+}
+function landActBtn(label,cls,fn,disabled){
+  const b=document.createElement('button'); b.className='act '+(cls||'');
+  b.textContent=label; b.disabled=!!disabled; b.onclick=fn; return b;
+}
+function renderLand(){
+  const t=I18N[lang], list=$('landList'); if(!list) return;
+  $('t-land').textContent=t.land; $('t-landTitle').textContent=t.landTitle;
+  $('landRule').textContent=t.plotRule
+    .replaceAll('{n}',Land.rentCoins).replaceAll('{d}',Land.rentDays)
+    +(landOnline()&&!Social.account?' · '+t.landNeedAccount:'');
+  list.innerHTML='';
+  const sorted=[...PLOTS].sort((a,b)=>
+    plotRectDist(P.x,P.z,a)-plotRectDist(P.x,P.z,b));
+  for(const plot of sorted){
+    const st=landPlotState(plot);
+    const row=document.createElement('div');
+    row.className='plotRow'+(Land.selectedId===plot.id?' sel':'');
+    const span=document.createElement('span');
+    span.className=isMyPlot(plot)?'mine':(st.owner?'taken':'free');
+    span.textContent='🏡 '+t.plotN.replace('{n}',plot.n)+' · '+plotStateText(plot)
+      +(st.owner?' · '+plotLeftText(st.expiresAt):'')
+      +' · '+t.plotDist.replace('{d}',Math.round(plotRectDist(P.x,P.z,plot)));
+    row.appendChild(span);
+    row.onclick=()=>{ Land.selectedId=plot.id; Sound.ui(); renderLand(); };
+    list.appendChild(row);
+  }
+  const plot=PLOTS.find(pl=>pl.id===Land.selectedId)||PLOTS[0];
+  const st=landPlotState(plot), detail=$('landDetail');
+  detail.innerHTML='';
+  const head=document.createElement('div');
+  head.textContent='🏡 '+t.plotN.replace('{n}',plot.n)+' · 16×16 · '
+    +plotStateText(plot)
+    +(st.owner?' · '+t.plotExpires.replace('{date}',
+        new Date(st.expiresAt).toLocaleDateString())+'（'+plotLeftText(st.expiresAt)+'）':'')
+    +' · '+t.plotBuildings.replace('{n}',st.buildings.length);
+  detail.appendChild(head);
+  const near=plotRectDist(P.x,P.z,plot)<=14;
+  const guestOnline=landOnline()&&!(typeof Social!=='undefined'&&Social.account);
+  if(!near){ const d=document.createElement('div'); d.className='note';
+    d.textContent=t.plotNearHint; detail.appendChild(d); }
+  if(guestOnline){ const d=document.createElement('div'); d.className='note';
+    d.textContent=t.landNeedAccount; detail.appendChild(d); }
+  const row=document.createElement('div'); row.className='row2';
+  if(!st.owner){
+    row.appendChild(landActBtn(
+      t.plotRent.replace('{n}',Land.rentCoins).replace('{d}',Land.rentDays),'',
+      ()=>landAction('plot_rent',plot),!near||guestOnline||!!myPlot()));
+  }else if(isMyPlot(plot)){
+    row.appendChild(landActBtn(
+      t.plotRenew.replace('{n}',Land.rentCoins).replace('{d}',Land.rentDays),'',
+      ()=>landAction('plot_renew',plot),!near||guestOnline));
+    row.appendChild(landActBtn(t.plotRelease,'danger',
+      ()=>{ if(confirm(t.plotRelease+'?')) landAction('plot_release',plot); },
+      !near||guestOnline));
+  }
+  if(canBuildPlot(plot)||isMyPlot(plot))
+    row.appendChild(landActBtn('🔨 '+t.buildOpen,'alt',
+      ()=>{ toggleLand(false); toggleBuild(true); }));
+  detail.appendChild(row);
+}
+function landAction(type,plot){
+  if(landOnline()){ Net.send({type,plotId:plot.id}); return; }
+  // 单机本地同规则
+  const t=I18N[lang];
+  if(type==='plot_rent'){
+    if(Land.local.plotId){ toast(t.landFail.replace('{r}',t.lr_already_have_plot)); return; }
+    if(inventory.coins<Land.rentCoins){
+      toast(t.landFail.replace('{r}',t.lr_not_enough_coins)); return; }
+    inventory.coins-=Land.rentCoins;
+    Land.local={plotId:plot.id,
+      expiresAt:Date.now()+Land.rentDays*86400000,buildings:[]};
+    Sound.coin(); toast(t.landOkRent);
+  }else if(type==='plot_renew'){
+    if(inventory.coins<Land.rentCoins){
+      toast(t.landFail.replace('{r}',t.lr_not_enough_coins)); return; }
+    inventory.coins-=Land.rentCoins;
+    Land.local.expiresAt+=Land.rentDays*86400000;
+    Sound.coin(); toast(t.landOkRenew);
+  }else if(type==='plot_release'){
+    Land.local={plotId:null,expiresAt:0,buildings:[]};
+    toast(t.landOkRelease);
+  }
+  updateHudCounts(); refreshPlotVisual(plot); renderLand(); saveGame();
+}
+
+/* ---- 建造模式 ---- */
+function toggleBuild(force){
+  Land.buildOpen=(force!==undefined)?force:!Land.buildOpen;
+  $('buildBar').style.display=Land.buildOpen?'block':'none';
+  if(Land.buildOpen){ if(document.pointerLockElement) document.exitPointerLock();
+    Sound.ui(); renderBuild(); }
+  else clearGhost();
+}
+function pieceCostText(piece){
+  const c=BUILD_PIECES[piece].cost, parts=[];
+  if(c.wood) parts.push('🪵'+c.wood);
+  if(c.stone) parts.push('🪨'+c.stone);
+  return parts.join(' ');
+}
+function canAfford(piece){
+  const c=BUILD_PIECES[piece].cost;
+  return inventory.items.wood.count>=(c.wood||0)&&
+    (inventory.ores.stone|0)>=(c.stone||0);
+}
+function renderBuild(){
+  const t=I18N[lang], grid=$('pieceGrid'); if(!grid) return;
+  $('t-buildTitle').textContent=t.buildTitle;
+  $('buildRotate').textContent=t.rotate;
+  $('buildLevel').textContent=t.level+'：'+(Land.level+1);
+  $('buildPlace').textContent=t.place;
+  $('buildDemolish').textContent=t.demolish;
+  $('buildHint').textContent=t.buildHint;
+  grid.innerHTML='';
+  for(const id of BUILD_PIECE_IDS){
+    const b=document.createElement('button');
+    b.className=Land.piece===id?'on':'';
+    b.disabled=!canAfford(id);
+    b.textContent=BUILD_PIECES[id].icon+' '+t['piece_'+id]+'\n'+pieceCostText(id);
+    b.style.whiteSpace='pre-line';
+    b.onclick=()=>{ Land.piece=id;
+      if(BUILD_PIECES[id].group==='base'||BUILD_PIECES[id].group==='decor')
+        Land.level=0;
+      Sound.ui(); renderBuild(); };
+    grid.appendChild(b);
+  }
+}
+function buildTarget(){ // 面朝前方 3.2 米的格子（须在可建造地块内）
+  const tx=P.x+Math.sin(P.heading)*3.2, tz=P.z+Math.cos(P.heading)*3.2;
+  for(const plot of PLOTS){
+    if(Math.abs(tx-plot.x)>plot.size/2||Math.abs(tz-plot.z)>plot.size/2) continue;
+    const gx=Math.floor((tx-(plot.x-plot.size/2))/PLOT_CELL);
+    const gz=Math.floor((tz-(plot.z-plot.size/2))/PLOT_CELL);
+    if(gx<0||gx>=PLOT_GRID||gz<0||gz>=PLOT_GRID) return null;
+    return {plot,gx,gz,can:canBuildPlot(plot)};
+  }
+  return null;
+}
+function clearGhost(){
+  if(Land.ghost){ scene.remove(Land.ghost); Land.ghost=null; Land.ghostKey=''; }
+}
+function updateGhost(){
+  if(!Land.buildOpen||!started){ clearGhost(); return; }
+  const target=buildTarget();
+  if(!target||!target.can){ clearGhost(); return; }
+  const level=(BUILD_PIECES[Land.piece].group==='structure'||
+    BUILD_PIECES[Land.piece].group==='top')?Land.level:0;
+  const key=[target.plot.id,target.gx,target.gz,Land.piece,Land.rot,level].join('|');
+  const pos=buildingWorldPos(target.plot,target);
+  if(key!==Land.ghostKey){
+    clearGhost();
+    const mesh=makeBuildingMesh(Land.piece);
+    const ok=canAfford(Land.piece)&&!landPlotState(target.plot).buildings.some(b=>
+      b.gx===target.gx&&b.gz===target.gz&&b.level===level&&
+      BUILD_PIECES[b.type].group===BUILD_PIECES[Land.piece].group);
+    mesh.traverse(o=>{ if(o.isMesh){ o.material=o.material.clone();
+      o.material.transparent=true; o.material.opacity=0.55;
+      o.material.depthWrite=false;
+      if(o.material.emissive) o.material.emissive.set(ok?0x1d5c2e:0x7a1d12);
+      o.castShadow=false; } });
+    mesh.position.set(pos.x,buildingY({type:Land.piece,level}),pos.z);
+    mesh.rotation.y=Land.rot*Math.PI/2;
+    scene.add(mesh); Land.ghost=mesh; Land.ghostKey=key;
+  }
+}
+function tryPlaceBuilding(){
+  if(!started) return;
+  const t=I18N[lang], target=buildTarget();
+  if(!target||!target.can){
+    toast(t.landFail.replace('{r}',t.lr_not_owner)); return; }
+  const level=(BUILD_PIECES[Land.piece].group==='structure'||
+    BUILD_PIECES[Land.piece].group==='top')?Land.level:0;
+  if(landOnline()){
+    Net.send({type:'build_place',plotId:target.plot.id,piece:Land.piece,
+      gx:target.gx,gz:target.gz,rot:Land.rot,level});
+    return;
+  }
+  // 单机本地同规则
+  const st=landPlotState(target.plot);
+  if(st.buildings.length>=Land.maxBuildings){
+    toast(t.landFail.replace('{r}',t.lr_too_many_buildings)); return; }
+  if(st.buildings.some(b=>b.gx===target.gx&&b.gz===target.gz&&b.level===level&&
+      BUILD_PIECES[b.type].group===BUILD_PIECES[Land.piece].group)){
+    toast(t.landFail.replace('{r}',t.lr_cell_occupied)); return; }
+  if(!canAfford(Land.piece)){
+    toast(t.landFail.replace('{r}',t.lr_not_enough_materials)); return; }
+  const cost=BUILD_PIECES[Land.piece].cost;
+  inventory.items.wood.count-=(cost.wood||0);
+  inventory.ores.stone-=(cost.stone||0);
+  Land.local.buildings.push({id:'lb'+Date.now().toString(36)+
+    Math.floor(Math.random()*999),type:Land.piece,gx:target.gx,gz:target.gz,
+    rot:Land.rot,level,by:'me'});
+  Sound.chop(); toast(t.buildOk);
+  updateHudCounts(); refreshPlotVisual(target.plot); renderBuild(); saveGame();
+  Land.ghostKey=''; // 强制刷新预览占用色
+}
+function tryDemolishBuilding(){
+  if(!started) return;
+  const t=I18N[lang];
+  let best=null,bd=5.5*5.5;
+  for(const plot of PLOTS){
+    if(!canBuildPlot(plot)) continue;
+    for(const b of landPlotState(plot).buildings){
+      const pos=buildingWorldPos(plot,b);
+      const d=dist2(P.x,P.z,pos.x,pos.z);
+      if(d<bd){ bd=d; best={plot,building:b}; }
+    }
+  }
+  if(!best){ toast(t.landFail.replace('{r}',t.lr_not_owner)); return; }
+  if(landOnline()){
+    Net.send({type:'build_remove',plotId:best.plot.id,
+      buildingId:best.building.id});
+    return;
+  }
+  const cost=BUILD_PIECES[best.building.type].cost;
+  inventory.items.wood.count+=Math.floor((cost.wood||0)/2);
+  inventory.ores.stone+=Math.floor((cost.stone||0)/2);
+  Land.local.buildings=Land.local.buildings.filter(b=>b.id!==best.building.id);
+  Sound.treeFall(); toast(t.demolishOk);
+  updateHudCounts(); refreshPlotVisual(best.plot); renderBuild(); saveGame();
+  Land.ghostKey='';
+}
+
+/* ---- 联机消息 ---- */
+function applyLandSnapshot(land){
+  if(!land) return;
+  if(isFinite(land.rentCoins)) Land.rentCoins=land.rentCoins;
+  if(isFinite(land.rentDays)&&land.rentDays>0) Land.rentDays=land.rentDays;
+  if(isFinite(land.maxBuildings)) Land.maxBuildings=land.maxBuildings;
+  Land.serverPlots=new Map((land.plots||[]).map(pl=>[pl.id,pl]));
+  refreshAllPlots();
+  if(Land.open) renderLand();
+  if(Land.buildOpen) renderBuild();
+}
+function handleLandMessage(msg){
+  const t=I18N[lang];
+  switch(msg.type){
+    case 'plot_update':{
+      if(msg.plot){
+        const wasMine=msg.plot.id&&Land.serverPlots.get(msg.plot.id)&&
+          Land.serverPlots.get(msg.plot.id).owner===myUsernameLower();
+        Land.serverPlots.set(msg.plot.id,msg.plot);
+        const plot=PLOTS.find(pl=>pl.id===msg.plot.id);
+        if(plot) refreshPlotVisual(plot);
+        if(msg.action==='expired'&&wasMine) toast(t.landExpired);
+        Land.ghostKey='';
+        if(Land.open) renderLand();
+        if(Land.buildOpen) renderBuild();
+      }
+      return true; }
+    case 'land_result':{
+      if(msg.plot) Land.serverPlots.set(msg.plot.id,msg.plot);
+      const plot=msg.plot&&PLOTS.find(pl=>pl.id===msg.plot.id);
+      if(plot) refreshPlotVisual(plot);
+      if(msg.action==='rent'){ Sound.coin(); toast(t.landOkRent); }
+      else if(msg.action==='renew'){ Sound.coin(); toast(t.landOkRenew); }
+      else if(msg.action==='release') toast(t.landOkRelease);
+      else if(msg.action==='build'){ Sound.chop(); toast(t.buildOk); }
+      else if(msg.action==='demolish'){ Sound.treeFall(); toast(t.demolishOk); }
+      Land.ghostKey='';
+      if(Land.open) renderLand();
+      if(Land.buildOpen) renderBuild();
+      return true; }
+    case 'land_rejected':
+      toast(t.landFail.replace('{r}',t['lr_'+msg.reason]||String(msg.reason||'')));
+      if(Land.open) renderLand();
+      return true;
+  }
+  return false;
+}
+function landOnDisconnect(){ // 回退单机：切回本地租约视图
+  Land.serverPlots=new Map();
+  Land.rentCoins=PLOT_RENT_COINS; Land.rentDays=PLOT_RENT_DAYS;
+  Land.maxBuildings=PLOT_MAX_BUILDINGS;
+  refreshAllPlots();
+  if(Land.open) renderLand();
+}
+function landHint(){
+  const near=nearestPlot(10);
+  if(!near) return '';
+  const t=I18N[lang];
+  return t.plotHint.replace('{n}',near.plot.n)
+    .replace('{state}',plotStateText(near.plot));
+}
+function updateLand(dt){
+  updateGhost();
+  const now=Date.now();
+  for(const f of Land.flames){
+    const s=1+Math.sin(now/90+f.phase)*0.16;
+    f.mesh.scale.set(s,1+Math.sin(now/70+f.phase)*0.22,s);
+  }
+  Land.checkTimer+=dt;
+  if(Land.checkTimer>1){
+    Land.checkTimer=0;
+    if(!landOnline()&&Land.local.plotId&&Land.local.expiresAt<=now){
+      const plot=PLOTS.find(pl=>pl.id===Land.local.plotId);
+      Land.local={plotId:null,expiresAt:0,buildings:[]};
+      if(plot) refreshPlotVisual(plot);
+      toast(I18N[lang].landExpired); saveGame();
+      if(Land.open) renderLand();
+    }
+    if(Land.open) renderLand(); // 距离/剩余时间刷新
+  }
+}
+/* GM 地块列表（清建筑） */
+function renderGmPlots(){
+  const el=$('gmPlotList'); if(!el) return;
+  const t=I18N[lang]; el.innerHTML='';
+  const plots=(typeof GM!=='undefined'&&GM.plots&&GM.plots.length)
+    ? GM.plots : PLOTS.map(pl=>{ const st=landPlotState(pl);
+        return {id:pl.id,n:pl.n,owner:st.owner,ownerName:st.ownerName,
+          buildings:st.buildings}; });
+  let any=false;
+  for(const pl of plots){
+    if(!pl.owner) continue; any=true;
+    const row=document.createElement('div'); row.className='gmRow';
+    row.textContent='🏡 '+t.plotN.replace('{n}',pl.n)+' · '+(pl.ownerName||pl.owner)
+      +' · '+t.plotBuildings.replace('{n}',(pl.buildings||[]).length)+' ';
+    const btn=document.createElement('button'); btn.className='act danger';
+    btn.textContent=t.gmClearPlot;
+    btn.onclick=e=>{ e.stopPropagation();
+      Net.send({type:'gm_clear_plot',plotId:pl.id}); };
+    row.appendChild(btn); el.appendChild(row);
+  }
+  if(!any) el.appendChild(socialEl('div',t.gmPlotFree));
+}
+$('landBtn').onclick=()=>{ Sound.ui(); toggleLand(); };
+$('landClose').onclick=()=>toggleLand(false);
+$('buildClose').onclick=()=>toggleBuild(false);
+$('buildRotate').onclick=()=>{ Land.rot=(Land.rot+1)%4; Sound.ui(); };
+$('buildLevel').onclick=()=>{ Land.level=Land.level?0:1; Sound.ui(); renderBuild(); };
+$('buildPlace').onclick=()=>tryPlaceBuilding();
+$('buildDemolish').onclick=()=>tryDemolishBuilding();
+refreshAllPlots();
+
+
 /* ============ 进入游戏 ============ */
 let started=false, playerName='';
 function saveGame(){
@@ -3393,7 +4083,9 @@ function saveGame(){
       x:savePos.x,z:savePos.z,heading:P.heading,yaw:P.yaw,wood:inventory.items.wood.count,
       fish:{...inventory.fish},ores:{...inventory.ores},coins:inventory.coins|0,
       tools:{...inventory.tools},showMyName,camDist:P.camDist,nodes:nodeSave,
-      bikes:bikes.map(b=>({id:b.id,x:b.x,z:b.z,heading:b.heading})),trees,markers,audio:{...audioSettings},saved_at:Date.now()}));
+      bikes:bikes.map(b=>({id:b.id,x:b.x,z:b.z,heading:b.heading})),trees,markers,audio:{...audioSettings},
+      land:{plotId:Land.local.plotId,expiresAt:Land.local.expiresAt,
+        buildings:Land.local.buildings},saved_at:Date.now()}));
     $('saveState').textContent=I18N[lang].saved+' '+new Date().toLocaleTimeString();
   }catch(e){}
 }
@@ -3451,6 +4143,13 @@ function start(skipConnect){
         inventory.tools[k]=clamp(SAVE.tools[k],0,100);
     if(isFinite(SAVE.camDist)) P.camDist=clamp(SAVE.camDist,CAM_MIN,CAM_MAX);
     showMyName=!!SAVE.showMyName;
+    if(SAVE.land&&SAVE.land.plotId&&SAVE.land.expiresAt>Date.now()&&
+        PLOTS.some(pl=>pl.id===SAVE.land.plotId)){
+      Land.local={plotId:SAVE.land.plotId,expiresAt:SAVE.land.expiresAt,
+        buildings:Array.isArray(SAVE.land.buildings)
+          ? SAVE.land.buildings.filter(b=>b&&BUILD_PIECES[b.type]) : []};
+      refreshAllPlots();
+    }
     updateHudCounts(); renderBackpack(); renderMyId(); refreshSelfNameplate();
     if(SAVE.nodes) for(const n of nodes){ const t=SAVE.nodes[n.id]; if(!t) continue;
       if(t.respawn_at&&Date.now()<t.respawn_at){ n.state='gone'; n.remaining=0; n.respawn_at=t.respawn_at; }
@@ -3523,6 +4222,7 @@ function animate(){
   }
 
   Net.tick(dt);
+  updateLand(dt);
   for(const b of bikes) if(!(P.riding&&B===b)){
     b.mesh.position.set(b.x,0,b.z); b.mesh.rotation.set(0,b.heading,0);
   }
@@ -3596,6 +4296,7 @@ function animate(){
     else if(nearestNode('fish',6)) msg=I18N[lang].cast;
     else if(nearestNode('ore',3.4)) msg=I18N[lang].mine;
     else if(nearestBike()) msg=I18N[lang].bikeOn;
+    else if(landHint()) msg=landHint();
     else { const ns=nearestBusStop(14);
       if(ns){ const eta=Math.min(...Bus.buses.map(b=>busEtaToStopMs(b,ns.index,Bus.now())));
         msg=I18N[lang].busStopHint.replace('{stop}',stopName(ns.index))
@@ -3616,7 +4317,9 @@ window.__maodou={resources,nodes,houses,colliders,inventory,player:P,bikes,Sound
   TouchPtrs,touchDown,touchMove,touchUp,pinchCamDist,nameplateOpacity,nameplateText,
   craftLocalState,wearToolState,toolDamage,gmVisible,GM,toggleGm,renderGm,updateGmVisibility,
   WORKBENCH,RECIPES,toggleCraft,renderCraft,tryCraft,nearWorkbench,myUid,myIdLabel,
-  get showMyName(){return showMyName;},setShowMyName,refreshAllNameplates};
+  get showMyName(){return showMyName;},setShowMyName,refreshAllNameplates,
+  Land,PLOTS,BUILD_PIECES,toggleLand,toggleBuild,renderLand,renderBuild,
+  landPlotState,canBuildPlot,buildTarget,tryPlaceBuilding,tryDemolishBuilding};
 console.log('[毛豆村] 骨架要素',features.length,'道路',roads.length,'民房生成',houses.length,
   '树木资源点',resources.length,'钓鱼点',nodes.filter(n=>n.type==='fish').length,
   '矿点',nodes.filter(n=>n.type==='ore').length);
