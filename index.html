@@ -327,6 +327,7 @@
   <div class="row"><span id="mapBtn">🗺 <span id="t-map">大地图 (M)</span></span> · <span id="bagBtn">🎒 <span id="t-bag">背包 (B)</span></span> · <span id="socialBtn">💬 <span id="t-social">社交</span></span> · <span id="marketBtn">🛒 <span id="t-market">交易行</span></span> <span id="landBtn">🏡 <span id="t-land">租地盖房</span></span> <span id="questBtn">📜 <span id="t-quests">任务</span></span> <span id="gmBtn">🛡 <span id="t-gm">GM后台</span></span> <span id="settingsBtn">⚙ <span id="t-settings">设置</span></span></div>
   <div class="row" id="hudKeys" style="opacity:.85;font-size:13px"></div>
   <div class="row" id="netState" style="font-size:12px;opacity:.9"></div>
+  <div class="row" id="envHud" style="font-size:13px;opacity:.95"></div>
   <div class="row" id="saveRow" style="font-size:12px;opacity:.85"><span id="saveState"></span> · <a href="#" id="resetSave" style="color:inherit"></a></div>
   <div class="row" id="soundRow"><button id="soundBtn" title="sound">🔊</button><input id="vol" type="range" min="0" max="100" value="70"></div>
 </div>
@@ -428,6 +429,12 @@
   <div class="row2"><button class="act alt" id="gmResetQuestsBtn">重置任务</button></div>
   <div class="row2"><input id="gmAnnounceText" maxlength="200" style="flex:1" placeholder="公告内容…">
     <button class="act" id="gmAnnounceBtn">发送公告</button></div>
+  <h4 id="t-gmEnv">昼夜天气</h4>
+  <div class="row2"><span id="gmEnvState" style="font-size:13px;opacity:.9"></span></div>
+  <div class="row2"><select id="gmWeatherSel"></select>
+    <button class="act alt" id="gmWeatherBtn">切天气</button>
+    <input id="gmHour" type="number" min="0" max="23" step="1" value="10" style="width:70px">
+    <button class="act alt" id="gmTimeBtn">设时间</button></div>
   <h4 id="t-gmPlots">地块</h4><div class="list" id="gmPlotList"></div>
   <h4 id="t-gmReports">举报列表</h4><div class="list" id="gmReportList"></div>
 </div>
@@ -449,6 +456,12 @@
       <input type="range" id="sensTouch" min="30" max="250" step="5"><span class="sensVal" id="sensTouchVal"></span></div>
     <div class="sensRow"><label id="t-sensZoom">缩放（滚轮/捏合）</label>
       <input type="range" id="sensZoom" min="30" max="250" step="5"><span class="sensVal" id="sensZoomVal"></span></div>
+    <h4 id="t-envSettings">昼夜与天气</h4>
+    <label style="display:block;margin:6px 0;font-size:14px;cursor:pointer">
+      <input type="checkbox" id="envParticlesChk"> <span id="t-envParticles">天气粒子（雨）</span></label>
+    <label style="display:block;margin:6px 0;font-size:14px;cursor:pointer">
+      <input type="checkbox" id="envFixedDayChk"> <span id="t-envFixedDay">固定白天（仅本地画面）</span></label>
+    <p class="note" id="t-envNote"></p>
     <div id="keybindBox">
       <h4 id="t-keybindTitle">自定义按键</h4>
       <p class="note" id="t-keybindHint"></p>
@@ -653,7 +666,48 @@ const I18N = {
     stop_qiaocun:'喬村',stop_qiaocunbei:'喬村北コミュニティ',stop_xintian:'新田路口',
     stop_gongye:'工業区',stop_houhou:'侯後線',stop_huihe:'澮河のほとり'}
 };
-const BUILD_VERSION='2026-12-23.6'; // 版本标识：登录页/HUD 显示，排查缓存旧版
+
+/* 七期昼夜/天气/动物文案（四语） */
+const ENV_I18N={
+ 'zh-CN':{w_sunny:'晴',w_cloudy:'多云',w_rain:'小雨',w_heavy_rain:'大雨',w_fog:'雾',
+  weatherChanged:'天气变了：{w}',rainFish:'雨天鱼更活跃，咬钩更快',fogView:'雾天视距变短，小心慢行',
+  envSettings:'昼夜与天气',envParticles:'天气粒子（雨）',envFixedDay:'固定白天（仅本地画面）',
+  envNote:'昼夜与天气全服同步；固定白天只改自己画面，不影响他人与 NPC 作息。雨天钓鱼咬钩更快，雾天视距变短。',
+  gmEnv:'昼夜天气',gmWeather:'切天气',gmTime:'设时间',gmTimePh:'小时 0-23',
+  animal_chicken:'鸡',animal_duck:'鸭',animal_dog:'狗',animal_cat:'猫',animal_sheep:'羊',animal_cow:'牛',
+  animalHint:'按 F 抚摸{name}',animalFeedHint:'按 F 喂{name}一条鱼',
+  animalPet:'你摸了摸{name}，它很开心 ❤',animalFed:'{name}吃掉了鱼，尾巴摇个不停 ❤',
+  npcNight:'夜深了，村民在休息。明天再来聊吧。'},
+ 'zh-TW':{w_sunny:'晴',w_cloudy:'多雲',w_rain:'小雨',w_heavy_rain:'大雨',w_fog:'霧',
+  weatherChanged:'天氣變了：{w}',rainFish:'雨天魚更活躍，咬鉤更快',fogView:'霧天視距變短，小心慢行',
+  envSettings:'晝夜與天氣',envParticles:'天氣粒子（雨）',envFixedDay:'固定白天（僅本地畫面）',
+  envNote:'晝夜與天氣全服同步；固定白天只改自己畫面，不影響他人與 NPC 作息。雨天釣魚咬鉤更快，霧天視距變短。',
+  gmEnv:'晝夜天氣',gmWeather:'切天氣',gmTime:'設時間',gmTimePh:'小時 0-23',
+  animal_chicken:'雞',animal_duck:'鴨',animal_dog:'狗',animal_cat:'貓',animal_sheep:'羊',animal_cow:'牛',
+  animalHint:'按 F 撫摸{name}',animalFeedHint:'按 F 餵{name}一條魚',
+  animalPet:'你摸了摸{name}，它很開心 ❤',animalFed:'{name}吃掉了魚，尾巴搖個不停 ❤',
+  npcNight:'夜深了，村民在休息。明天再來聊吧。'},
+ 'en':{w_sunny:'Sunny',w_cloudy:'Cloudy',w_rain:'Light rain',w_heavy_rain:'Heavy rain',w_fog:'Fog',
+  weatherChanged:'Weather changed: {w}',rainFish:'Fish bite faster in the rain',fogView:'Fog shortens view distance',
+  envSettings:'Day/night & weather',envParticles:'Weather particles (rain)',envFixedDay:'Fixed daytime (local view only)',
+  envNote:'Day/night and weather are synced for everyone; fixed daytime only changes your view. Fish bite faster in rain; fog shortens view distance.',
+  gmEnv:'Day/night & weather',gmWeather:'Set weather',gmTime:'Set time',gmTimePh:'Hour 0-23',
+  animal_chicken:'chicken',animal_duck:'duck',animal_dog:'dog',animal_cat:'cat',animal_sheep:'sheep',animal_cow:'cow',
+  animalHint:'Press F to pet the {name}',animalFeedHint:'Press F to feed the {name} a fish',
+  animalPet:'You pet the {name}. It looks happy ❤',animalFed:'The {name} ate the fish, tail wagging ❤',
+  npcNight:'It is late; the villagers are resting. Come back tomorrow.'},
+ 'ja':{w_sunny:'晴れ',w_cloudy:'曇り',w_rain:'小雨',w_heavy_rain:'大雨',w_fog:'霧',
+  weatherChanged:'天気が変わりました：{w}',rainFish:'雨の日は魚がよく釣れます',fogView:'霧で視界が短くなります',
+  envSettings:'昼夜と天気',envParticles:'天気パーティクル（雨）',envFixedDay:'昼に固定（自分の画面のみ）',
+  envNote:'昼夜と天気は全員同期。昼固定は自分の画面だけ。雨の日は釣れやすく、霧は視界が短くなります。',
+  gmEnv:'昼夜・天気',gmWeather:'天気を変更',gmTime:'時刻を設定',gmTimePh:'時 0-23',
+  animal_chicken:'ニワトリ',animal_duck:'アヒル',animal_dog:'犬',animal_cat:'猫',animal_sheep:'羊',animal_cow:'牛',
+  animalHint:'Fキーで{name}をなでる',animalFeedHint:'Fキーで{name}に魚をあげる',
+  animalPet:'{name}をなでました。うれしそうです ❤',animalFed:'{name}は魚を食べて尻尾を振っています ❤',
+  npcNight:'夜も更けました。村民は休んでいます。また明日どうぞ。'}};
+function et(key){ const d=ENV_I18N[lang]||ENV_I18N['zh-CN'];
+  return d[key]||ENV_I18N['zh-CN'][key]||key; }
+const BUILD_VERSION='2026-12-23.7'; // 版本标识：登录页/HUD 显示，排查缓存旧版
 const DEFAULT_SERVER='wss://1-94-255-126.sslip.io';
 // 默认联机：无 ?server= 也连默认服务器（旧版无参数=单机，互相看不见的根因）；
 // ?server= 覆盖，?solo=1 才单机
@@ -683,11 +737,14 @@ const DEFAULT_KEYS={forward:'KeyW',back:'KeyS',left:'KeyA',right:'KeyD',run:'Shi
   quests:'KeyQ',chat:'Enter',buildPlace:'KeyV',buildDemolish:'KeyX',buildRotate:'KeyR',buildLevel:'KeyT'};
 const ARROW_ACTIONS={ArrowUp:'forward',ArrowDown:'back',ArrowLeft:'left',ArrowRight:'right'};
 const SENS_MIN=0.3,SENS_MAX=2.5;
-const Settings={keys:{...DEFAULT_KEYS},sens:{mouse:1,touch:1,zoom:1}};
+const Settings={keys:{...DEFAULT_KEYS},sens:{mouse:1,touch:1,zoom:1},
+  env:{particles:true,fixedDay:false}}; // 七期画质/昼夜本地设置
 try{ const savedSet=JSON.parse(localStorage.getItem(SETTINGS_KEY)||'null');
   if(savedSet){
     if(savedSet.keys) for(const a of KEY_ACTIONS)
       if(typeof savedSet.keys[a]==='string'&&savedSet.keys[a]) Settings.keys[a]=savedSet.keys[a];
+    if(savedSet.env){ Settings.env.particles=savedSet.env.particles!==false;
+      Settings.env.fixedDay=!!savedSet.env.fixedDay; }
     if(savedSet.sens) for(const k of ['mouse','touch','zoom'])
       if(isFinite(savedSet.sens[k]))
         Settings.sens[k]=Math.max(SENS_MIN,Math.min(SENS_MAX,savedSet.sens[k]));
@@ -757,6 +814,18 @@ function applyLang(){
     $('t-keybindTitle').textContent=t.keybindTitle; $('t-keybindHint').textContent=t.keybindHint;
     $('t-keybindTouch').textContent=t.keybindTouch; $('settingsReset').textContent=t.resetDefaults;
     renderSettings(); renderRename(); }catch(e){}
+  try{ $('t-envSettings').textContent=et('envSettings');
+    $('t-envParticles').textContent=et('envParticles');
+    $('t-envFixedDay').textContent=et('envFixedDay');
+    $('t-envNote').textContent=et('envNote');
+    $('t-gmEnv').textContent=et('gmEnv'); $('gmWeatherBtn').textContent=et('gmWeather');
+    $('gmTimeBtn').textContent=et('gmTime'); $('gmHour').placeholder=et('gmTimePh');
+    const ws=$('gmWeatherSel'), cur=ws.value; ws.innerHTML='';
+    for(const w of ['sunny','cloudy','rain','heavy_rain','fog']){
+      const o=document.createElement('option'); o.value=w;
+      o.textContent=et('w_'+w); ws.appendChild(o); }
+    if(cur) ws.value=cur;
+    if(typeof renderEnvHud==='function') renderEnvHud(); }catch(e){}
   try{ renderMyId(); }catch(e){}
   try{ renderGm(); }catch(e){}
   try{ renderCraft(); }catch(e){}
@@ -1012,6 +1081,36 @@ const Sound={
   coin(){ this.tone(2093,0.09,{type:'square',vol:0.05}); // 投币
     this.tone(2637,0.22,{type:'square',vol:0.05,at:0.07});
     this.noise(0.05,{vol:0.1,freq:4000,type:'highpass',at:0.02}); },
+  rainGain:null,rainSrc:null,
+  setRain(level){ // level 0~1，循环噪声雨声，随总音量/静音（master）
+    if(!this.ctx) return;
+    if(level>0&&!this.rainSrc){
+      const len=this.ctx.sampleRate*2, buf=this.ctx.createBuffer(1,len,this.ctx.sampleRate);
+      const d=buf.getChannelData(0); let last=0;
+      for(let i=0;i<len;i++){ const w=Math.random()*2-1;
+        last=(last+0.04*w)/1.04; d[i]=last*3.2; } // 粉噪声近似雨声
+      this.rainSrc=this.ctx.createBufferSource();
+      this.rainSrc.buffer=buf; this.rainSrc.loop=true;
+      const f=this.ctx.createBiquadFilter(); f.type='lowpass'; f.frequency.value=1400;
+      this.rainGain=this.ctx.createGain(); this.rainGain.gain.value=0;
+      this.rainSrc.connect(f); f.connect(this.rainGain);
+      this.rainGain.connect(this.sfxGain); this.rainSrc.start();
+    }
+    if(this.rainGain) this.rainGain.gain.setTargetAtTime(
+      audioSettings.muted?0:level*0.16,this.ctx.currentTime,0.6);
+  },
+  animal(kind,vol){ // 合成叫声，vol 已按距离衰减
+    if(vol<=0.01) return;
+    if(kind==='chicken'){ this.tone(900,0.09,{type:'square',vol:vol*0.5,slideTo:600});
+      this.tone(1100,0.08,{type:'square',vol:vol*0.4,at:0.11,slideTo:700}); }
+    else if(kind==='duck'){ this.tone(320,0.16,{type:'sawtooth',vol:vol*0.55,slideTo:210}); }
+    else if(kind==='dog'){ this.tone(420,0.1,{type:'square',vol:vol*0.6,slideTo:260});
+      this.tone(420,0.1,{type:'square',vol:vol*0.5,at:0.16,slideTo:260}); }
+    else if(kind==='cat'){ this.tone(720,0.28,{type:'sine',vol:vol*0.55,slideTo:980}); }
+    else if(kind==='sheep'){ for(let i=0;i<3;i++)
+      this.tone(560+((i%2)?40:-30),0.11,{type:'sawtooth',vol:vol*0.4,at:i*0.12}); }
+    else if(kind==='cow'){ this.tone(150,0.55,{type:'sawtooth',vol:vol*0.6,slideTo:110}); }
+  },
   busHorn(){ this.tone(370,0.35,{type:'sawtooth',vol:0.07});
     this.tone(466,0.35,{type:'sawtooth',vol:0.07}); },
   /* ---- BGM：原创夏日钢琴循环 ----
@@ -1100,7 +1199,7 @@ scene.background = new THREE.Color(0x87b5d6);
 scene.fog = new THREE.Fog(0x87b5d6, 260, 1400);
 const camera = new THREE.PerspectiveCamera(58, innerWidth/innerHeight, 0.1, 3000);
 
-scene.add(new THREE.HemisphereLight(0xcfe8ff,0x6a7a52,0.95));
+const hemi=new THREE.HemisphereLight(0xcfe8ff,0x6a7a52,0.95); scene.add(hemi);
 const sun = new THREE.DirectionalLight(0xfff2d8,1.6);
 sun.castShadow=true;
 sun.shadow.mapSize.set(2048,2048);
@@ -1639,6 +1738,366 @@ const player=makeAvatar(0xe8a33d,0x3a7d44);
 player.position.set(0,0,0); scene.add(player);
 const P={x:0,z:0,heading:Math.PI,yaw:Math.PI,pitch:0.32,camDist:11,speed:0,riding:false,busId:null};
 
+/* ============ 七期：昼夜 + 天气 + 动物 ============
+   昼夜：游戏内一天 24 分钟真实时间（服务端 dayMs/dayOffsetMs 权威，
+   welcome/env 广播下发，客户端同公式推算；单机本地时钟同公式）。
+   天气：服务端状态机广播 weather；单机本地同权重状态机。
+   动物：确定性游荡（服务端时间函数，两边同位置，不广播），
+   本地躲闪/亲近只是视觉偏移。性能：雨粒子单 Points、云/星星单
+   Instanced/Points、动物 30 只低模且 120 米外不渲染。 */
+const Env={dayMs:24*60*1000,dayOffsetMs:0,clockOffset:0,
+  weather:'sunny',weatherUntil:0,soloNextWeather:0,
+  wet:0,hudTimer:0,rainLevel:0};
+function envNow(){ return Date.now()+Env.clockOffset; } // 服务端时间（单机=本地）
+function gameTimeAtClient(serverNow){
+  const ms=((serverNow+Env.dayOffsetMs)%Env.dayMs+Env.dayMs)%Env.dayMs;
+  const minutes=ms/Env.dayMs*1440;
+  const hour=Math.floor(minutes/60),minute=Math.floor(minutes%60);
+  return {frac:ms/Env.dayMs,minutes,hour,minute,
+    isNight:hour>=22||hour<6,isDay:hour>=7&&hour<18};
+}
+function envGameTime(){ return gameTimeAtClient(envNow()); }
+function envVisualHour(){ // 固定白天只改本地画面
+  return Settings.env.fixedDay?10.5:envGameTime().minutes/60; }
+function weatherFishFactorClient(w){
+  return w==='heavy_rain'?0.55:w==='rain'?0.7:1; }
+function applyEnvSnapshot(env,announce){
+  if(!env) return;
+  if(isFinite(env.serverTime)) Env.clockOffset=env.serverTime-Date.now();
+  if(isFinite(env.dayMs)&&env.dayMs>0) Env.dayMs=env.dayMs;
+  if(isFinite(env.dayOffsetMs)) Env.dayOffsetMs=env.dayOffsetMs;
+  if(env.weather&&env.weather!==Env.weather){
+    Env.weather=env.weather;
+    if(announce&&started) toast(et('weatherChanged')
+      .replace('{w}',et('w_'+Env.weather)));
+  }
+  if(isFinite(env.weatherUntil)) Env.weatherUntil=env.weatherUntil;
+  renderEnvHud();
+}
+function renderEnvHud(){
+  const el=$('envHud'); if(!el) return;
+  const gt=envGameTime();
+  const icon=gt.isNight?'🌙':(gt.hour<8||gt.hour>=17?'🌇':'☀️');
+  const wIcon={sunny:'☀️',cloudy:'⛅',rain:'🌧',heavy_rain:'⛈',fog:'🌫'}[Env.weather]||'';
+  let txt=icon+' '+String(gt.hour).padStart(2,'0')+':'+
+    String(gt.minute).padStart(2,'0')+' · '+wIcon+' '+et('w_'+Env.weather);
+  if(Env.weather==='rain'||Env.weather==='heavy_rain') txt+=' · '+et('rainFish');
+  else if(Env.weather==='fog') txt+=' · '+et('fogView');
+  el.textContent=txt;
+  const gs=$('gmEnvState');
+  if(gs) gs.textContent=txt;
+}
+/* ---- 天空关键帧（按游戏小时）：sky/fog 同色，sun 光色与强度，hemi 强度 ---- */
+const SKY_KEYS=[ // [hour, sky, sunColor, sunI, hemiI]
+  [0,  0x0d1526,0x8fb4e8,0.22,0.32],
+  [5,  0x14203a,0x8fb4e8,0.22,0.34],
+  [6.5,0xe8a56b,0xffb36b,0.85,0.55],
+  [8,  0x87b5d6,0xfff2d8,1.55,0.92],
+  [12, 0x7fb2dd,0xfff6e0,1.7,0.98],
+  [17, 0x86aed0,0xffe8c0,1.4,0.88],
+  [18.5,0xe88a52,0xff9a4d,0.8,0.55],
+  [20, 0x101a30,0x8fb4e8,0.24,0.34],
+  [24, 0x0d1526,0x8fb4e8,0.22,0.32]];
+const _c1=new THREE.Color(),_c2=new THREE.Color();
+function skyAt(hour){
+  let a=SKY_KEYS[0],b=SKY_KEYS[SKY_KEYS.length-1];
+  for(let i=0;i<SKY_KEYS.length-1;i++)
+    if(hour>=SKY_KEYS[i][0]&&hour<=SKY_KEYS[i+1][0]){ a=SKY_KEYS[i]; b=SKY_KEYS[i+1]; break; }
+  const k=(hour-a[0])/Math.max(0.001,b[0]-a[0]);
+  return {sky:_c1.setHex(a[1]).lerp(_c2.setHex(b[1]),k).clone(),
+    sunColor:new THREE.Color(a[2]).lerp(new THREE.Color(b[2]),k),
+    sunI:a[3]+(b[3]-a[3])*k,hemiI:a[4]+(b[4]-a[4])*k};
+}
+/* ---- 太阳/月亮/星星/云/雨（各一个 draw call 量级） ---- */
+const sunDisc=new THREE.Mesh(new THREE.CircleGeometry(26,24),
+  new THREE.MeshBasicMaterial({color:0xffe9a8,fog:false,transparent:true}));
+const moonDisc=new THREE.Mesh(new THREE.CircleGeometry(17,24),
+  new THREE.MeshBasicMaterial({color:0xe8eef8,fog:false,transparent:true}));
+scene.add(sunDisc,moonDisc);
+const starGeo=new THREE.BufferGeometry();
+{ const pos=[]; let s2=987654321;
+  const rnd=()=>{ s2=(s2*1103515245+12345)&0x7fffffff; return s2/0x7fffffff; };
+  for(let i=0;i<420;i++){ const th=rnd()*Math.PI*2,ph=Math.acos(rnd()*0.92);
+    pos.push(Math.sin(ph)*Math.cos(th)*880,Math.cos(ph)*880+8,
+      Math.sin(ph)*Math.sin(th)*880); }
+  starGeo.setAttribute('position',new THREE.Float32BufferAttribute(pos,3)); }
+const stars=new THREE.Points(starGeo,new THREE.PointsMaterial({color:0xffffff,
+  size:2.2,sizeAttenuation:false,fog:false,transparent:true,opacity:0}));
+scene.add(stars);
+const CLOUD_N=26;
+const clouds=new THREE.InstancedMesh(new THREE.SphereGeometry(1,10,7),
+  new THREE.MeshLambertMaterial({color:0xffffff,transparent:true,opacity:0.75}),CLOUD_N);
+clouds.instanceMatrix.setUsage(THREE.DynamicDrawUsage); scene.add(clouds);
+const cloudSeeds=Array.from({length:CLOUD_N},(_,i)=>({
+  x:((i*173)%700)-350,z:((i*289)%700)-350,y:95+(i%5)*14,
+  sx:26+(i%4)*11,sz:15+(i%3)*7,sp:1.1+(i%4)*0.35}));
+const RAIN_N=700;
+const rainGeo=new THREE.BufferGeometry();
+const rainPos=new Float32Array(RAIN_N*3);
+for(let i=0;i<RAIN_N;i++){ rainPos[i*3]=(Math.random()-0.5)*64;
+  rainPos[i*3+1]=Math.random()*32; rainPos[i*3+2]=(Math.random()-0.5)*64; }
+rainGeo.setAttribute('position',new THREE.BufferAttribute(rainPos,3));
+const rainPts=new THREE.Points(rainGeo,new THREE.PointsMaterial({color:0xaac8e8,
+  size:0.16,transparent:true,opacity:0.75}));
+rainPts.visible=false; rainPts.frustumCulled=false; scene.add(rainPts);
+/* ---- 路灯 + 民房窗光（夜晚显眼，实例化） ---- */
+const LAMP_POS=[[4,2],[14,-12],[-8,-4],[8,-10],[-24,14],[30,20],[-40,-30],
+  [44,-60],[-90,58],[16,-15],[-191,-501],[448,546],[648,-274],[-728,-950],[249,486]];
+{ const poleGeo=new THREE.CylinderGeometry(0.06,0.08,3.6,6); poleGeo.translate(0,1.8,0);
+  const poles=new THREE.InstancedMesh(poleGeo,
+    new THREE.MeshLambertMaterial({color:0x4a4a52}),LAMP_POS.length);
+  const bulbGeo=new THREE.SphereGeometry(0.22,10,8); bulbGeo.translate(0,3.65,0);
+  var lampBulbs=new THREE.InstancedMesh(bulbGeo,
+    new THREE.MeshBasicMaterial({color:0x8a8a7a}),LAMP_POS.length);
+  const m4=new THREE.Matrix4();
+  LAMP_POS.forEach(([x,z],i)=>{ m4.makeTranslation(x,0,z);
+    poles.setMatrixAt(i,m4); lampBulbs.setMatrixAt(i,m4); });
+  scene.add(poles,lampBulbs); }
+const lampLights=[[4,2],[-8,-4],[14,-12]].map(([x,z])=>{
+  const l=new THREE.PointLight(0xffc37a,0,26,1.6);
+  l.position.set(x,3.6,z); scene.add(l); return l; });
+let windowGlow=null;
+{ // 民房窗光：每栋一扇窗，夜晚亮起（单 InstancedMesh）
+  const geo=new THREE.PlaneGeometry(1.15,1.05);
+  windowGlow=new THREE.InstancedMesh(geo,
+    new THREE.MeshBasicMaterial({color:0x3a4250,transparent:true,opacity:0.9}),
+    Math.max(1,houses.length));
+  const m4=new THREE.Matrix4(),q=new THREE.Quaternion(),e=new THREE.Euler(),
+    v=new THREE.Vector3(),sc=new THREE.Vector3(1,1,1);
+  houses.forEach((h,i)=>{
+    const fx=Math.sin(h.rot),fz=Math.cos(h.rot);
+    const rx=Math.cos(h.rot),rz=-Math.sin(h.rot);
+    e.set(0,h.rot,0); q.setFromEuler(e);
+    m4.compose(v.set(h.x+fx*(h.d/2+0.07)+rx*h.w*0.24,1.75,
+      h.z+fz*(h.d/2+0.07)+rz*h.w*0.24),q,sc);
+    windowGlow.setMatrixAt(i,m4); });
+  windowGlow.count=houses.length; scene.add(windowGlow); }
+/* ---- 动物：5+1 种约 30 只，确定性游荡 ---- */
+const ANIMAL_DEFS=[];
+{ const add=(kind,n,hx,hz,r)=>{ for(let i=0;i<n;i++)
+    ANIMAL_DEFS.push({id:kind+'-'+(ANIMAL_DEFS.length+1),kind,
+      hx:hx+((i*37)%13)-6,hz:hz+((i*53)%13)-6,r:r*(0.7+(i%3)*0.25),
+      phase:i*1.7+hx*0.01,speed:0.05+(i%4)*0.012}); };
+  add('chicken',8,-24,22,9); add('chicken',4,34,34,8);
+  add('duck',6,424,516,10);
+  add('dog',3,10,16,12); add('cat',3,-14,4,9);
+  add('sheep',5,-118,88,16); add('cow',3,-152,38,15); }
+function animalPosAt(def,serverNow){
+  const t=serverNow/1000*def.speed+def.phase;
+  const x=def.hx+Math.sin(t)*def.r+Math.sin(t*2.7)*def.r*0.22;
+  const z=def.hz+Math.cos(t*0.83)*def.r+Math.cos(t*3.1)*def.r*0.18;
+  const t2=t+0.06;
+  const x2=def.hx+Math.sin(t2)*def.r+Math.sin(t2*2.7)*def.r*0.22;
+  const z2=def.hz+Math.cos(t2*0.83)*def.r+Math.cos(t2*3.1)*def.r*0.18;
+  return {x,z,heading:Math.atan2(x2-x,z2-z),
+    moving:Math.hypot(x2-x,z2-z)>0.004};
+}
+function makeAnimalMesh(kind){
+  const g=new THREE.Group();
+  const mat=c=>new THREE.MeshLambertMaterial({color:c});
+  const box=(w,h,d,c,x,y,z)=>{ const m=new THREE.Mesh(
+    new THREE.BoxGeometry(w,h,d),mat(c)); m.position.set(x,y,z);
+    m.castShadow=true; g.add(m); return m; };
+  const sph=(r,c,x,y,z,sx=1,sy=1,sz=1)=>{ const m=new THREE.Mesh(
+    new THREE.SphereGeometry(r,10,8),mat(c)); m.position.set(x,y,z);
+    m.scale.set(sx,sy,sz); m.castShadow=true; g.add(m); return m; };
+  let head=null,tail=null;
+  if(kind==='chicken'||kind==='duck'){
+    const bodyC=kind==='chicken'?0xf2ead8:0xd8d2c4;
+    sph(0.26,bodyC,0,0.34,0,1,0.9,1.25);
+    head=sph(0.15,bodyC,0,0.62,0.3);
+    box(0.12,0.06,0.2,kind==='chicken'?0xe8a33d:0xf08c1e,0,0.58,0.48);
+    if(kind==='chicken') box(0.06,0.14,0.18,0xc23b2e,0,0.8,0.3);
+    tail=box(0.2,0.26,0.08,bodyC,0,0.52,-0.32); tail.rotation.x=-0.6;
+    box(0.05,0.24,0.05,0xe8a33d,-0.1,0.12,0); box(0.05,0.24,0.05,0xe8a33d,0.1,0.12,0);
+  }else if(kind==='dog'||kind==='cat'){
+    const c=kind==='dog'?0xb07a45:0x8a8f98, s=kind==='dog'?1:0.72;
+    sph(0.3*s,c,0,0.42*s,0,0.95,0.85,1.5);
+    head=sph(0.21*s,c,0,0.62*s,0.48*s);
+    box(0.16*s,0.13*s,0.24*s,c,0,0.55*s,0.68*s);
+    box(0.09*s,0.2*s,0.05,c,-0.13*s,0.84*s,0.44*s);
+    box(0.09*s,0.2*s,0.05,c,0.13*s,0.84*s,0.44*s);
+    tail=box(0.07*s,0.07*s,0.42*s,c,0,0.55*s,-0.55*s); tail.rotation.x=0.7;
+    for(const [lx,lz] of [[-0.16,0.3],[0.16,0.3],[-0.16,-0.3],[0.16,-0.3]])
+      box(0.09*s,0.4*s,0.09*s,c,lx*s,0.2*s,lz*s);
+  }else{ // sheep / cow
+    const cow=kind==='cow', c=cow?0x9a6a4a:0xf0ece2, s=cow?1.35:1;
+    sph(0.52*s,c,0,0.82*s,0,1,0.92,1.45);
+    if(cow){ sph(0.3,0xf2ead8,0.28,0.95,-0.2,1,0.8,1.2);
+      sph(0.24,0x6e4a33,-0.3,0.8,0.35,1,0.8,1); }
+    head=sph(0.26*s,cow?0x8a5f40:0x6e6258,0,0.95*s,0.82*s,0.9,0.95,1.1);
+    box(0.34*s,0.16*s,0.1,cow?0xe8d8c8:0x6e6258,0,1.18*s,0.78*s);
+    tail=box(0.07,0.55*s,0.07,c,0,0.72*s,-0.78*s); tail.rotation.x=0.25;
+    for(const [lx,lz] of [[-0.3,0.42],[0.3,0.42],[-0.3,-0.42],[0.3,-0.42]])
+      box(0.13*s,0.62*s,0.13*s,cow?0x7a5238:0x8a8078,lx*s,0.31*s,lz*s);
+  }
+  g.userData.head=head; g.userData.tail=tail;
+  return g;
+}
+const Animals=ANIMAL_DEFS.map(def=>{
+  const mesh=makeAnimalMesh(def.kind); scene.add(mesh);
+  return {def,mesh,ox:0,oz:0,hopT:0,callT:4+Math.random()*14}; });
+function nearestAnimal(range){
+  let best=null,bd=range*range; const now=envNow();
+  for(const a of Animals){
+    const pos=animalPosAt(a.def,now);
+    const d=dist2(P.x,P.z,pos.x+a.ox,pos.z+a.oz);
+    if(d<bd){ bd=d; best={animal:a,x:pos.x+a.ox,z:pos.z+a.oz}; } }
+  return best;
+}
+function totalFishCount(){
+  return Object.values(inventory.fish).reduce((a,b)=>a+(b|0),0); }
+function petAnimal(a){
+  const name=et('animal_'+a.def.kind);
+  a.hopT=0.45;
+  if((a.def.kind==='dog'||a.def.kind==='cat')&&totalFishCount()>0){
+    const sp=Object.keys(inventory.fish).find(k=>inventory.fish[k]>0);
+    if(sp){ inventory.fish[sp]--; updateHudCounts(); renderBackpack();
+      toast(et('animalFed').replace('{name}',name));
+      Sound.animal(a.def.kind,0.5); saveGame(); return; } }
+  toast(et('animalPet').replace('{name}',name));
+  Sound.animal(a.def.kind,0.4);
+}
+function updateAnimals(dt){
+  const now=envNow(), tSec=now/1000;
+  for(const a of Animals){
+    const pos=animalPosAt(a.def,now);
+    const dx=P.x-(pos.x+a.ox),dz=P.z-(pos.z+a.oz);
+    const d=Math.hypot(dx,dz);
+    a.mesh.visible=d<120; // 远处不渲染
+    if(d>=160) continue;
+    // 本地视觉偏移：鸡鸭羊牛靠近躲闪，狗猫亲近
+    const shy=a.def.kind!=='dog'&&a.def.kind!=='cat';
+    if(started&&shy&&d<2.4&&d>0.01){
+      a.ox-=dx/d*dt*2.6; a.oz-=dz/d*dt*2.6; }
+    else if(started&&!shy&&d<8&&d>1.6){
+      a.ox+=dx/d*dt*1.5; a.oz+=dz/d*dt*1.5; }
+    a.ox*=Math.max(0,1-dt*0.25); a.oz*=Math.max(0,1-dt*0.25);
+    const om=Math.hypot(a.ox,a.oz);
+    if(om>6){ a.ox*=6/om; a.oz*=6/om; }
+    a.hopT=Math.max(0,a.hopT-dt);
+    const hop=a.hopT>0?Math.sin(a.hopT/0.45*Math.PI)*0.35:0;
+    const bob=pos.moving?Math.abs(Math.sin(tSec*6+a.def.phase))*0.045:0;
+    a.mesh.position.set(pos.x+a.ox,hop+bob,pos.z+a.oz);
+    a.mesh.rotation.y=(started&&d<5&&!shy)
+      ?Math.atan2(dx,dz):pos.heading;
+    const head=a.mesh.userData.head,tail=a.mesh.userData.tail;
+    if(head&&(a.def.kind==='chicken'||a.def.kind==='duck'))
+      head.position.y=0.62-Math.max(0,Math.sin(tSec*2.2+a.def.phase*3))*0.16; // 啄食
+    if(tail&&(a.def.kind==='dog'||a.def.kind==='cat'))
+      tail.rotation.y=Math.sin(tSec*(d<8?11:4)+a.def.phase)*(d<8?0.65:0.25); // 摇尾
+    // 叫声：克制、距离衰减
+    a.callT-=dt;
+    if(a.callT<=0){ a.callT=9+Math.random()*22;
+      if(started&&d<26&&Sound.ctx&&!audioSettings.muted)
+        Sound.animal(a.def.kind,0.32*(1-d/26)); }
+  }
+}
+/* ---- 单机本地天气状态机（同服务端权重） ---- */
+const WEATHER_NEXT_CLIENT={sunny:[['cloudy',5],['fog',1],['rain',1]],
+  cloudy:[['sunny',4],['rain',3],['fog',1]],
+  rain:[['cloudy',4],['heavy_rain',2],['sunny',1]],
+  heavy_rain:[['rain',4],['cloudy',2]],fog:[['sunny',3],['cloudy',3]]};
+function soloWeatherTick(){
+  if(Net.connected) return;
+  const now=Date.now();
+  if(!Env.soloNextWeather) Env.soloNextWeather=now+180000+Math.random()*180000;
+  if(now>=Env.soloNextWeather){
+    const opts=WEATHER_NEXT_CLIENT[Env.weather]||WEATHER_NEXT_CLIENT.sunny;
+    const total=opts.reduce((a,o)=>a+o[1],0); let r=Math.random()*total;
+    for(const [w,wt] of opts){ r-=wt; if(r<=0){ Env.weather=w; break; } }
+    Env.soloNextWeather=now+180000+Math.random()*180000;
+    if(started) toast(et('weatherChanged').replace('{w}',et('w_'+Env.weather)));
+    renderEnvHud();
+  }
+}
+/* ---- 每帧环境更新 ---- */
+const _envM4=new THREE.Matrix4(),_envQ=new THREE.Quaternion(),
+  _envE=new THREE.Euler(),_envV=new THREE.Vector3(),_envSv=new THREE.Vector3();
+function updateEnv(dt){
+  soloWeatherTick();
+  const hour=envVisualHour(), gt=envGameTime();
+  const sky=skyAt(hour);
+  const w=Env.weather;
+  const dim=w==='heavy_rain'?0.55:w==='rain'?0.72:w==='cloudy'?0.86:w==='fog'?0.8:1;
+  const grey=w==='fog'?0.45:(w==='rain'||w==='heavy_rain')?0.3:w==='cloudy'?0.15:0;
+  const skyCol=sky.sky.lerp(new THREE.Color(0x9aa4ae),grey);
+  scene.background.copy(skyCol); scene.fog.color.copy(skyCol);
+  // 雾距：雾天视距缩短（界面明示），雨天次之
+  const fogFar=w==='fog'?190:w==='heavy_rain'?520:w==='rain'?760:
+    w==='cloudy'?1150:1400;
+  const fogNear=w==='fog'?26:w==='heavy_rain'?80:w==='rain'?120:260;
+  scene.fog.near+=(fogNear-scene.fog.near)*Math.min(1,dt*0.8);
+  scene.fog.far+=(fogFar-scene.fog.far)*Math.min(1,dt*0.8);
+  hemi.intensity=sky.hemiI*dim;
+  sun.intensity=sky.sunI*dim; sun.color.copy(sky.sunColor);
+  // 太阳/月亮轨迹：6时东升、18时西落，夜晚月亮反相
+  const sunAng=(hour-6)/12*Math.PI;
+  const dayF=clamp(Math.sin(sunAng),0,1);
+  const nightF=clamp(-Math.sin(sunAng),0,1);
+  const sx=Math.cos(sunAng),sy=Math.sin(sunAng);
+  sun.position.set(P.x+sx*150,Math.max(18,Math.abs(sy)*170),P.z+55);
+  sun.target.position.set(P.x,0,P.z);
+  sunDisc.position.set(P.x+sx*820,sy*620+30,P.z-420);
+  sunDisc.lookAt(camera.position);
+  sunDisc.material.opacity=dayF*(w==='fog'?0.08:w==='cloudy'||w==='rain'||w==='heavy_rain'?0.25:0.95);
+  moonDisc.position.set(P.x-sx*820,-sy*620+30,P.z-420);
+  moonDisc.lookAt(camera.position);
+  moonDisc.material.opacity=nightF*(w==='sunny'?0.95:w==='cloudy'?0.4:0.12);
+  stars.position.set(P.x,0,P.z);
+  stars.material.opacity=nightF*(w==='sunny'?0.9:w==='cloudy'?0.3:0.05);
+  // 云层：数量/颜色随天气，缓慢漂移并绕玩家回绕
+  const cloudN=w==='sunny'?9:w==='fog'?0:CLOUD_N;
+  clouds.count=cloudN;
+  clouds.material.opacity=w==='sunny'?0.5:0.82;
+  clouds.material.color.setHex(w==='heavy_rain'?0x6a727e:
+    w==='rain'?0x8a939e:0xffffff);
+  if(cloudN){ const tSec=performance.now()/1000;
+    for(let i=0;i<cloudN;i++){ const c=cloudSeeds[i];
+      let cx=c.x+tSec*c.sp, cz=c.z;
+      cx=P.x+(((cx-P.x)%760)+1140)%760-380;
+      cz=P.z+(((cz-P.z)%760)+1140)%760-380;
+      _envE.set(0,i*0.7,0); _envQ.setFromEuler(_envE);
+      _envM4.compose(_envV.set(cx,c.y,cz),_envQ,_envSv.set(c.sx,3.2,c.sz));
+      clouds.setMatrixAt(i,_envM4); }
+    clouds.instanceMatrix.needsUpdate=true; }
+  // 雨粒子：只在玩家周围，开关可关（保性能）
+  const rainTarget=(w==='heavy_rain'?1:w==='rain'?0.55:0);
+  Env.rainLevel+=(rainTarget-Env.rainLevel)*Math.min(1,dt*1.2);
+  const showRain=Settings.env.particles&&Env.rainLevel>0.03;
+  rainPts.visible=showRain;
+  if(showRain){
+    rainGeo.setDrawRange(0,Math.floor(RAIN_N*Env.rainLevel));
+    const fall=(26+Env.rainLevel*14)*dt;
+    for(let i=0;i<RAIN_N;i++){
+      rainPos[i*3+1]-=fall; rainPos[i*3]+=dt*3.5;
+      if(rainPos[i*3+1]<0){ rainPos[i*3+1]=30;
+        rainPos[i*3]=(Math.random()-0.5)*64;
+        rainPos[i*3+2]=(Math.random()-0.5)*64; }
+      if(rainPos[i*3]>32) rainPos[i*3]-=64; }
+    rainGeo.attributes.position.needsUpdate=true;
+    rainPts.position.set(P.x,0,P.z);
+  }
+  if(Sound.ctx) Sound.setRain(Env.rainLevel);
+  // 地面湿润变暗
+  Env.wet+=((rainTarget>0?1:0)-Env.wet)*Math.min(1,dt*0.25);
+  ground.material.color.setHex(0x9db877)
+    .lerp(new THREE.Color(0x66784e),Env.wet*0.75);
+  // 夜晚灯光：路灯/窗光/篝火更显眼
+  const lampF=clamp(nightF+ (hour>17.5&&hour<19.5?0.6:0),0,1);
+  lampBulbs.material.color.setHex(0x8a8a7a)
+    .lerp(new THREE.Color(0xffd9a0),lampF);
+  for(const l of lampLights) l.intensity=lampF*26;
+  if(windowGlow) windowGlow.material.color.setHex(0x3a4250)
+    .lerp(new THREE.Color(0xffc37a),lampF*0.92);
+  try{ for(const f of Land.flames)
+    f.mesh.material.opacity=0.55+lampF*0.45; }catch(e){}
+  updateAnimals(dt);
+  Env.hudTimer+=dt;
+  if(Env.hudTimer>0.5){ Env.hudTimer=0; if(started) renderEnvHud(); }
+}
+
+
 /* 共享单车：多站点停放，骑走后停在哪算哪，任意一辆按 E 都能骑 */
 function makeBike(color){
   const bike=new THREE.Group();
@@ -2090,10 +2549,13 @@ function updateNetHud(){
         if(msg.economy) Economy.applySnapshot(msg.economy);
         applyLandSnapshot(msg.land); // 五期地块/建筑快照
         applyQuestSnapshot(msg); // 六期 NPC/任务快照
+        applyEnvSnapshot(msg.env,false); // 七期昼夜/天气快照
         toast(I18N[lang].netOnline.replace('{n}',Net.remotes.size+1));
         updateNetHud(); saveGame();
         break;
       }
+      case 'weather': applyEnvSnapshot(msg,true); break; // 七期天气广播
+      case 'env': applyEnvSnapshot(msg,false); break; // 七期 GM 改时间广播
       case 'player_join': spawnRemote(msg.player); break;
       case 'player_leave': removeRemote(msg.id); break;
       case 'player_tools':{
@@ -2185,6 +2647,7 @@ function updateNetHud(){
     for(const b of bikes) if(!(P.riding&&B===b)) b.riderId=null;
     for(const bus of Bus.buses) bus.passengers=(P.busId===bus.id)?['me']:[];
     Bus.clockOffset=0; // 回退单机：公交按本地时钟继续跑
+    Env.clockOffset=0; Env.soloNextWeather=0; // 七期单机本地昼夜/天气
     Social.account=null; Social.team=null; Social.isGM=false;
     updateGmVisibility(); renderSocial(); renderMyId(); refreshSelfNameplate();
     Economy.trade=null; Economy.listings=[]; try{ renderEconomy(); }catch(e){}
@@ -2551,6 +3014,9 @@ function tryInteract(){
   const npcNear=nearestNpc(3.6); // 六期：靠近村民按 F 对话
   if(npcNear) cands.push({d:dist2(P.x,P.z,npcNear.x,npcNear.z),
     fn:()=>openNpcDialog(npcNear.def.id)});
+  const animalNear=nearestAnimal(2.6); // 七期抚摸/喂动物
+  if(animalNear) cands.push({d:dist2(P.x,P.z,animalNear.x,animalNear.z),
+    fn:()=>petAnimal(animalNear.animal)});
   if(nearWorkbench()) cands.push({
     d:dist2(P.x,P.z,WORKBENCH.x,WORKBENCH.z),fn:()=>toggleCraft(true)});
   if(ti!==null) cands.push({d:dist2(P.x,P.z,resources[ti].x,resources[ti].z),fn:tryChop});
@@ -2571,7 +3037,7 @@ function tryCast(spot){
       fishing=null; toast(I18N[lang].netFail); } },2500);
   }else{
     fishing.phase='waiting';
-    fishing.biteAt=Date.now()+1500+Math.random()*4500; // 单机本地判定，参数同服务端
+    fishing.biteAt=Date.now()+(1500+Math.random()*4500)*weatherFishFactorClient(Env.weather); // 单机同服务端，雨天更快
   }
 }
 function reelFish(){
@@ -3403,6 +3869,9 @@ function renderSettings(){
     if(val) val.textContent=Settings.sens[k].toFixed(2)+'×';
   }
   const touch=isTouchDevice;
+  const pc=$('envParticlesChk'),fd=$('envFixedDayChk');
+  if(pc) pc.checked=Settings.env.particles;
+  if(fd) fd.checked=Settings.env.fixedDay;
   $('keybindBox').style.display=touch?'none':'block';
   $('t-keybindTouch').style.display=touch?'block':'none';
   const list=$('keybindList'); if(!list) return;
@@ -3424,10 +3893,15 @@ for(const k of ['mouse','touch','zoom']){
     saveSettings(); renderSettings();
   });
 }
+$('envParticlesChk').addEventListener('change',e=>{
+  Settings.env.particles=e.target.checked; saveSettings(); Sound.ui(); });
+$('envFixedDayChk').addEventListener('change',e=>{
+  Settings.env.fixedDay=e.target.checked; saveSettings(); Sound.ui(); });
 $('settingsBtn').onclick=()=>toggleSettings();
 $('settingsClose').onclick=()=>toggleSettings(false);
 $('settingsReset').onclick=()=>{
   Settings.keys={...DEFAULT_KEYS}; Settings.sens={mouse:1,touch:1,zoom:1};
+  Settings.env={particles:true,fixedDay:false};
   keybindListening=null; saveSettings(); renderSettings();
   toast(I18N[lang].settingsResetDone); Sound.ui();
 };
@@ -3543,6 +4017,11 @@ $('gmGrantItemBtn').onclick=()=>{ const u=gmNeedTarget(); if(!u) return;
   Net.send({type:'gm_grant',username:u,item:$('gmItem').value,qty}); };
 $('gmResetQuestsBtn').onclick=()=>{ const u=gmNeedTarget(); if(!u) return;
   Net.send({type:'gm_reset_quests',username:u}); };
+$('gmWeatherBtn').onclick=()=>{
+  Net.send({type:'gm_set_weather',weather:$('gmWeatherSel').value}); };
+$('gmTimeBtn').onclick=()=>{
+  const hour=clamp(parseFloat($('gmHour').value)||0,0,23.99);
+  Net.send({type:'gm_set_time',hour}); };
 $('gmAnnounceBtn').onclick=()=>{
   const text=$('gmAnnounceText').value.trim(); if(!text) return;
   Net.send({type:'gm_announce',text}); $('gmAnnounceText').value=''; };
@@ -3566,6 +4045,7 @@ function handleGmMessage(msg){
   const t=I18N[lang];
   switch(msg.type){
     case 'gm_state':
+      if(msg.env) applyEnvSnapshot(msg.env,false);
       GM.online=msg.online||[];
       if(msg.reports) GM.reports=msg.reports;
       if(msg.plots) GM.plots=msg.plots;
@@ -4777,6 +5257,8 @@ function questOnDisconnect(){ Quest.server=null; questEnsureLocal();
   renderQuestPanel(); renderQuestTracker(); refreshNpcMarkers(); }
 function npcPosAtClient(npc,now){
   now=(now===undefined?Date.now()+Quest.clockOffset:now);
+  if(gameTimeAtClient(now).isNight) // 七期夜晚回屋休息（服务端同公式判距）
+    return {x:npc.x,z:npc.z,heading:Math.PI,resting:true};
   const dx=npc.px-npc.x,dz=npc.pz-npc.z,len=Math.hypot(dx,dz);
   if(len<0.01) return {x:npc.x,z:npc.z,heading:Math.PI};
   const period=2*len/npc.speed*1000;
@@ -5174,8 +5656,10 @@ function renderNpcDialog(){
   const id=Quest.dialogNpc; if(!id) return;
   $('npcName').textContent='🧑 '+qt('npc_'+id+'_name');
   $('npcRole').textContent=qt('npc_'+id+'_role');
-  $('npcLine').textContent=Quest.dialogLine===0?qt('npc_'+id+'_intro')
-    :qt('npc_'+id+'_line'+Quest.dialogLine);
+  $('npcLine').textContent=(Quest.dialogLine===0&&envGameTime().isNight)
+    ?et('npcNight')
+    :(Quest.dialogLine===0?qt('npc_'+id+'_intro')
+      :qt('npc_'+id+'_line'+Quest.dialogLine));
   $('npcNext').textContent=qt('questChatNext');
   const box=$('npcQuests'); box.innerHTML='';
   for(const def of QUEST_DEFS.filter(q=>q.giver===id))
@@ -5443,7 +5927,7 @@ function animate(){
   const ty=1.8+Math.sin(P.pitch)*P.camDist;
   camera.position.lerp(new THREE.Vector3(tx,Math.max(ty,1.2),tz),Math.min(1,dt*8));
   camera.lookAt(P.x,1.7,P.z);
-  sun.position.set(P.x+70,110,P.z+40); sun.target.position.set(P.x,0,P.z);
+  // 太阳位置由 updateEnv 按昼夜轨迹接管
 
   /* 交互提示 */
   if(started){
@@ -5460,6 +5944,10 @@ function animate(){
     else if(fishing) msg=fishing.phase==='bite'?I18N[lang].bite:I18N[lang].waitBite;
     else if(nearestNpc(3.6)) msg=qt('questTalk').replace('{name}',
       qt('npc_'+nearestNpc(3.6).def.id+'_name'));
+    else if(nearestAnimal(2.6)){ const an=nearestAnimal(2.6).animal;
+      const feed=(an.def.kind==='dog'||an.def.kind==='cat')&&totalFishCount()>0;
+      msg=et(feed?'animalFeedHint':'animalHint')
+        .replace('{name}',et('animal_'+an.def.kind)); }
     else if(boardable) msg=I18N[lang].busBoard;
     else if(nearWorkbench()) msg=I18N[lang].craftHint;
     else if(nearestTree()!==null) msg=I18N[lang].chop;
@@ -5477,6 +5965,7 @@ function animate(){
     if(craftOpen&&!nearWorkbench()) toggleCraft(false); // 走远自动关面板
     drawMinimap();
   }
+  updateEnv(dt); // 七期昼夜/天气/动物
   renderer.render(scene,camera);
 }
 animate();
@@ -5493,7 +5982,9 @@ window.__maodou={resources,nodes,houses,colliders,inventory,player:P,bikes,Sound
   renderRename,updateResetVisibility,
   landPlotState,canBuildPlot,buildTarget,tryPlaceBuilding,tryDemolishBuilding,
   Quest,NPCS,QUEST_DEFS,npcPosAtClient,nearestNpc,openNpcDialog,toggleQuestPanel,
-  questProgressClient,questTrackerTarget};
+  questProgressClient,questTrackerTarget,
+  Env,applyEnvSnapshot,envGameTime,gameTimeAtClient,Animals,ANIMAL_DEFS,
+  animalPosAt,nearestAnimal,petAnimal,updateEnv};
 console.log('[毛豆村] 骨架要素',features.length,'道路',roads.length,'民房生成',houses.length,
   '树木资源点',resources.length,'钓鱼点',nodes.filter(n=>n.type==='fish').length,
   '矿点',nodes.filter(n=>n.type==='ore').length);

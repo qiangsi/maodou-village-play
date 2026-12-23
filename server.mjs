@@ -1,4 +1,4 @@
-// 毛豆村 · 联机服务端（一至六期：采集/公交/社交/经济/租地盖房/NPC任务，零依赖，Node >= 18）
+// 毛豆村 · 联机服务端（一至七期：采集/公交/社交/经济/租地盖房/NPC任务/昼夜天气，零依赖，Node >= 18）
 // 手写 RFC6455 WebSocket（握手/帧编解码/分片/ping-pong/close），不装任何包，
 // 方便直接拷到云服务器 `node server.mjs` 运行。
 //
@@ -151,6 +151,43 @@ function plotRectDist(px,pz,plot){
 }
 
 
+
+/* ================= 七期：昼夜 + 天气（服务端权威） =================
+   昼夜：游戏内一天默认 24 分钟真实时间（MAODOU_DAY_MS 可调）；服务端只下发
+   dayMs + dayOffsetMs + serverTime，客户端同公式推算游戏时钟，全服同步。
+   GM 改时间 = 改 dayOffsetMs 后广播 env。单机客户端用本地时钟同公式。
+   天气：服务端状态机 sunny/cloudy/rain/heavy_rain/fog，每 3~6 分钟
+   （MAODOU_WEATHER_MIN_MS/MAX_MS 可调，自检用短间隔）按转移权重切换并广播
+   weather；welcome 下发当前天气。雨天钓鱼咬钩等待缩短（见 handleFishCast）。 */
+export const DAY_MS_DEFAULT = 24 * 60 * 1000;
+export const WEATHER_TYPES = ['sunny', 'cloudy', 'rain', 'heavy_rain', 'fog'];
+const WEATHER_NEXT = {
+  sunny:      [['cloudy', 5], ['fog', 1], ['rain', 1]],
+  cloudy:     [['sunny', 4], ['rain', 3], ['fog', 1]],
+  rain:       [['cloudy', 4], ['heavy_rain', 2], ['sunny', 1]],
+  heavy_rain: [['rain', 4], ['cloudy', 2]],
+  fog:        [['sunny', 3], ['cloudy', 3]],
+};
+export function nextWeather(cur, rand = Math.random) {
+  const opts = WEATHER_NEXT[cur] || WEATHER_NEXT.sunny;
+  const total = opts.reduce((a, o) => a + o[1], 0);
+  let r = rand() * total;
+  for (const [w, weight] of opts) { r -= weight; if (r <= 0) return w; }
+  return opts[opts.length - 1][0];
+}
+export function gameTimeAt(now, dayMs = DAY_MS_DEFAULT, dayOffsetMs = 0) {
+  const ms = ((now + dayOffsetMs) % dayMs + dayMs) % dayMs;
+  const frac = ms / dayMs;
+  const minutes = frac * 24 * 60;
+  const hour = Math.floor(minutes / 60), minute = Math.floor(minutes % 60);
+  return { frac, hour, minute, minutes,
+           isNight: hour >= 22 || hour < 6,
+           isDay: hour >= 7 && hour < 18 };
+}
+export function weatherFishFactor(weather) {
+  return weather === 'heavy_rain' ? 0.55 : weather === 'rain' ? 0.7 : 1;
+}
+
 /* ================= 六期：NPC村民 + 任务系统 =================
    NPC 巡逻是时间的确定性函数（同公交思路）：服务端与客户端同公式，
    welcome 下发 NPC 清单+serverTime，客户端本地推算位置渲染，
@@ -171,7 +208,9 @@ const NPCS = [
   { id:'guide',      x:-718, z:-940, px:-738, pz:-958, speed:0.8, phase:7000 },
 ];
 const NPC_BY_ID = new Map(NPCS.map(n=>[n.id,n]));
-function npcPosAt(npc, now = Date.now()) {
+export function npcPosAt(npc, now = Date.now(), dayMs = DAY_MS_DEFAULT, dayOffsetMs = 0) {
+  if (gameTimeAt(now, dayMs, dayOffsetMs).isNight)
+    return { x: npc.x, z: npc.z, heading: Math.PI, moving: false, resting: true };
   const dx = npc.px - npc.x, dz = npc.pz - npc.z;
   const len = Math.hypot(dx, dz);
   if (len < 0.01) return { x: npc.x, z: npc.z, heading: Math.PI, moving: false };
@@ -513,6 +552,8 @@ export function createWorld() {
     gmAudit: [],          // GM 操作审计（持久化，封顶 500）
     nextAccountSeq: 1,
     nextTeamSeq: 1,
+    env: { weather: 'sunny', weatherSince: Date.now(), weatherUntil: 0,
+           dayOffsetMs: 0 },
   };
 }
 
@@ -546,6 +587,9 @@ export function createGameServer({ log = console.log, busSpeed = 13, busDwellMs 
   plotMaxBuildings = Number(process.env.MAODOU_PLOT_MAX_BUILDINGS) || PLOT_MAX_BUILDINGS,
   // 日常任务重置：默认 Asia/Shanghai 自然日；>0 时改为毫秒间隔（自检用）
   dailyResetMs = Number(process.env.MAODOU_DAILY_RESET_MS) || 0,
+  dayMs = Number(process.env.MAODOU_DAY_MS) || DAY_MS_DEFAULT,
+  weatherMinMs = Number(process.env.MAODOU_WEATHER_MIN_MS) || 3 * 60 * 1000,
+  weatherMaxMs = Number(process.env.MAODOU_WEATHER_MAX_MS) || 6 * 60 * 1000,
   tokenTtlMs = TOKEN_TTL_MS } = {}) {
   // GM 名单只来自环境变量 MAODOU_GM_USERS（逗号分隔用户名），代码不写死任何账号
   const gmUserSet = new Set(
@@ -572,6 +616,20 @@ export function createGameServer({ log = console.log, busSpeed = 13, busDwellMs 
   const busSnapshot = (group = 'account') => ({ type: 'bus', serverTime: Date.now(),
     busEpoch: world.busEpoch, fareWood: BUS_FARE_WOOD,
     buses: world.buses.map(b => publicBus(b, Date.now(), group)) });
+  const envSnapshot = () => ({ serverTime: Date.now(), dayMs,
+    dayOffsetMs: world.env.dayOffsetMs, weather: world.env.weather,
+    weatherSince: world.env.weatherSince, weatherUntil: world.env.weatherUntil });
+  const weatherSpan = () => weatherMinMs +
+    Math.random() * Math.max(0, weatherMaxMs - weatherMinMs);
+  if (!world.env.weatherUntil)
+    world.env.weatherUntil = Date.now() + weatherSpan();
+  function setWeather(weather, by = 'auto') {
+    world.env.weather = weather;
+    world.env.weatherSince = Date.now();
+    world.env.weatherUntil = Date.now() + weatherSpan();
+    broadcast({ type: 'weather', ...envSnapshot(), by });
+    log(`[maodou] 天气切换为 ${weather}（${by}）`);
+  }
   const resourcesFor = player => world.resourcesByGroup[player.group].map;
   const bikesFor = player => world.bikesByGroup[player.group];
   const conns = new Set();
@@ -962,6 +1020,7 @@ export function createGameServer({ log = console.log, busSpeed = 13, busDwellMs 
       workbench: WORKBENCH, recipes: RECIPES,
       land: (expirePlots(), landSnapshot()), // 五期地块/租约/建筑快照（旧客户端忽略）
       npcs: NPCS, // 六期 NPC 清单（巡逻确定性函数，客户端同公式推算）
+      env: envSnapshot(), // 七期昼夜/天气（旧客户端忽略）
       quests: account ? questStateMsg(player).quests : null, // 任务状态（访客 null）
       x: player.x, z: player.z, heading: player.heading, // 账号玩家以服务端位置为准
     });
@@ -1060,7 +1119,8 @@ export function createGameServer({ log = console.log, busSpeed = 13, busDwellMs 
     if (spot.respawn_at || spot.remaining <= 0) return reject('spot_empty', spot);
     if (Math.hypot(player.x - spot.x, player.z - spot.z) > FISH_RANGE) return reject('too_far', spot);
     player.lastCastAt = now;
-    const biteIn = FISH_BITE_MIN_MS + Math.random() * (FISH_BITE_MAX_MS - FISH_BITE_MIN_MS);
+    const biteIn = (FISH_BITE_MIN_MS + Math.random() * (FISH_BITE_MAX_MS - FISH_BITE_MIN_MS))
+      * weatherFishFactor(world.env.weather); // 七期雨天咬钩更快
     player.fishing = { spotId: spot.id, biteAt: now + biteIn, windowEnd: now + biteIn + FISH_WINDOW_MS, biteSent: false };
     player.conn.send({ type: 'fish_cast_ok', resource_id: spot.id });
     broadcast({ type: 'fish_state', id: spot.id, by: player.id, state: 'cast' }, player.id);
@@ -1954,7 +2014,8 @@ export function createGameServer({ log = console.log, busSpeed = 13, busDwellMs 
     if (def.obj.type === 'visit') return { x:def.obj.x, z:def.obj.z, r:def.obj.r || 8 };
     if (def.obj.type === 'talk') {
       const npc = NPC_BY_ID.get(def.obj.npc); if (!npc) return null;
-      const pos = npcPosAt(npc); return { x:pos.x, z:pos.z, r:QUEST_NPC_RANGE };
+      const pos = npcPosAt(npc, Date.now(), dayMs, world.env.dayOffsetMs);
+      return { x:pos.x, z:pos.z, r:QUEST_NPC_RANGE };
     }
     return null;
   }
@@ -2031,7 +2092,7 @@ export function createGameServer({ log = console.log, busSpeed = 13, busDwellMs 
     const def = QUEST_BY_ID.get(String(msg.questId || ''));
     if (!def) return reject('unknown_quest');
     const giver = NPC_BY_ID.get(def.giver);
-    const nearGiver = () => { const pos = npcPosAt(giver);
+    const nearGiver = () => { const pos = npcPosAt(giver, Date.now(), dayMs, world.env.dayOffsetMs);
       return Math.hypot(player.x - pos.x, player.z - pos.z) <= QUEST_NPC_RANGE; };
     if (msg.type === 'quest_accept') {
       if (q.active[def.id]) return reject('already_active');
@@ -2119,7 +2180,7 @@ export function createGameServer({ log = console.log, busSpeed = 13, busDwellMs 
         name: pl.name, x: Math.round(pl.x * 10) / 10, z: Math.round(pl.z * 10) / 10,
         isGuest: !pl.usernameLower })),
       reports: world.reports.slice(-100),
-      plots: (expirePlots(), PLOTS.map(publicPlot)) };
+      plots: (expirePlots(), PLOTS.map(publicPlot)), env: envSnapshot() };
   }
   function auditGM(player, action, target, detail) {
     world.gmAudit.push({ ts: Date.now(), gm: player.username, action,
@@ -2246,6 +2307,29 @@ export function createGameServer({ log = console.log, busSpeed = 13, busDwellMs 
       if (on) pushQuestState(on);
       return result('reset_quests', true, `quests reset for ${target.username}`,
         { username: target.username, uid: target.uid ?? null });
+    }
+    if (msg.type === 'gm_set_weather') {
+      const weather = String(msg.weather || '');
+      if (!WEATHER_TYPES.includes(weather))
+        return result('set_weather', false, 'unknown_weather');
+      auditGM(player, 'set_weather', null, weather);
+      setWeather(weather, 'gm');
+      return result('set_weather', true, `weather=${weather}`, { env: envSnapshot() });
+    }
+    if (msg.type === 'gm_set_time') {
+      let minutes = Number(msg.minutes);
+      if (!isFinite(minutes) && isFinite(Number(msg.hour)))
+        minutes = Number(msg.hour) * 60;
+      if (!isFinite(minutes)) return result('set_time', false, 'bad_time');
+      minutes = ((minutes % 1440) + 1440) % 1440;
+      const now = Date.now();
+      world.env.dayOffsetMs = minutes / 1440 * dayMs - (now % dayMs);
+      auditGM(player, 'set_time', null, `minutes=${Math.round(minutes)}`);
+      broadcast({ type: 'env', ...envSnapshot(), by: 'gm' });
+      const hh = Math.floor(minutes / 60), mm = Math.floor(minutes % 60);
+      log(`[maodou] GM ${player.username} 设置游戏时间 ${hh}:${String(mm).padStart(2, '0')}`);
+      return result('set_time', true,
+        `time=${hh}:${String(mm).padStart(2, '0')}`, { env: envSnapshot() });
     }
     if (msg.type === 'gm_announce') {
       const text = filterChat(String(msg.text || '').replace(/\s+/g, ' ').trim().slice(0, 200));
@@ -2377,6 +2461,8 @@ export function createGameServer({ log = console.log, busSpeed = 13, busDwellMs 
       for (const p of world.players.values()) if (p.usernameLower) persistPlayer(p);
     if (tickCount % 300 === 0) expireListings(); // 每 30 秒巡检交易行过期挂单
     if (tickCount % 100 === 0) expirePlots();    // 每 10 秒巡检地块到期
+    if (tickCount % 10 === 0 && now0 >= world.env.weatherUntil)
+      setWeather(nextWeather(world.env.weather)); // 七期天气状态机
     if (dirtyMoves.size) {
       for (const m of dirtyMoves.values()) broadcast(m, m.id, m.group);
       dirtyMoves = new Map();
