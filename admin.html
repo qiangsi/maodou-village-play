@@ -38,8 +38,9 @@
   .stat{background:#f7faf3;border:1px solid var(--line);border-radius:10px;padding:10px}
   .stat b{display:block;font-size:22px;color:var(--grn2)}
   .stat span{color:var(--mut);font-size:12px}
-  .tblwrap{overflow-x:auto}
+  .tblwrap{overflow-x:auto;-webkit-overflow-scrolling:touch}
   table{border-collapse:collapse;width:100%;min-width:640px}
+  table.wide{min-width:920px}
   th,td{border-bottom:1px solid var(--line);padding:7px 8px;text-align:left;
     vertical-align:top;white-space:nowrap}
   td.wrap{white-space:normal;word-break:break-all;min-width:160px}
@@ -138,9 +139,10 @@
     <!-- 账号 -->
     <section class="card">
       <h2>全部账号 <span class="mut" id="accCount"></span></h2>
-      <div class="row"><input type="search" id="qAcc" placeholder="搜索昵称/用户名/ID"></div>
-      <div class="tblwrap"><table>
-        <thead><tr><th>ID</th><th>昵称</th><th>用户名</th><th>注册</th><th>最近在线</th>
+      <div class="row"><input type="search" id="qAcc" placeholder="搜索昵称/用户名/ID/邮箱/手机"></div>
+      <div class="tblwrap"><table class="wide">
+        <thead><tr><th>ID</th><th>昵称</th><th>用户名</th><th>绑定邮箱/手机</th>
+          <th>房屋模型</th><th>注册</th><th>最近在线</th>
           <th>豆币</th><th>状态</th><th>操作</th></tr></thead>
         <tbody id="tbAcc"></tbody></table></div>
     </section>
@@ -194,7 +196,7 @@
 
 <script>
 'use strict';
-const ADMIN_VERSION = 'admin-2026-12-23.1';
+const ADMIN_VERSION = 'admin-2026-12-24.1';
 document.getElementById('ver').textContent = ADMIN_VERSION;
 const $ = id => document.getElementById(id);
 const esc = v => String(v ?? '').replace(/[&<>"']/g,
@@ -214,7 +216,10 @@ const REASONS = { bad_credentials:'用户名或密码错误', bad_username:'用�
   unknown_item:'未知物品', bad_qty:'数量不对', bad_coins:'豆币数不对',
   nothing_to_grant:'没有要发的东西', unknown_plot:'地块不存在',
   plot_free:'地块未出租', no_such_report:'举报不存在', empty:'内容为空',
-  unknown_weather:'未知天气', bad_time:'时间不对' };
+  unknown_weather:'未知天气', bad_time:'时间不对',
+  uid_taken:'该 ID 已被其他账号占用',
+  bad_uid:'ID 不合法（须为 10001–999999 的整数）',
+  bad_password_format:'密码格式不对（须为 6–64 位）' };
 const reasonText = r => REASONS[r] || r || '失败';
 
 function resolveServerUrl() {
@@ -321,8 +326,20 @@ function onMsg(m) {
     return;
   }
   if (m.type === 'gm_result') {
-    toast(m.ok ? '✅ ' + (m.detail || '完成')
-               : '❌ ' + reasonText(m.detail));
+    if (m.ok && m.action === 'set_uid')
+      toast('✅ 已将 ' + (m.username || '') + ' 的 ID 改为 #' +
+        (m.uid ?? ''));
+    else if (m.ok && m.action === 'reset_password')
+      toast('✅ 已重置 ' + (m.username || '') +
+        ' 的密码，旧登录令牌已全部失效');
+    else if (!m.ok && m.action === 'set_uid')
+      toast('❌ 改 ID 失败：' + reasonText(m.detail));
+    else if (!m.ok && m.action === 'reset_password')
+      toast('❌ 重置密码失败：' + reasonText(m.detail));
+    else
+      toast(m.ok ? '✅ ' + (m.detail || '完成')
+                 : '❌ ' + reasonText(m.detail));
+    // 成功后刷新（含 gm_accounts 账号表，改 ID/重置密码后立即对账）
     if (m.ok) setTimeout(refreshAll, 300);
     return;
   }
@@ -389,20 +406,36 @@ function renderOnline() {
     '</td><td class="acts">' + actBtns(p) + '</td></tr>').join('') ||
     '<tr><td colspan="6" class="mut">暂无在线玩家</td></tr>';
 }
+// houseModels 服务端可能给数量，也可能给数组，两种都兼容；未给则显示 —
+function houseModelCount(a) {
+  const v = a.houseModels;
+  if (Array.isArray(v)) return v.length;
+  if (typeof v === 'number' && Number.isFinite(v)) return Math.trunc(v);
+  if (typeof v === 'string' && /^\d+$/.test(v.trim())) return Number(v.trim());
+  return null;
+}
 function renderAccounts() {
   const q = $('qAcc').value.trim();
   const now = Date.now();
   const rows = state.accounts.filter(a =>
-    matchQ(q, [a.uid, a.displayName, a.username]));
+    matchQ(q, [a.uid, a.displayName, a.username, a.email, a.phone]));
   $('accCount').textContent = '（' + state.accounts.length + ' 个）';
   $('tbAcc').innerHTML = rows.map(a => {
     const banned = a.bannedUntil && a.bannedUntil > now;
     const st = banned ? '<span class="tag red">封禁至 ' + fmtT(a.bannedUntil) + '</span>'
       : a.online ? '<span class="tag">在线</span>' : '<span class="tag grey">离线</span>';
     const u = esc(a.username);
+    const contact = (a.email || a.phone)
+      ? [a.email ? '✉ ' + esc(a.email) : '',
+         a.phone ? '📱 ' + esc(a.phone) : '']
+          .filter(Boolean).join('<br>')
+      : '<span class="mut">未绑定</span>';
+    const hm = houseModelCount(a);
     return '<tr><td>#' + (a.uid ?? '—') + '</td><td>' + esc(a.displayName) +
       (a.isGM ? ' <span class="tag blue">GM</span>' : '') +
-      '</td><td>' + u + '</td><td>' + fmtT(a.createdAt) + '</td><td>' +
+      '</td><td>' + u + '</td><td>' + contact + '</td><td>' +
+      (hm === null ? '<span class="mut">—</span>' : hm + ' 个') +
+      '</td><td>' + fmtT(a.createdAt) + '</td><td>' +
       fmtT(a.lastSeenAt) + '</td><td>' + a.coins + '</td><td>' + st +
       (a.plotId ? '<br><span class="mut">' + esc(a.plotId) + '</span>' : '') +
       '</td><td class="acts">' +
@@ -412,8 +445,12 @@ function renderAccounts() {
       '<button data-act="item" data-u="' + u + '">发物资</button>' +
       '<button data-act="quests" data-u="' + u + '">重置任务</button>' +
       '<button data-act="wishes" data-u="' + u + '">重置心愿</button>' +
+      '<button data-act="setuid" data-u="' + u + '" data-uid="' +
+        esc(a.uid ?? '') + '">改 ID</button>' +
+      '<button class="warn" data-act="resetpw" data-u="' + u +
+        '">重置密码</button>' +
       '</td></tr>';
-  }).join('') || '<tr><td colspan="8" class="mut">暂无账号</td></tr>';
+  }).join('') || '<tr><td colspan="10" class="mut">暂无账号</td></tr>';
 }
 function renderPlots() {
   $('tbPlots').innerHTML = state.plots.map(pl => '<tr><td>' + pl.n +
@@ -484,9 +521,17 @@ function openModal(title, bodyHtml, onOk, okText, danger) {
   const first = $('mBody').querySelector('input,select,textarea');
   if (first) first.focus();
 }
-function closeModal() { $('modal').classList.remove('open'); modalOk = null; }
+function closeModal() {
+  $('modal').classList.remove('open'); modalOk = null;
+  $('mBody').innerHTML = ''; // 清掉表单（含密码框），不留残值
+}
 $('mCancel').onclick = closeModal;
-$('mOk').onclick = () => { const f = modalOk; closeModal(); if (f) f(); };
+// 回调返回 'keep' 表示校验未过或已切换到二次确认步，保持弹窗打开
+$('mOk').onclick = () => {
+  const f = modalOk;
+  if (!f) { closeModal(); return; }
+  if (f() !== 'keep') closeModal();
+};
 $('modal').addEventListener('click', e => { if (e.target === $('modal')) closeModal(); });
 
 const itemOptions = Object.entries(ITEMS).map(([id, name]) =>
@@ -525,6 +570,74 @@ document.addEventListener('click', e => {
   else if (act === 'wishes') openModal('重置心愿 ' + u,
     '<p>清空该玩家心愿进度与「送行人」称号，确定？</p>',
     () => send({ type:'gm_reset_wishes', username:u }), '重置', true);
+  else if (act === 'setuid') {
+    const curUid = b.dataset.uid || '';
+    openModal('改 ID · ' + u,
+      '<p class="mut">当前 ID：' + (curUid ? '#' + esc(curUid) : '—') +
+      '。好友、队伍等关系按用户名引用，改 ID 不受影响。</p>' +
+      '<label>新 ID（10001–999999 的整数，不能与他人重复）</label>' +
+      '<input id="fNewUid" type="number" inputmode="numeric" min="10001" ' +
+      'max="999999" step="1" placeholder="例如 10088">' +
+      '<div class="err" id="mErr"></div>',
+      () => {
+        const raw = $('fNewUid').value.trim();
+        const fail = msg => { $('mErr').textContent = msg; return 'keep'; };
+        if (!/^\d+$/.test(raw))
+          return fail('新 ID 须为 10001–999999 的整数');
+        const newUid = Number(raw);
+        if (!Number.isInteger(newUid) || newUid < 10001 || newUid > 999999)
+          return fail('新 ID 须为 10001–999999 的整数');
+        if (String(newUid) === String(curUid))
+          return fail('新 ID 与当前 ID 相同，无需修改');
+        // 二次确认
+        openModal('确认改 ID',
+          '<p>把账号「' + esc(u) + '」的 ID 从 ' +
+          (curUid ? '#' + esc(curUid) : '—') + ' 改为 <b>#' + newUid +
+          '</b>？</p>' +
+          '<p class="mut">好友、队伍按用户名引用，不受影响；' +
+          '若新 ID 已被占用，服务端会拒绝并保持原 ID。</p>',
+          () => send({ type:'gm_set_uid', username:u, newUid }),
+          '确认改 ID', true);
+        return 'keep';
+      }, '下一步');
+  }
+  else if (act === 'resetpw') {
+    openModal('重置密码 · ' + u,
+      '<p class="mut">重置后该账号旧登录令牌全部失效，' +
+      '若正在线会被踢下线，须用新密码重新登录。' +
+      '新密码不回显、不存本地，请通过可信渠道告知本人。</p>' +
+      (u === myName
+        ? '<p class="err">注意：这是你自己的 GM 账号，重置后当前后台登录也会失效，须用新密码重新登录。</p>'
+        : '') +
+      '<label>新密码（6–64 位）</label>' +
+      '<input id="fNewPw" type="password" autocomplete="new-password" ' +
+      'minlength="6" maxlength="64">' +
+      '<label>再输入一次新密码</label>' +
+      '<input id="fNewPw2" type="password" autocomplete="new-password" ' +
+      'minlength="6" maxlength="64">' +
+      '<div class="err" id="mErr"></div>',
+      () => {
+        let newPassword = $('fNewPw').value;
+        const again = $('fNewPw2').value;
+        const fail = msg => { $('mErr').textContent = msg; return 'keep'; };
+        if (newPassword.length < 6 || newPassword.length > 64)
+          return fail('新密码须为 6–64 位');
+        if (newPassword !== again)
+          return fail('两次输入的新密码不一致');
+        // 二次确认（不回显密码）；确认步替换掉密码框，值只留在闭包里
+        openModal('确认重置密码',
+          '<p>确定重置账号「' + esc(u) + '」的密码？</p>' +
+          '<p class="mut">旧登录令牌将全部失效，在线会被踢下线；' +
+          '新密码不在此回显，也不会存到本地。</p>',
+          () => {
+            const ok = send({ type:'gm_reset_password', username:u,
+              newPassword });
+            newPassword = ''; // 用完即清
+            return ok;
+          }, '确认重置密码', true);
+        return 'keep';
+      }, '下一步');
+  }
   else if (act === 'msg') openModal('私聊「' + b.dataset.name + '」',
     '<label>内容（对方聊天框以 [GM] 开头显示）</label>' +
     '<textarea id="fText" rows="3" maxlength="200"></textarea>',

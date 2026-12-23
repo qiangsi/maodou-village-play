@@ -114,7 +114,7 @@ const toolsSummary = p => ({
    选址实测避开道路（地块边缘距路中心线 ≥9.9 米）、真实建筑、浍河、
    出生点/公交站/工作台/收购站；客户端同常量硬编码，并排除程序化民房/树木压地。
    规则（界面明示）：200 豆币租 7 天、一人限租 1 块、续租每次 +7 天
-   （到期时间最多提前续到 28 天后）、提前退租不退租金、到期自动释放并清除建筑。
+   （到期时间最多提前续到 28 天后）、提前退租不退租金、到期/退租整栋打包进房屋模型包。
    建造：2 米网格（8×8 格）、主人或同队队友可建/拆、材料服务端扣、
    拆除返还一半材料（向下取整）给地块主人、每块建筑上限 200 件。
    访客只能看，租地/建造账号专属（need_account）。租约与建筑持久化。 */
@@ -369,19 +369,19 @@ function initialBikes() {
 }
 
 /* ================= 公交车（环线，服务端权威） =================
-   站点落在真实道路旁：乔村→乔村北社区→新田路口→工业区→侯后线→浍河边→回乔村。
-   路线途经点沿真实道路骨架（村道/侯后线/新田路等 OSM 折线）取点，
-   工业区与浍河边为支线折返（到站停靠后原路返回主线）。
+   站点环线：乔村→北社→南山路口→东坊→河西线→浍河边→回乔村。
+   路线途经点沿道路骨架折线取点，
+   东坊与浍河边为支线折返（到站停靠后原路返回主线）。
    车票：上车消耗 2 木头、全程票价（坐任意站下车不再扣，下车再上重新买票）。 */
 const BUS_FARE_WOOD = 2;           // 全程票价：2 木头
 const BUS_COUNT = 2;               // 2 辆车错开半圈（可扩展：改数量即增减班次）
 const BUS_BOARD_RANGE = 9;         // 上车距离校验（客户端 7，放宽容忍延迟）
 const BUS_STOPS = [ // [id, 站名key, x, z]（站名四语在客户端 I18N）
   ['busstop-1', 'qiaocun', 16, -15],
-  ['busstop-2', 'qiaocunbei', -191, -501],
-  ['busstop-3', 'xintian', -728, -950],
-  ['busstop-4', 'gongye', 648, -274],
-  ['busstop-5', 'houhou', 249, 486],
+  ['busstop-2', 'beishe', -191, -501],
+  ['busstop-3', 'nanshan', -728, -950],
+  ['busstop-4', 'dongfang', 648, -274],
+  ['busstop-5', 'hexi', 249, 486],
   ['busstop-6', 'huihe', 448, 546],
 ];
 // 路线途经点 [x,z,停靠站序号?]，首尾相连成环
@@ -577,8 +577,9 @@ export function createWorld() {
     nextListingSeq: 1,
     nextTradeSeq: 1,
     nextUid: 10001,       // 数字用户ID分配器（持久化，老账号迁移补发）
-    plots: new Map(),     // plotId -> 租约 {ownerLower,ownerName,uid,rentedAt,expiresAt,buildings[]}（持久化）
+    plots: new Map(),     // plotId -> 租约 {ownerLower,ownerName,uid,name,rentedAt,expiresAt,buildings[]}（持久化）
     nextBuildingSeq: 1,
+    nextHouseSeq: 1,      // 房屋打包模型 id 分配器（持久化）
     gmAudit: [],          // GM 操作审计（持久化，封顶 500）
     nextAccountSeq: 1,
     nextTeamSeq: 1,
@@ -716,12 +717,17 @@ export function createGameServer({ log = console.log, busSpeed = 13, busDwellMs 
         world.plots.set(pid, { ownerLower:lease.ownerLower,
           ownerName:String(lease.ownerName||lease.ownerLower),
           uid:Number.isInteger(lease.uid)?lease.uid:null,
+          name:typeof lease.name==='string' && lease.name.trim()
+            ? lease.name.trim().slice(0,12) : null, // 地块名（反馈包）
+
           rentedAt:finite(lease.rentedAt)?lease.rentedAt:Date.now(),
           expiresAt:finite(lease.expiresAt)?lease.expiresAt:0,
           buildings:buildings.slice(0, plotMaxBuildings) });
       }
       if (Number.isInteger(d.nextBuildingSeq) && d.nextBuildingSeq > world.nextBuildingSeq)
         world.nextBuildingSeq = d.nextBuildingSeq;
+      if (Number.isInteger(d.nextHouseSeq) && d.nextHouseSeq > world.nextHouseSeq)
+        world.nextHouseSeq = d.nextHouseSeq;
       world.gmAudit = Array.isArray(d.gmAudit) ? d.gmAudit.slice(-500) : [];
       // 老账号迁移：补初始豆币一次、补 tools、补数字 uid（按 createdAt，无则用户名顺序）
       let migrated = false;
@@ -737,6 +743,15 @@ export function createGameServer({ log = console.log, busSpeed = 13, busDwellMs 
           a.quests = freshQuestState(); migrated = true; }
         if (!a.wishes || typeof a.wishes !== 'object') { // 心愿v1：老账号补心愿状态
           a.wishes = freshWishState(); migrated = true; }
+        // 反馈包：老账号补绑定字段与房屋模型包
+        if (a.email === undefined) { a.email = null; migrated = true; }
+        if (a.phone === undefined) { a.phone = null; migrated = true; }
+        if (!Array.isArray(a.houseModels)) { a.houseModels = []; migrated = true; }
+        else ensureHouseModels(a);
+        for (const hm of a.houseModels) {
+          const hn = parseInt(String(hm.id).replace(/\D/g, ''), 10);
+          if (hn >= world.nextHouseSeq) world.nextHouseSeq = hn + 1;
+        }
         const tools = sanitizeTools(a.inventory.tools);
         if (JSON.stringify(a.inventory.tools) !== JSON.stringify(tools)) {
           a.inventory.tools = tools; migrated = true;
@@ -776,6 +791,7 @@ export function createGameServer({ log = console.log, busSpeed = 13, busDwellMs 
         nextUid: world.nextUid,
         plots: Object.fromEntries(world.plots),
         nextBuildingSeq: world.nextBuildingSeq,
+        nextHouseSeq: world.nextHouseSeq,
         gmAudit: world.gmAudit.slice(-500) };
       const tmp = dataFile + '.tmp';
       fs.writeFileSync(tmp, JSON.stringify(data), { mode: 0o600 });
@@ -859,7 +875,8 @@ export function createGameServer({ log = console.log, busSpeed = 13, busDwellMs 
     const team = a.teamId ? world.teams.get(a.teamId) : null;
     const isGM = isGMUsername(a.username);
     return { account: { id: a.id, uid: a.uid ?? null, username: a.username,
-        displayName: a.displayName, renameUsed: !!a.renameUsed, isGM }, isGM,
+        displayName: a.displayName, renameUsed: !!a.renameUsed, isGM,
+        email: a.email ?? null, phone: a.phone ?? null }, isGM, // 绑定信息仅本人可见
       friends: fs2.friends, requestsIn: fs2.requestsIn,
       team: team ? teamStateFor(team).team : null };
   }
@@ -931,6 +948,7 @@ export function createGameServer({ log = console.log, busSpeed = 13, busDwellMs 
     conn.send({ type: 'auth_ok', ...issueToken(a), isGM,
       account: { id: a.id, uid: a.uid ?? null, username: a.username,
         displayName: a.displayName, renameUsed: !!a.renameUsed, isGM,
+        email: a.email ?? null, phone: a.phone ?? null, // 绑定信息仅本人可见
         inventory: { ...a.inventory, tools: sanitizeTools(a.inventory && a.inventory.tools),
           coins: a.coins | 0 }, coins: a.coins | 0,
         position: a.position }, ...extra });
@@ -951,7 +969,9 @@ export function createGameServer({ log = console.log, busSpeed = 13, busDwellMs 
     const username = String(msg.username || '').trim();
     const password = String(msg.password || '');
     if (!USERNAME_RE.test(username)) return fail('bad_username');
-    if (password.length < 6 || password.length > 64) return fail('bad_password');
+    // 反馈包：auth 错误具体化（按用户要求明示区分账号不存在/密码错，
+    // 取舍是可被枚举用户名，靠 AUTH_MAX_FAILS 限速兜底）
+    if (password.length < 6 || password.length > 64) return fail('bad_password_format');
     const un = username.toLowerCase();
     if (msg.type === 'auth_register') {
       if (world.accounts.has(un)) return fail('username_taken');
@@ -967,6 +987,8 @@ export function createGameServer({ log = console.log, busSpeed = 13, busDwellMs 
         renameUsed: false, // 每账号一次免费改名（新老账号一致）
         quests: freshQuestState(), // 六期：自动接主线第一环
         wishes: freshWishState(), // 心愿v1
+        email: null, phone: null, // 反馈包：账号绑定（注册时为空）
+        houseModels: [], // 反馈包：打包房屋模型包
         coins: COIN_START };
       world.accounts.set(un, a);
       saveDataNow();
@@ -976,12 +998,70 @@ export function createGameServer({ log = console.log, busSpeed = 13, busDwellMs 
     }
     // auth_login
     const a = world.accounts.get(un);
-    if (!a) { await scryptVerify(password, '0'.repeat(32), '0'.repeat(128)); return fail('bad_credentials'); }
-    if (!(await scryptVerify(password, a.salt, a.hash))) return fail('bad_credentials');
+    if (!a) { await scryptVerify(password, '0'.repeat(32), '0'.repeat(128)); return fail('user_not_found'); }
+    if (!(await scryptVerify(password, a.salt, a.hash))) return fail('bad_password');
     if (a.bannedUntil && a.bannedUntil > Date.now())
       return conn.send({ type: 'auth_error', reason: 'banned', bannedUntil: a.bannedUntil });
     conn.pendingAccount = a;
     return authOk(conn, a);
+  }
+
+  /* ---- 反馈包：账号绑定邮箱/手机 + 改密码（在线账号玩家专属） ----
+     绑定值全服唯一（邮箱大小写不敏感、手机归一化为 11 位）；
+     改密成功后全部旧 session 失效，给当前连接发新 token。
+     密码只进 scrypt，日志/审计永不记录密码。 */
+  function invalidatePending(account, exceptConn = null) {
+    for (const c of conns)
+      if (c !== exceptConn && c.pendingAccount === account) c.pendingAccount = null;
+  }
+  async function handleAccount(player, msg) {
+    const action = msg.type === 'account_bind' ? 'bind' : 'change_password';
+    const reject = reason => player.conn.send(
+      { type: 'account_rejected', action, reason });
+    const a = accountOf(player);
+    if (!a) return reject('need_account');
+    if (msg.type === 'account_bind') {
+      const kind = msg.kind;
+      if (kind !== 'email' && kind !== 'phone') return reject('bad_format');
+      let value = String(msg.value || '').trim();
+      if (kind === 'email') {
+        if (value.length > 254 || !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(value))
+          return reject('bad_format');
+      } else {
+        value = value.replace(/[\s-]/g, '');
+        if (value.startsWith('+86')) value = value.slice(3);
+        else if (value.startsWith('86') && value.length === 13) value = value.slice(2);
+        if (!/^1[3-9]\d{9}$/.test(value)) return reject('bad_format');
+      }
+      const norm = v => kind === 'email' ? String(v || '').toLowerCase() : String(v || '');
+      if (a[kind] && norm(a[kind]) === norm(value)) return reject('same_value');
+      for (const other of world.accounts.values()) {
+        if (other === a) continue;
+        if (other[kind] && norm(other[kind]) === norm(value))
+          return reject('bind_taken');
+      }
+      a[kind] = value;
+      saveDataNow();
+      log(`[maodou] 账号 ${a.id} 绑定 ${kind}`);
+      return player.conn.send({ type: 'account_result', action: 'bind',
+        kind, value, email: a.email ?? null, phone: a.phone ?? null });
+    }
+    // account_change_password
+    const oldPassword = String(msg.oldPassword || '');
+    const newPassword = String(msg.newPassword || '');
+    if (!(await scryptVerify(oldPassword, a.salt, a.hash)))
+      return reject('bad_old_password');
+    if (newPassword.length < 6 || newPassword.length > 64)
+      return reject('bad_password_format');
+    const { salt, hash } = await scryptHash(newPassword);
+    a.salt = salt; a.hash = hash;
+    a.sessions = []; // 全部旧 token 失效（含当前连接旧 token）
+    invalidatePending(a, player.conn);
+    const issued = issueToken(a); // 当前连接换发新 token
+    saveDataNow();
+    log(`[maodou] 账号 ${a.id} 修改密码，旧 session 已全部失效`);
+    return player.conn.send({ type: 'account_result',
+      action: 'change_password', ...issued });
   }
 
   function handleHello(conn, msg) {
@@ -1054,7 +1134,7 @@ export function createGameServer({ log = console.log, busSpeed = 13, busDwellMs 
       economy: { coins: player.coins, prices: SELL_PRICES, shop: SHOP,
         feeRate: MARKET_FEE_RATE, coinStart: COIN_START },
       workbench: WORKBENCH, recipes: RECIPES,
-      land: (expirePlots(), landSnapshot()), // 五期地块/租约/建筑快照（旧客户端忽略）
+      land: (expirePlots(), landSnapshot(account)), // 五期地块快照+本人房屋模型包（旧客户端忽略）
       npcs: NPCS, // 六期 NPC 清单（巡逻确定性函数，客户端同公式推算）
       env: envSnapshot(), // 七期昼夜/天气（旧客户端忽略）
       quests: account ? questStateMsg(player).quests : null, // 任务状态（访客 null）
@@ -1352,7 +1432,7 @@ export function createGameServer({ log = console.log, busSpeed = 13, busDwellMs 
     text = filterChat(text); // 敏感词服务端过滤为准
     const out = { type: 'chat_msg', channel, text, ts: now,
       from: { id: player.id, uid: player.uid ?? null, name: player.name,
-        username: player.username } };
+        username: player.username, title: player.title || null } };
     if (channel === 'world') { broadcast(out, null, player.group); return; }
     if (!a) return reject('need_account');
     if (channel === 'team') {
@@ -1890,26 +1970,78 @@ export function createGameServer({ log = console.log, busSpeed = 13, busDwellMs 
       owner:lease?lease.ownerLower:null,
       ownerName:lease?lease.ownerName:null,
       uid:lease?(lease.uid??null):null,
+      name:lease?(lease.name??null):null, // 地块名（反馈包，未命名为 null）
       rentedAt:lease?lease.rentedAt:null,
       expiresAt:lease?lease.expiresAt:null,
       buildings:lease?lease.buildings.map(b=>({...b})):[] };
   }
-  function landSnapshot() {
+  /* ---- 反馈包：房屋打包模型（账号 a.houseModels 持久化） ----
+     退租/到期时整栋建筑打包进主人模型包，可整栋摆到新地块（可旋转）
+     或拆解返还一半材料。模型 buildings 只存 {type,gx,gz,rot,level}。 */
+  function ensureHouseModels(a) {
+    if (!Array.isArray(a.houseModels)) a.houseModels = [];
+    a.houseModels = a.houseModels.filter(hm => hm && typeof hm.id === 'string')
+      .map(hm => ({ id:hm.id,
+        name:String(hm.name || '房屋').slice(0, 24),
+        createdAt:finite(hm.createdAt) ? hm.createdAt : Date.now(),
+        fromPlot:typeof hm.fromPlot === 'string' ? hm.fromPlot : null,
+        buildings:(Array.isArray(hm.buildings) ? hm.buildings : [])
+          .filter(b => b && BUILD_PIECES[b.type] &&
+            [b.gx, b.gz].every(v => Number.isInteger(v) && v >= 0 && v < PLOT_GRID))
+          .map(b => ({ type:b.type, gx:b.gx, gz:b.gz,
+            rot:Number.isInteger(b.rot) ? ((b.rot % 4) + 4) % 4 : 0,
+            level:b.level === 1 ? 1 : 0 })) }));
+    return a.houseModels;
+  }
+  function publicHouseModels(a) {
+    if (!a) return [];
+    return ensureHouseModels(a).map(hm => ({ ...hm,
+      buildings:hm.buildings.map(b => ({ ...b })) }));
+  }
+  // 整栋打包：建筑非空才打包；在线主人收 land_notice。返回模型或 null。
+  function packHouse(plot, lease, reason) {
+    if (!lease.buildings.length) return null;
+    const owner = world.accounts.get(lease.ownerLower);
+    if (!owner) return null;
+    const model = { id:'house-' + (world.nextHouseSeq++),
+      name:lease.name || `${plot.n}号地房屋`,
+      createdAt:Date.now(), fromPlot:plot.id,
+      buildings:lease.buildings.map(b => ({ type:b.type, gx:b.gx, gz:b.gz,
+        rot:b.rot, level:b.level })) };
+    ensureHouseModels(owner).push(model);
+    const on = onlineByUsername.get(lease.ownerLower);
+    if (on) on.conn.send({ type:'land_notice', action:'house_packed',
+      houseModel:{ ...model, buildings:model.buildings.map(b => ({ ...b })) },
+      houseModels:publicHouseModels(owner), plotId:plot.id, reason });
+    return model;
+  }
+  // 8×8 网格整栋旋转：rot 每 +1 绕地块中心转 90°（与客户端 rotation.y 同向），
+  // (gx,gz) -> (gz, 7-gx)，建筑自身 rot 同步 +1（mod 4）。
+  function rotateBuilding(b, rot) {
+    let { gx, gz } = b;
+    for (let i = 0; i < rot; i++) { const t = gx; gx = gz; gz = PLOT_GRID - 1 - t; }
+    return { type:b.type, gx, gz, rot:(b.rot + rot) % 4, level:b.level };
+  }
+  function landSnapshot(account = null) {
     return { rentCoins:plotRentCoins, rentMs:plotRentMs, rentDays:plotRentMs/86400000,
       plotSize:PLOT_SIZE, cell:PLOT_CELL, grid:PLOT_GRID,
       maxBuildings:plotMaxBuildings,
       pieces:Object.fromEntries(BUILD_PIECE_IDS.map(id=>[id,
         { group:BUILD_PIECES[id].group, cost:{...BUILD_PIECES[id].cost} }])),
-      plots:PLOTS.map(publicPlot) };
+      plots:PLOTS.map(publicPlot),
+      houseModels:account ? publicHouseModels(account) : [] }; // 本人模型包
   }
   function expirePlots(now = Date.now()) {
     let changed = false;
     for (const [pid, lease] of [...world.plots.entries()]) {
       if (lease.expiresAt > now) continue;
-      world.plots.delete(pid); changed = true; // 到期释放并清除建筑，不退租金
+      const plot = PLOT_BY_ID.get(pid);
+      const packed = packHouse(plot, lease, 'expired'); // 到期整栋打包，不丢建筑
+      world.plots.delete(pid); changed = true; // 到期释放，不退租金
       broadcast({ type:'plot_update', action:'expired',
-        plot:publicPlot(PLOT_BY_ID.get(pid)) });
-      log(`[maodou] 地块 ${pid} 到期释放（原主人 ${lease.ownerLower}，建筑清除）`);
+        plot:publicPlot(plot), packedHouseId:packed ? packed.id : null });
+      log(`[maodou] 地块 ${pid} 到期释放（原主人 ${lease.ownerLower}` +
+        (packed ? `，房屋打包为 ${packed.id}` : '，无建筑') + '）');
     }
     if (changed) saveDataNow();
     return changed;
@@ -1932,13 +2064,37 @@ export function createGameServer({ log = console.log, busSpeed = 13, busDwellMs 
     const a = accountOf(player);
     if (!a) return reject('need_account');
     expirePlots();
+    const me = player.usernameLower;
+    // 反馈包：拆解房屋模型无 plotId，特判（返还一半材料进自己背包）
+    if (msg.type === 'plot_dismantle_house') {
+      const models = ensureHouseModels(a);
+      const idx = models.findIndex(hm => hm.id === String(msg.houseId || ''));
+      if (idx < 0) return reject('house_not_found');
+      const [model] = models.splice(idx, 1);
+      let wood = 0, stone = 0;
+      for (const b of model.buildings) {
+        const cost = BUILD_PIECES[b.type].cost;
+        wood += Math.floor((cost.wood | 0) / 2);
+        stone += Math.floor((cost.stone | 0) / 2);
+      }
+      const refund = {
+        wood:Math.max(0, Math.min(wood, ITEM_MAX - (player.wood | 0))),
+        stone:Math.max(0, Math.min(stone, ITEM_MAX - (player.ores.stone | 0))) };
+      player.wood += refund.wood; player.ores.stone += refund.stone;
+      pushInventory(player); persistPlayer(player);
+      player.conn.send({ type:'land_result', action:'dismantle_house',
+        houseId:model.id, refund, houseModels:publicHouseModels(a) });
+      saveDataNow();
+      log(`[maodou] ${me} 拆解房屋模型 ${model.id}，返还木${refund.wood}石${refund.stone}`);
+      return;
+    }
     const plot = PLOT_BY_ID.get(String(msg.plotId || ''));
     if (!plot) return reject('unknown_plot');
     const lease = world.plots.get(plot.id);
-    const me = player.usernameLower;
     const near = range => plotRectDist(player.x, player.z, plot) <= range;
-    const done = (action, extra = {}) => {
-      broadcast({ type:'plot_update', action, plot:publicPlot(plot), by:me });
+    const done = (action, extra = {}, broadcastExtra = {}) => {
+      broadcast({ type:'plot_update', action, plot:publicPlot(plot), by:me,
+        ...broadcastExtra });
       player.conn.send({ type:'land_result', action, plot:publicPlot(plot), ...extra });
       saveDataNow();
       questOnEvent(player, 'land'); // 六期主线租地/盖房进度
@@ -1950,7 +2106,7 @@ export function createGameServer({ log = console.log, busSpeed = 13, busDwellMs 
       if (player.coins < plotRentCoins) return reject('not_enough_coins');
       player.coins -= plotRentCoins;
       world.plots.set(plot.id, { ownerLower:me, ownerName:a.displayName,
-        uid:a.uid ?? null, rentedAt:Date.now(),
+        uid:a.uid ?? null, name:null, rentedAt:Date.now(),
         expiresAt:Date.now() + plotRentMs, buildings:[] });
       logEconomy({ kind:'plot_rent', user:me, plot:plot.id, coins:plotRentCoins });
       pushInventory(player); persistPlayer(player);
@@ -1974,11 +2130,58 @@ export function createGameServer({ log = console.log, busSpeed = 13, busDwellMs 
       if (!lease) return reject('plot_free');
       if (lease.ownerLower !== me) return reject('not_owner');
       if (!near(PLOT_RENT_RANGE)) return reject('too_far');
-      world.plots.delete(plot.id); // 提前退租不退租金、建筑清除（界面明示）
+      const packed = packHouse(plot, lease, 'released'); // 整栋打包进模型包
+      world.plots.delete(plot.id); // 提前退租不退租金（界面明示）
       logEconomy({ kind:'plot_release', user:me, plot:plot.id });
-      return done('release');
+      return done('release',
+        { packedHouseId:packed ? packed.id : null,
+          houseModels:publicHouseModels(a) },
+        { packedHouseId:packed ? packed.id : null });
+    }
+    if (msg.type === 'plot_rename') {
+      if (!lease) return reject('plot_free');
+      if (lease.ownerLower !== me) return reject('not_owner');
+      if (!near(PLOT_RENT_RANGE)) return reject('too_far');
+      const name = String(msg.name || '').replace(/\s+/g, ' ').trim();
+      if (!name || [...name].length > 12 || /[\u0000-\u001f\u007f]/.test(name))
+        return reject('bad_name');
+      if (filterChat(name) !== name) return reject('bad_name'); // 敏感词
+      const lower = name.toLowerCase();
+      if (lease.name && lease.name.toLowerCase() === lower)
+        return reject('same_name');
+      for (const [pid, other] of world.plots) {
+        if (pid === plot.id) continue;
+        if (other.name && other.name.toLowerCase() === lower)
+          return reject('name_taken'); // 与其他已租地块重名（大小写不敏感）
+      }
+      lease.name = name;
+      log(`[maodou] ${me} 地块 ${plot.id} 改名为「${name}」`);
+      return done('rename');
+    }
+    if (msg.type === 'plot_place_house') {
+      if (!lease) return reject('plot_free');
+      if (lease.ownerLower !== me) return reject('not_owner'); // 仅主人（队友不可）
+      if (!near(PLOT_BUILD_RANGE)) return reject('too_far');
+      if (lease.buildings.length) return reject('occupied'); // 地块须空
+      const models = ensureHouseModels(a);
+      const idx = models.findIndex(hm => hm.id === String(msg.houseId || ''));
+      if (idx < 0) return reject('house_not_found');
+      const rot = msg.rot === undefined ? 0 : msg.rot;
+      if (!Number.isInteger(rot) || rot < 0 || rot > 3)
+        return reject('bad_orientation');
+      const model = models[idx];
+      if (model.buildings.length > plotMaxBuildings)
+        return reject('too_many_buildings');
+      models.splice(idx, 1); // 模型从包移除，建筑落到地块（新 building id）
+      lease.buildings = model.buildings.map(b => ({
+        id:'b' + (world.nextBuildingSeq++), ...rotateBuilding(b, rot), by:me }));
+      log(`[maodou] ${me} 整栋摆出房屋 ${model.id} 到 ${plot.id}（rot=${rot}）`);
+      return done('place_house',
+        { houseId:model.id, houseModels:publicHouseModels(a) });
     }
     if (msg.type === 'build_place') {
+      // 反馈包错误码顺序：未知件→空地→非主人→太远→越界→朝向→占用→上限→材料
+      // （自己地块上的位置/朝向冲突绝不误报 not_owner）
       const piece = BUILD_PIECES[msg.piece];
       if (!piece) return reject('unknown_piece');
       if (!lease) return reject('plot_free');
@@ -1986,13 +2189,15 @@ export function createGameServer({ log = console.log, busSpeed = 13, busDwellMs 
       if (!near(PLOT_BUILD_RANGE)) return reject('too_far');
       const { gx, gz } = msg;
       if (![gx,gz].every(v=>Number.isInteger(v)&&v>=0&&v<PLOT_GRID))
-        return reject('bad_grid');
-      const rot = Number.isInteger(msg.rot) ? ((msg.rot%4)+4)%4 : 0;
+        return reject('out_of_plot');
+      const rot = msg.rot === undefined ? 0 : msg.rot; // 缺省 0（兼容旧客户端）
+      if (!Number.isInteger(rot) || rot < 0 || rot > 3)
+        return reject('bad_orientation');
       const level = (piece.group==='structure'||piece.group==='top') && msg.level===1 ? 1 : 0;
-      if (lease.buildings.length >= plotMaxBuildings) return reject('too_many_buildings');
       const clash = lease.buildings.some(b => b.gx===gx && b.gz===gz &&
         b.level===level && BUILD_PIECES[b.type].group===piece.group);
       if (clash) return reject('cell_occupied');
+      if (lease.buildings.length >= plotMaxBuildings) return reject('too_many_buildings');
       const costWood = piece.cost.wood|0, costStone = piece.cost.stone|0;
       if (player.wood < costWood || (player.ores.stone|0) < costStone)
         return reject('not_enough_materials');
@@ -2369,11 +2574,14 @@ export function createGameServer({ log = console.log, busSpeed = 13, busDwellMs 
     for (const [pid, lease] of world.plots) plotOf.set(lease.ownerLower, pid);
     return [...world.accounts.entries()].map(([un, a]) => {
       const on = onlineByUsername.get(un);
+      const houseCount = Array.isArray(a.houseModels) ? a.houseModels.length : 0;
       return { uid: a.uid ?? null, username: a.username,
         displayName: a.displayName, createdAt: a.createdAt || null,
         lastSeenAt: a.lastSeenAt || null,
         coins: on ? (on.coins | 0) : (a.coins | 0),
         bannedUntil: a.bannedUntil || 0, online: !!on,
+        email: a.email ?? null, phone: a.phone ?? null, // 反馈包：绑定信息
+        houseModels: houseCount, houseModelCount: houseCount, // 房屋模型数量
         isGM: isGMUsername(a.username), plotId: plotOf.get(un) || null };
     }).sort((x, y) => (x.uid ?? 1e9) - (y.uid ?? 1e9));
   }
@@ -2385,6 +2593,7 @@ export function createGameServer({ log = console.log, busSpeed = 13, busDwellMs 
         owner: lease ? lease.ownerLower : null,
         ownerName: lease ? lease.ownerName : null,
         uid: lease ? (lease.uid ?? null) : null,
+        name: lease ? (lease.name ?? null) : null, // 地块名（反馈包）
         rentedAt: lease ? lease.rentedAt : null,
         expiresAt: lease ? lease.expiresAt : null,
         buildings: lease ? lease.buildings.length : 0 };
@@ -2408,7 +2617,7 @@ export function createGameServer({ log = console.log, busSpeed = 13, busDwellMs 
       world.gmAudit.splice(0, world.gmAudit.length - 500);
     saveDataNow(); // 审计立即落盘
   }
-  function handleGM(conn, msg) {
+  async function handleGM(conn, msg) { // async：gm_reset_password 需 scrypt
     const player = gmActor(conn); // 游戏内 player 或 admin 页 pendingAccount
     if (!player || !isGMUsername(player.usernameLower))
       return conn.send({ type: 'gm_rejected', action: msg.type, reason: 'not_gm' });
@@ -2643,6 +2852,56 @@ export function createGameServer({ log = console.log, busSpeed = 13, busDwellMs 
         fromName: player.name, uid: player.uid ?? null, ts: Date.now() }); // 全房间含访客
       return result('announce', true, text);
     }
+    if (msg.type === 'gm_set_uid') {
+      const toUn = String(msg.username || '').toLowerCase();
+      const target = world.accounts.get(toUn);
+      if (!target) return result('set_uid', false, 'no_such_user');
+      const newUid = msg.newUid;
+      if (!Number.isInteger(newUid) || newUid < 10001 || newUid > 999999)
+        return result('set_uid', false, 'bad_uid');
+      for (const other of world.accounts.values())
+        if (other !== target && other.uid === newUid)
+          return result('set_uid', false, 'uid_taken');
+      const oldUid = target.uid ?? null;
+      target.uid = newUid;
+      world.nextUid = Math.max(world.nextUid, newUid + 1);
+      const on = onlineByUsername.get(toUn);
+      if (on) on.uid = newUid;
+      for (const lease of world.plots.values())
+        if (lease.ownerLower === toUn) lease.uid = newUid;
+      // 好友/队伍引用的是 username，不受 uid 变更影响；仅刷新展示用 uid
+      for (const un of target.friends || []) pushFriendState(un);
+      if (target.teamId) pushTeamState(world.teams.get(target.teamId));
+      auditGM(player, 'set_uid', target.username, `uid ${oldUid} -> ${newUid}`);
+      if (on) broadcast({ type: 'player_uid', id: on.id, uid: newUid,
+        username: target.username });
+      saveDataNow();
+      log(`[maodou] GM ${player.username} 修改 ${target.username} uid ${oldUid} -> ${newUid}`);
+      return result('set_uid', true, `uid ${oldUid} -> ${newUid}`,
+        { username: target.username, uid: newUid, oldUid });
+    }
+    if (msg.type === 'gm_reset_password') {
+      const toUn = String(msg.username || '').toLowerCase();
+      const target = world.accounts.get(toUn);
+      if (!target) return result('reset_password', false, 'no_such_user');
+      const newPassword = String(msg.newPassword || '');
+      if (newPassword.length < 6 || newPassword.length > 64)
+        return result('reset_password', false, 'bad_password_format');
+      const { salt, hash } = await scryptHash(newPassword);
+      target.salt = salt; target.hash = hash;
+      target.sessions = []; // 全部 token 失效
+      invalidatePending(target, conn);
+      auditGM(player, 'reset_password', target.username,
+        'password reset; all sessions invalidated'); // 审计不记密码
+      result('reset_password', true, `password reset for ${target.username}`,
+        { username: target.username, uid: target.uid ?? null });
+      const on = onlineByUsername.get(toUn);
+      if (on) { on.conn.send({ type: 'kicked', reason: 'password_reset' });
+        on.conn.close(4004); }
+      saveDataNow();
+      log(`[maodou] GM ${player.username} 重置 ${target.username} 密码`);
+      return;
+    }
     return conn.send({ type: 'gm_rejected', action: msg.type, reason: 'unknown_action' });
   }
 
@@ -2651,7 +2910,7 @@ export function createGameServer({ log = console.log, busSpeed = 13, busDwellMs 
     if (msg.type === 'auth_register' || msg.type === 'auth_login' || msg.type === 'auth_token')
       return void handleAuth(conn, msg);
     if (msg.type.startsWith('admin_')) return handleAdmin(conn, msg);
-    if (msg.type.startsWith('gm_')) return handleGM(conn, msg);
+    if (msg.type.startsWith('gm_')) return void handleGM(conn, msg);
     const player = conn.player;
     if (!player) return; // 未 hello 的消息一律忽略
     switch (msg.type) {
@@ -2663,7 +2922,10 @@ export function createGameServer({ log = console.log, busSpeed = 13, busDwellMs 
       case 'mine': handleMine(player, msg); break;
       case 'craft': handleCraft(player, msg); break;
       case 'plot_rent': case 'plot_renew': case 'plot_release':
+      case 'plot_rename': case 'plot_place_house': case 'plot_dismantle_house':
       case 'build_place': case 'build_remove': handleLand(player, msg); break;
+      case 'account_bind': case 'account_change_password':
+        void handleAccount(player, msg); break;
       case 'bike_mount': handleBikeMount(player, msg); break;
       case 'bus_board': handleBusBoard(player, msg); break;
       case 'bus_alight': handleBusAlight(player); break;
