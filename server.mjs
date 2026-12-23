@@ -1,9 +1,11 @@
-// 毛豆村 · 一期联机服务端（零依赖，Node >= 18）
+// 毛豆村 · 联机服务端（一期砍树/单车 + 二期钓鱼/挖矿，零依赖，Node >= 18）
 // 手写 RFC6455 WebSocket（握手/帧编解码/分片/ping-pong/close），不装任何包，
 // 方便直接拷到云服务器 `node server.mjs` 运行。
 //
 // 权威范围：玩家加入/离开/位置广播、砍树结算（remaining/倒下/60s 重生/木材记账）、
-// 共享单车占用与位置。客户端只发请求，状态以本进程内存为准（重启即重置，一期骨架）。
+// 钓鱼（抛竿/咬钩时机/渔获随机/鱼点余量）、挖矿（敲击/耗尽重生/矿石记账）、
+// 共享单车占用与位置。客户端只发请求，状态以本进程内存为准（重启即重置）。
+// 资源点统一模型 {id,type,x,z,remaining,respawn_at}：tree/fish/ore 同构。
 //
 // 树木清单来源：客户端树木是固定种子确定性生成的（同种子同 ID 同位置），
 // 服务端不移植生成算法（依赖道路/民房数据，移植易漂移），改为首个联机客户端
@@ -20,6 +22,36 @@ const MOUNT_RANGE = 6;             // 上车距离校验（客户端 3.2）
 const CHOP_COOLDOWN_MS = 350;      // 每玩家砍树最小间隔
 const TREE_HP = 3;
 const TREE_RESPAWN_MS = 60000;
+const FISH_RANGE = 8;              // 钓鱼距离校验（鱼点在河面边缘，岸边抛竿放宽）
+const FISH_STOCK = 5;              // 每个钓鱼点渔获余量，钓空后重生
+const FISH_RESPAWN_MS = 120000;
+const FISH_BITE_MIN_MS = 1500;     // 抛竿后咬钩等待（服务端随机）
+const FISH_BITE_MAX_MS = 6000;
+const FISH_WINDOW_MS = 1500;       // 咬钩后收竿窗口，错过鱼跑掉
+const CAST_COOLDOWN_MS = 800;
+const MINE_RANGE = 6;
+const MINE_COOLDOWN_MS = 350;
+const ORE_RESPAWN_MS = 90000;
+const ORE_HP = { stone: 3, iron: 4, copper: 4 };   // 敲击次数
+// 浍河/黄河常见鱼种与权重（与客户端 FISH_SPECIES 一致，稀有度只影响权重与展示）
+const FISH_SPECIES = [
+  { id: 'crucian', weight: 30 }, { id: 'carp', weight: 25 },
+  { id: 'grass', weight: 16 }, { id: 'silver', weight: 14 },
+  { id: 'catfish', weight: 9 }, { id: 'yellowhead', weight: 4 },
+  { id: 'mandarin', weight: 2 },
+];
+function rollFish() {
+  const total = FISH_SPECIES.reduce((a, f) => a + f.weight, 0);
+  let r = Math.random() * total;
+  for (const f of FISH_SPECIES) { r -= f.weight; if (r <= 0) return f.id; }
+  return 'crucian';
+}
+const sanitizeCounts = (obj, keys) => {
+  const out = {};
+  for (const k of keys)
+    out[k] = obj && Number.isInteger(obj[k]) && obj[k] >= 0 && obj[k] <= 100000 ? obj[k] : 0;
+  return out;
+};
 const MOVE_TICK_MS = 100;          // 位置广播节流（10Hz 合并）
 const MAX_SPEED = 16;              // m/s，骑行上限 10.5 + 余量，防瞬移
 const MAX_PAYLOAD = 256 * 1024;    // 单帧上限，防滥用
@@ -152,7 +184,8 @@ class WSConn {
 export function createWorld() {
   return {
     players: new Map(),   // id -> player
-    trees: null,          // Map id -> {id,x,z,remaining,respawn_at}，首个 hello 采纳后非空
+    resources: null,      // Map id -> {id,type,kind,x,z,remaining,maxRemaining,respawn_at}
+    adoptedTypes: new Set(), // 已采纳的资源类型（旧客户端先连只有 tree，新客户端可补采 fish/ore）
     bikes: initialBikes(),
     nextPlayerSeq: 1,
   };
@@ -161,9 +194,13 @@ export function createWorld() {
 function publicPlayer(p) {
   return { id: p.id, name: p.name, x: p.x, z: p.z, heading: p.heading, bikeId: p.bikeId };
 }
-function publicTree(t) {
-  return { id: t.id, remaining: t.remaining, respawn_at: t.respawn_at,
-           state: t.respawn_at ? 'gone' : 'alive' };
+function publicResource(r) {
+  return { id: r.id, type: r.type, resource_type: r.type, kind: r.kind || null, remaining: r.remaining,
+           respawn_at: r.respawn_at, state: r.respawn_at ? 'gone' : 'alive' };
+}
+const publicTree = publicResource; // 一期字段兼容
+function publicInventory(p) {
+  return { wood: p.wood, fish: { ...p.fish }, ores: { ...p.ores } };
 }
 function publicBike(b) {
   return { id: b.id, x: b.x, z: b.z, heading: b.heading, riderId: b.riderId };
@@ -179,18 +216,39 @@ export function createGameServer({ log = console.log } = {}) {
       if (p.id !== exceptId) p.conn.send(obj);
   }
 
-  function adoptTreeManifest(list) {
-    if (world.trees || !Array.isArray(list) || list.length < 1 || list.length > 2000) return false;
-    const trees = new Map();
+  // 资源清单采纳：按类型分组，先到者为准；某类型尚未采纳时后续客户端可补采
+  // （一期旧客户端只上报 tree，二期客户端补 fish/ore，不用重启服务端）。
+  // 返回本次是否采纳了 tree（welcome.treeManifestAdopted 一期语义不变）。
+  function adoptManifest(list) {
+    if (!Array.isArray(list) || list.length < 1 || list.length > 2000) return false;
+    const byType = { tree: [], fish: [], ore: [] };
     for (const r of list) {
-      if (!r || typeof r.id !== 'string' || !/^tree-\d{1,6}$/.test(r.id)) return false;
+      if (!r || typeof r.id !== 'string') return false;
+      const type = r.type || 'tree'; // 一期旧客户端不上报 type
+      if (!byType[type] || !new RegExp('^' + type + '-\\d{1,6}$').test(r.id)) return false;
       if (!finite(r.x) || !finite(r.z) || Math.abs(r.x) > 1000 || Math.abs(r.z) > 1000) return false;
-      if (trees.has(r.id)) return false;
-      trees.set(r.id, { id: r.id, x: r.x, z: r.z, remaining: TREE_HP, respawn_at: null });
+      if (type === 'ore' && !ORE_HP[r.kind]) return false;
+      byType[type].push(r);
     }
-    world.trees = trees;
-    log(`[maodou] 采纳树木清单 ${trees.size} 棵（首个联机客户端上报）`);
-    return true;
+    if (!world.resources) world.resources = new Map();
+    let adoptedTree = false;
+    for (const type of Object.keys(byType)) {
+      if (!byType[type].length || world.adoptedTypes.has(type)) continue;
+      const seen = new Set();
+      for (const r of byType[type]) {
+        if (seen.has(r.id) || world.resources.has(r.id)) return adoptedTree;
+        seen.add(r.id);
+      }
+      for (const r of byType[type]) {
+        const max = type === 'tree' ? TREE_HP : type === 'fish' ? FISH_STOCK : ORE_HP[r.kind];
+        world.resources.set(r.id, { id: r.id, type, kind: r.kind || null, x: r.x, z: r.z,
+          remaining: max, maxRemaining: max, respawn_at: null });
+      }
+      world.adoptedTypes.add(type);
+      if (type === 'tree') adoptedTree = true;
+      log(`[maodou] 采纳资源清单 ${type} × ${byType[type].length}（联机客户端上报）`);
+    }
+    return adoptedTree;
   }
 
   function handleHello(conn, msg) {
@@ -205,18 +263,26 @@ export function createGameServer({ log = console.log } = {}) {
       bikeId: null,
       // 一期访客模式：起始木材采纳客户端本地存档值，之后增减以服务端记账为准
       wood: Number.isInteger(msg.wood) && msg.wood >= 0 && msg.wood <= 100000 ? msg.wood : 0,
+      fish: sanitizeCounts(msg.fish, FISH_SPECIES.map(f => f.id)),
+      ores: sanitizeCounts(msg.ores, Object.keys(ORE_HP)),
+      fishing: null,      // {spotId, biteAt, windowEnd}
       lastChopAt: 0,
+      lastMineAt: 0,
+      lastCastAt: 0,
       lastMoveAt: Date.now(),
       conn,
     };
     conn.player = player;
     world.players.set(player.id, player);
-    const adopted = adoptTreeManifest(msg.resources);
+    const adopted = adoptManifest(msg.resources);
+    const all = world.resources ? [...world.resources.values()] : [];
     conn.send({
       type: 'welcome', playerId: player.id, serverTime: Date.now(), wood: player.wood,
+      inventory: publicInventory(player),
       treeManifestAdopted: adopted,
       players: [...world.players.values()].filter(p => p.id !== player.id).map(publicPlayer),
-      trees: world.trees ? [...world.trees.values()].map(publicTree) : [],
+      trees: all.filter(r => r.type === 'tree').map(publicResource), // 一期兼容
+      resources: all.map(publicResource),
       bikes: [...world.bikes.values()].map(publicBike),
     });
     broadcast({ type: 'player_join', player: publicPlayer(player) }, player.id);
@@ -236,6 +302,11 @@ export function createGameServer({ log = console.log } = {}) {
       return;
     }
     player.x = nx; player.z = nz;
+    if (player.fishing && world.resources) {
+      const spot = world.resources.get(player.fishing.spotId);
+      if (!spot || Math.hypot(player.x - spot.x, player.z - spot.z) > FISH_RANGE + 3)
+        player.fishing = null; // 走远了，竿自动收回
+    }
     if (finite(msg.heading)) player.heading = msg.heading;
     player.lastMoveAt = now;
     if (player.bikeId) {
@@ -250,12 +321,12 @@ export function createGameServer({ log = console.log } = {}) {
 
   function handleChop(player, msg) {
     const reject = (reason, t) => player.conn.send({
+      ...(t ? publicResource(t) : {}),
       type: 'chop_rejected', resource_id: msg.resource_id, reason,
-      ...(t ? publicTree(t) : {}),
     });
-    if (!world.trees) return reject('no_trees');
-    const t = world.trees.get(msg.resource_id);
-    if (!t) return reject('unknown_tree');
+    if (!world.resources) return reject('no_trees');
+    const t = world.resources.get(msg.resource_id);
+    if (!t || t.type !== 'tree') return reject('unknown_tree');
     const now = Date.now();
     if (now - player.lastChopAt < CHOP_COOLDOWN_MS) return reject('cooldown', t);
     if (t.respawn_at || t.remaining <= 0) return reject('tree_gone', t);
@@ -268,9 +339,81 @@ export function createGameServer({ log = console.log } = {}) {
       t.respawn_at = now + TREE_RESPAWN_MS;
       felled = true;
       player.wood += 1;
-      player.conn.send({ type: 'inventory', wood: player.wood });
+      player.conn.send({ type: 'inventory', ...publicInventory(player) });
     }
-    broadcast({ type: 'resource', ...publicTree(t), by: player.id, felled });
+    broadcast({ ...publicResource(t), type: 'resource', by: player.id, felled });
+  }
+
+  /* ---- 二期：钓鱼（抛竿→服务端定咬钩时机→窗口内收竿→服务端随机渔获） ---- */
+  function handleFishCast(player, msg) {
+    const reject = (reason, r) => player.conn.send({
+      ...(r ? publicResource(r) : {}),
+      type: 'fish_rejected', resource_id: msg.resource_id, reason,
+    });
+    if (!world.resources) return reject('no_spots');
+    const spot = world.resources.get(msg.resource_id);
+    if (!spot || spot.type !== 'fish') return reject('unknown_spot');
+    const now = Date.now();
+    if (player.fishing) return reject('already_fishing', spot);
+    if (now - player.lastCastAt < CAST_COOLDOWN_MS) return reject('cooldown', spot);
+    if (spot.respawn_at || spot.remaining <= 0) return reject('spot_empty', spot);
+    if (Math.hypot(player.x - spot.x, player.z - spot.z) > FISH_RANGE) return reject('too_far', spot);
+    player.lastCastAt = now;
+    const biteIn = FISH_BITE_MIN_MS + Math.random() * (FISH_BITE_MAX_MS - FISH_BITE_MIN_MS);
+    player.fishing = { spotId: spot.id, biteAt: now + biteIn, windowEnd: now + biteIn + FISH_WINDOW_MS, biteSent: false };
+    player.conn.send({ type: 'fish_cast_ok', resource_id: spot.id });
+    broadcast({ type: 'fish_state', id: spot.id, by: player.id, state: 'cast' }, player.id);
+  }
+
+  function handleFishReel(player) {
+    const f = player.fishing;
+    if (!f) return player.conn.send({ type: 'fish_rejected', reason: 'not_fishing' });
+    player.fishing = null;
+    const now = Date.now();
+    const spot = world.resources ? world.resources.get(f.spotId) : null;
+    if (now < f.biteAt) { // 提早收竿，鱼没咬钩
+      player.conn.send({ type: 'fish_result', caught: false, reason: 'too_early', resource_id: f.spotId });
+      broadcast({ type: 'fish_state', id: f.spotId, by: player.id, state: 'escaped' }, player.id);
+      return;
+    }
+    if (now > f.windowEnd || !spot || spot.remaining <= 0) { // 错过窗口/鱼点被钓空
+      player.conn.send({ type: 'fish_result', caught: false, reason: 'too_late', resource_id: f.spotId });
+      broadcast({ type: 'fish_state', id: f.spotId, by: player.id, state: 'escaped' }, player.id);
+      return;
+    }
+    const species = rollFish();
+    spot.remaining -= 1;
+    if (spot.remaining <= 0) { spot.remaining = 0; spot.respawn_at = now + FISH_RESPAWN_MS; }
+    player.fish[species] += 1;
+    player.conn.send({ type: 'fish_result', caught: true, species, resource_id: spot.id });
+    player.conn.send({ type: 'inventory', ...publicInventory(player) });
+    broadcast({ ...publicResource(spot), type: 'resource', by: player.id, caught: species });
+  }
+
+  /* ---- 二期：挖矿（敲击扣 remaining，耗尽出矿 1~2 并定时重生） ---- */
+  function handleMine(player, msg) {
+    const reject = (reason, r) => player.conn.send({
+      ...(r ? publicResource(r) : {}),
+      type: 'mine_rejected', resource_id: msg.resource_id, reason,
+    });
+    if (!world.resources) return reject('no_ores');
+    const r = world.resources.get(msg.resource_id);
+    if (!r || r.type !== 'ore') return reject('unknown_ore');
+    const now = Date.now();
+    if (now - player.lastMineAt < MINE_COOLDOWN_MS) return reject('cooldown', r);
+    if (r.respawn_at || r.remaining <= 0) return reject('ore_gone', r);
+    if (Math.hypot(player.x - r.x, player.z - r.z) > MINE_RANGE) return reject('too_far', r);
+    player.lastMineAt = now;
+    r.remaining -= 1;
+    let mined = null;
+    if (r.remaining <= 0) {
+      r.remaining = 0;
+      r.respawn_at = now + ORE_RESPAWN_MS;
+      mined = { kind: r.kind, count: 1 + (Math.random() < 0.35 ? 1 : 0) };
+      player.ores[r.kind] += mined.count;
+      player.conn.send({ type: 'inventory', ...publicInventory(player) });
+    }
+    broadcast({ ...publicResource(r), type: 'resource', by: player.id, mined });
   }
 
   function handleBikeMount(player, msg) {
@@ -305,6 +448,10 @@ export function createGameServer({ log = console.log } = {}) {
     switch (msg.type) {
       case 'move': handleMove(player, msg); break;
       case 'chop': handleChop(player, msg); break;
+      case 'fish_cast': handleFishCast(player, msg); break;
+      case 'fish_reel': handleFishReel(player); break;
+      case 'fish_cancel': player.fishing = null; break;
+      case 'mine': handleMine(player, msg); break;
       case 'bike_mount': handleBikeMount(player, msg); break;
       case 'bike_dismount': handleBikeDismount(player, msg); break;
       case 'ping': conn.send({ type: 'pong', t: msg.t }); break;
@@ -351,13 +498,25 @@ export function createGameServer({ log = console.log } = {}) {
       for (const m of dirtyMoves.values()) broadcast(m, m.id);
       dirtyMoves = new Map();
     }
-    if (world.trees) {
-      const now = Date.now();
-      for (const t of world.trees.values()) {
-        if (t.respawn_at && now >= t.respawn_at) {
-          t.remaining = TREE_HP; t.respawn_at = null;
-          broadcast({ type: 'resource', ...publicTree(t), felled: false, respawned: true });
+    const now = Date.now();
+    if (world.resources) {
+      for (const r of world.resources.values()) {
+        if (r.respawn_at && now >= r.respawn_at) {
+          r.remaining = r.maxRemaining; r.respawn_at = null;
+          broadcast({ ...publicResource(r), type: 'resource', felled: false, respawned: true });
         }
+      }
+    }
+    // 咬钩到点通知（服务端权威时机，客户端收到才提示收竿）
+    for (const p of world.players.values()) {
+      const f = p.fishing;
+      if (!f) continue;
+      if (!f.biteSent && now >= f.biteAt) {
+        f.biteSent = true;
+        p.conn.send({ type: 'fish_bite', resource_id: f.spotId, window_ms: FISH_WINDOW_MS });
+      } else if (now > f.windowEnd + 5000) {
+        p.fishing = null; // 一直不收竿，自动收回（不扣鱼点余量）
+        p.conn.send({ type: 'fish_result', caught: false, reason: 'too_late', resource_id: f.spotId });
       }
     }
   }, MOVE_TICK_MS);

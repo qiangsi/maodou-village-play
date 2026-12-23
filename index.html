@@ -36,6 +36,13 @@
   #markerPanel .mk{font-size:13px;line-height:1.5;padding:6px 0;border-bottom:1px solid rgba(255,255,255,.18)}
   #markerPanel button{background:#c23b2e;color:#fff;border:none;border-radius:5px;padding:1px 8px;cursor:pointer;float:right}
   #mapBtn{cursor:pointer;text-decoration:underline}
+  #bagBtn{cursor:pointer;text-decoration:underline}
+  #backpack{position:fixed;inset:0;z-index:8;display:none;align-items:center;justify-content:center;background:rgba(10,18,12,.6)}
+  #backpack .box{min-width:320px;max-width:92vw;max-height:88vh;overflow:auto}
+  #backpack h3{margin:0 0 10px;font-size:18px}
+  #backpack .item{display:flex;justify-content:space-between;font-size:15px;line-height:1.9;border-bottom:1px solid rgba(255,255,255,.14)}
+  #backpack .rar{font-size:12px;opacity:.8}
+  #backpack .empty{opacity:.75;font-size:14px}
 </style>
 <script type="importmap">
 {"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js"}}
@@ -57,7 +64,8 @@
 
 <div id="hud" class="panel">
   <div class="row"><b id="hudName"></b> · <span id="hudPlace">乔村</span></div>
-  <div class="row">🪵 <span id="t-wood">木材</span> × <b id="woodCount">0</b> · <span id="mapBtn">🗺 <span id="t-map">大地图 (M)</span></span></div>
+  <div class="row">🪵 <span id="t-wood">木材</span> × <b id="woodCount">0</b> · 🎣 <b id="fishCount">0</b> · ⛏ <b id="oreCount">0</b></div>
+  <div class="row"><span id="mapBtn">🗺 <span id="t-map">大地图 (M)</span></span> · <span id="bagBtn">🎒 <span id="t-bag">背包 (B)</span></span></div>
   <div class="row" id="hudKeys" style="opacity:.85;font-size:13px"></div>
   <div class="row" id="netState" style="font-size:12px;opacity:.9"></div>
   <div class="row" style="font-size:12px;opacity:.85"><span id="saveState"></span> · <a href="#" id="resetSave" style="color:inherit"></a></div>
@@ -70,7 +78,8 @@
   <canvas id="bigmapCanvas" width="860" height="860"></canvas>
   <div id="markerPanel" class="panel"><h3 id="t-markers">我的标注</h3><p id="t-mapHint" style="font-size:13px;opacity:.85"></p><div id="markerList"></div></div>
 </div></div>
-<div id="credit">地图数据 © OpenStreetMap contributors (ODbL) · 毛豆村一期原型</div>
+<div id="backpack"><div class="box panel"><h3 id="t-backpack">🎒 背包</h3><div id="bagList"></div></div></div>
+<div id="credit">地图数据 © OpenStreetMap contributors (ODbL) · 毛豆村原型</div>
 
 <script>
 /* 真实骨架数据（map-pipeline/data/qiaocun-core.json 整份内嵌，本地米制坐标）
@@ -84,17 +93,45 @@ import * as THREE from 'three';
 /* ============ 四语 UI ============ */
 const I18N = {
   'zh-CN':{title:'毛豆村',sub:'山西侯马 · 乔村（1:1 现实地图原型）',nick:'昵称',enter:'进入村子',wood:'木材',
-    keys:'WASD 移动 · 点击画面鼠标转视角(ESC释放) · Shift 奔跑 · M 大地图',chop:'按 F 砍树',bikeOn:'按 E 骑共享单车',bikeOff:'按 E 下车',
-    gotWood:'木材 +1',treeDown:'树倒了！',place:'乔村',speed:'速度',guest:'村民',saved:'已存档',restored:'已恢复上次进度',reset:'重置存档',continueHint:'检测到存档，进入后恢复上次位置与物资',map:'大地图 (M)',markers:'我的标注',mapHint:'点击地图任意位置添加标注并写备注；M 或点地图外关闭',markerDefault:'标记',del:'删',clickLook:'点击画面锁定鼠标转视角，ESC 释放',netSolo:'单机模式',netConnecting:'联机连接中…',netOnline:'联机中 · 在线 {n} 人',netDropped:'联机已断开，已回退单机',netFail:'联机连接失败，已回退单机',bikeTaken:'这辆车被别人骑走了'},
+    keys:'WASD 移动 · 点击画面鼠标转视角(ESC释放) · Shift 奔跑 · F 采集 · M 大地图 · B 背包',chop:'按 F 砍树',bikeOn:'按 E 骑共享单车',bikeOff:'按 E 下车',
+    gotWood:'木材 +1',treeDown:'树倒了！',place:'乔村',speed:'速度',guest:'村民',saved:'已存档',restored:'已恢复上次进度',reset:'重置存档',continueHint:'检测到存档，进入后恢复上次位置与物资',map:'大地图 (M)',markers:'我的标注',mapHint:'点击地图任意位置添加标注并写备注；M 或点地图外关闭',markerDefault:'标记',del:'删',clickLook:'点击画面锁定鼠标转视角，ESC 释放',netSolo:'单机模式',netConnecting:'联机连接中…',netOnline:'联机中 · 在线 {n} 人',netDropped:'联机已断开，已回退单机',netFail:'联机连接失败，已回退单机',bikeTaken:'这辆车被别人骑走了',bag:'背包 (B)',backpack:'🎒 背包',fish:'鱼',ore:'矿石',
+    cast:'按 F 抛竿钓鱼',waitBite:'等待咬钩…（移动取消）',bite:'咬钩了！快按 F 收竿！',
+    caughtFish:'钓到{fish}！',fishEscaped:'鱼跑掉了…',fishEarly:'太早了，鱼还没咬钩',
+    spotEmpty:'这个钓点暂时没鱼了，过会儿再来',mine:'按 F 挖矿',gotOre:'{ore} +{n}',
+    oreGone:'矿点已挖空，过会儿再来',emptyBag:'背包还空着，去砍树、钓鱼、挖矿吧',
+    rar_common:'常见',rar_uncommon:'少见',rar_rare:'稀有',rar_epic:'珍稀',
+    sp_crucian:'鲫鱼',sp_carp:'鲤鱼',sp_grass:'草鱼',sp_silver:'鲢鱼',sp_catfish:'鲶鱼',sp_yellowhead:'黄颡鱼',sp_mandarin:'鳜鱼',
+    ore_stone:'石头',ore_iron:'铁矿',ore_copper:'铜矿'},
   'zh-TW':{title:'毛豆村',sub:'山西侯馬 · 喬村（1:1 現實地圖原型）',nick:'暱稱',enter:'進入村子',wood:'木材',
-    keys:'WASD 移動 · 滑鼠拖動視角 · Shift 奔跑',chop:'按 F 砍樹',bikeOn:'按 E 騎共享單車',bikeOff:'按 E 下車',
-    gotWood:'木材 +1',treeDown:'樹倒了！',place:'喬村',speed:'速度',guest:'村民',saved:'已存檔',restored:'已恢復上次進度',reset:'重置存檔',continueHint:'偵測到存檔，進入後恢復上次位置與物資',map:'大地圖 (M)',markers:'我的標註',mapHint:'點擊地圖任意位置新增標註並寫備註；M 或點地圖外關閉',markerDefault:'標記',del:'刪',clickLook:'點擊畫面鎖定滑鼠轉視角，ESC 釋放',netSolo:'單機模式',netConnecting:'聯機連接中…',netOnline:'聯機中 · 在線 {n} 人',netDropped:'聯機已斷開，已回退單機',netFail:'聯機連接失敗，已回退單機',bikeTaken:'這輛車被別人騎走了'},
+    keys:'WASD 移動 · 滑鼠拖動視角 · Shift 奔跑 · F 採集 · M 大地圖 · B 背包',chop:'按 F 砍樹',bikeOn:'按 E 騎共享單車',bikeOff:'按 E 下車',
+    gotWood:'木材 +1',treeDown:'樹倒了！',place:'喬村',speed:'速度',guest:'村民',saved:'已存檔',restored:'已恢復上次進度',reset:'重置存檔',continueHint:'偵測到存檔，進入後恢復上次位置與物資',map:'大地圖 (M)',markers:'我的標註',mapHint:'點擊地圖任意位置新增標註並寫備註；M 或點地圖外關閉',markerDefault:'標記',del:'刪',clickLook:'點擊畫面鎖定滑鼠轉視角，ESC 釋放',netSolo:'單機模式',netConnecting:'聯機連接中…',netOnline:'聯機中 · 在線 {n} 人',netDropped:'聯機已斷開，已回退單機',netFail:'聯機連接失敗，已回退單機',bikeTaken:'這輛車被別人騎走了',bag:'背包 (B)',backpack:'🎒 背包',fish:'魚',ore:'礦石',
+    cast:'按 F 拋竿釣魚',waitBite:'等待咬鉤…（移動取消）',bite:'咬鉤了！快按 F 收竿！',
+    caughtFish:'釣到{fish}！',fishEscaped:'魚跑掉了…',fishEarly:'太早了，魚還沒咬鉤',
+    spotEmpty:'這個釣點暫時沒魚了，過會兒再來',mine:'按 F 挖礦',gotOre:'{ore} +{n}',
+    oreGone:'礦點已挖空，過會兒再來',emptyBag:'背包還空著，去砍樹、釣魚、挖礦吧',
+    rar_common:'常見',rar_uncommon:'少見',rar_rare:'稀有',rar_epic:'珍稀',
+    sp_crucian:'鯽魚',sp_carp:'鯉魚',sp_grass:'草魚',sp_silver:'鰱魚',sp_catfish:'鯰魚',sp_yellowhead:'黃顙魚',sp_mandarin:'鱖魚',
+    ore_stone:'石頭',ore_iron:'鐵礦',ore_copper:'銅礦'},
   'en':{title:'Maodou Village',sub:'Qiaocun, Houma, Shanxi (1:1 real-map prototype)',nick:'Nickname',enter:'Enter village',wood:'Wood',
-    keys:'WASD move · drag mouse to look · Shift run',chop:'Press F to chop',bikeOn:'Press E to ride a shared bike',bikeOff:'Press E to get off',
-    gotWood:'Wood +1',treeDown:'Timber!',place:'Qiaocun',speed:'Speed',guest:'Villager',saved:'Saved',restored:'Progress restored',reset:'Reset save',continueHint:'Save found — your position and items will be restored',map:'Map (M)',markers:'My markers',mapHint:'Click anywhere on the map to add a marker with a note; M or click outside to close',markerDefault:'Marker',del:'Del',clickLook:'Click the view to lock mouse look, ESC to release',netSolo:'Solo mode',netConnecting:'Connecting…',netOnline:'Online · {n} player(s)',netDropped:'Disconnected — back to solo',netFail:'Connection failed — solo mode',bikeTaken:'That bike was taken'},
+    keys:'WASD move · drag mouse to look · Shift run · F gather · M map · B backpack',chop:'Press F to chop',bikeOn:'Press E to ride a shared bike',bikeOff:'Press E to get off',
+    gotWood:'Wood +1',treeDown:'Timber!',place:'Qiaocun',speed:'Speed',guest:'Villager',saved:'Saved',restored:'Progress restored',reset:'Reset save',continueHint:'Save found — your position and items will be restored',map:'Map (M)',markers:'My markers',mapHint:'Click anywhere on the map to add a marker with a note; M or click outside to close',markerDefault:'Marker',del:'Del',clickLook:'Click the view to lock mouse look, ESC to release',netSolo:'Solo mode',netConnecting:'Connecting…',netOnline:'Online · {n} player(s)',netDropped:'Disconnected — back to solo',netFail:'Connection failed — solo mode',bikeTaken:'That bike was taken',bag:'Backpack (B)',backpack:'🎒 Backpack',fish:'Fish',ore:'Ore',
+    cast:'Press F to cast',waitBite:'Waiting for a bite… (move to cancel)',bite:'Bite! Press F to reel in!',
+    caughtFish:'Caught a {fish}!',fishEscaped:'It got away…',fishEarly:'Too early — no bite yet',
+    spotEmpty:'No fish here for now, come back later',mine:'Press F to mine',gotOre:'{ore} +{n}',
+    oreGone:'Vein mined out, come back later',emptyBag:'Empty pack — chop, fish or mine something',
+    rar_common:'Common',rar_uncommon:'Uncommon',rar_rare:'Rare',rar_epic:'Epic',
+    sp_crucian:'Crucian carp',sp_carp:'Carp',sp_grass:'Grass carp',sp_silver:'Silver carp',sp_catfish:'Catfish',sp_yellowhead:'Yellowhead catfish',sp_mandarin:'Mandarin fish',
+    ore_stone:'Stone',ore_iron:'Iron ore',ore_copper:'Copper ore'},
   'ja':{title:'毛豆村',sub:'山西省侯馬市・喬村（1:1 実地図プロトタイプ）',nick:'ニックネーム',enter:'村に入る',wood:'木材',
-    keys:'WASD 移動 · マウスドラッグで視点 · Shift ダッシュ',chop:'Fキーで木を切る',bikeOn:'Eキーでシェア自転車に乗る',bikeOff:'Eキーで降りる',
-    gotWood:'木材 +1',treeDown:'木が倒れた！',place:'喬村',speed:'速度',guest:'村人',saved:'保存済み',restored:'前回の進捗を復元',reset:'セーブをリセット',continueHint:'セーブが見つかりました。位置とアイテムを復元します',map:'地図 (M)',markers:'マイマーカー',mapHint:'地図をクリックしてメモ付きマーカーを追加。Mキーか外側クリックで閉じる',markerDefault:'マーカー',del:'削除',clickLook:'画面をクリックでマウス視点、ESCで解除',netSolo:'ソロモード',netConnecting:'接続中…',netOnline:'オンライン · {n} 人',netDropped:'切断されました。ソロに戻ります',netFail:'接続失敗。ソロモードです',bikeTaken:'その自転車は使用中です'}
+    keys:'WASD 移動 · マウスドラッグで視点 · Shift ダッシュ · F 採集 · M 地図 · B リュック',chop:'Fキーで木を切る',bikeOn:'Eキーでシェア自転車に乗る',bikeOff:'Eキーで降りる',
+    gotWood:'木材 +1',treeDown:'木が倒れた！',place:'喬村',speed:'速度',guest:'村人',saved:'保存済み',restored:'前回の進捗を復元',reset:'セーブをリセット',continueHint:'セーブが見つかりました。位置とアイテムを復元します',map:'地図 (M)',markers:'マイマーカー',mapHint:'地図をクリックしてメモ付きマーカーを追加。Mキーか外側クリックで閉じる',markerDefault:'マーカー',del:'削除',clickLook:'画面をクリックでマウス視点、ESCで解除',netSolo:'ソロモード',netConnecting:'接続中…',netOnline:'オンライン · {n} 人',netDropped:'切断されました。ソロに戻ります',netFail:'接続失敗。ソロモードです',bikeTaken:'その自転車は使用中です',bag:'リュック (B)',backpack:'🎒 リュック',fish:'魚',ore:'鉱石',
+    cast:'Fキーで竿を投げる',waitBite:'当たり待ち…（移動でキャンセル）',bite:'当たった！Fキーで巻き上げ！',
+    caughtFish:'{fish}を釣った！',fishEscaped:'逃げられた…',fishEarly:'早すぎる、まだ当たっていない',
+    spotEmpty:'この釣り場は今魚がいない、後でまた',mine:'Fキーで採掘',gotOre:'{ore} +{n}',
+    oreGone:'鉱脈は掘り尽くした、後でまた',emptyBag:'リュックは空。伐採・釣り・採掘をしよう',
+    rar_common:'普通',rar_uncommon:'やや珍しい',rar_rare:'レア',rar_epic:'激レア',
+    sp_crucian:'フナ',sp_carp:'コイ',sp_grass:'ソウギョ',sp_silver:'ハクレン',sp_catfish:'ナマズ',sp_yellowhead:'ギギ',sp_mandarin:'ケツギョ',
+    ore_stone:'石',ore_iron:'鉄鉱石',ore_copper:'銅鉱石'}
 };
 const SAVE_KEY='maodou-village-save-v1';
 let SAVE=null; try{ SAVE=JSON.parse(localStorage.getItem(SAVE_KEY)||'null'); }catch(e){}
@@ -105,7 +142,9 @@ function applyLang(){
   $('t-title').textContent=t.title; $('t-sub').textContent=t.sub;
   $('nick').placeholder=t.nick; $('enter').textContent=t.enter;
   $('t-wood').textContent=t.wood; $('hudPlace').textContent=t.place; $('hudKeys').textContent=t.keys;
-  $('resetSave').textContent=t.reset; $('t-map').textContent=t.map; $('t-markers').textContent=t.markers; $('t-mapHint').textContent=t.mapHint; if(SAVE) $('saveHint').textContent=t.continueHint; if(typeof renderMarkerList==='function') renderMarkerList(); if(typeof updateNetHud==='function') updateNetHud();
+  $('resetSave').textContent=t.reset; $('t-map').textContent=t.map;
+  $('t-bag').textContent=t.bag; $('t-backpack').textContent=t.backpack;
+  try{ renderBackpack(); }catch(e){ /* inventory 未初始化（applyLang 首次调用）时跳过 */ } $('t-markers').textContent=t.markers; $('t-mapHint').textContent=t.mapHint; if(SAVE) $('saveHint').textContent=t.continueHint; if(typeof renderMarkerList==='function') renderMarkerList(); if(typeof updateNetHud==='function') updateNetHud();
   document.title=t.title+' Maodou Village';
   document.querySelectorAll('.langbar button').forEach(b=>b.classList.toggle('on',b.dataset.lang===lang));
 }
@@ -139,8 +178,32 @@ function pointInPoly(x,z,poly){
 const tileId=(x,z)=>Math.floor(x/512)+','+Math.floor(z/512); // 512m分块（规范）
 
 /* ============ 背包（正式物资结构，四期交易行复用） ============ */
-const inventory = { items:{ wood:{item_id:'wood',name:'木材',count:0} } };
-function addItem(id,n){ inventory.items[id].count+=n; $('woodCount').textContent=inventory.items.wood.count; }
+// 二期鱼种（浍河/黄河常见鱼，权重与服务端 FISH_SPECIES 一致）与矿石种类
+const FISH_SPECIES=[
+  {id:'crucian',weight:30,rarity:'common'},{id:'carp',weight:25,rarity:'common'},
+  {id:'grass',weight:16,rarity:'common'},{id:'silver',weight:14,rarity:'common'},
+  {id:'catfish',weight:9,rarity:'uncommon'},{id:'yellowhead',weight:4,rarity:'rare'},
+  {id:'mandarin',weight:2,rarity:'epic'}];
+const ORE_KINDS=['stone','iron','copper'];
+const inventory = { items:{ wood:{item_id:'wood',name:'木材',count:0} },
+  fish:{}, ores:{} };
+for(const f of FISH_SPECIES) inventory.fish[f.id]=0;
+for(const k of ORE_KINDS) inventory.ores[k]=0;
+function totalFish(){ return FISH_SPECIES.reduce((a,f)=>a+(inventory.fish[f.id]|0),0); }
+function totalOres(){ return ORE_KINDS.reduce((a,k)=>a+(inventory.ores[k]|0),0); }
+function updateHudCounts(){
+  $('woodCount').textContent=inventory.items.wood.count;
+  $('fishCount').textContent=totalFish(); $('oreCount').textContent=totalOres();
+}
+function addItem(id,n){ inventory.items[id].count+=n; updateHudCounts(); }
+function rollFishLocal(){ // 单机判定用，权重同服务端
+  const total=FISH_SPECIES.reduce((a,f)=>a+f.weight,0);
+  let r=Math.random()*total;
+  for(const f of FISH_SPECIES){ r-=f.weight; if(r<=0) return f.id; }
+  return 'crucian';
+}
+// 钓鱼进行中状态：{spot,phase:'casting'|'waiting'|'bite',biteAt,windowEnd,ackTimer}
+let fishing=null;
 
 /* ============ 联机（默认单机；URL 带 ?server=ws://host:port 时连服务端） ============
    协议见 server/README.md：客户端只发请求（hello/move/chop/bike_mount/bike_dismount），
@@ -374,6 +437,96 @@ function updateTreeMatrix(i){
 resources.forEach((_,i)=>updateTreeMatrix(i));
 trunks.instanceMatrix.needsUpdate=canopies.instanceMatrix.needsUpdate=true;
 
+/* ============ 二期资源点：钓鱼点（浍河沿线）+ 矿点（河滩/村外） ============
+   与树同构 {id,type,x,z,tile_id,remaining,respawn_at}；确定性种子生成，
+   同 ID 同位置，联机时随 hello 清单上报服务端采纳。 */
+const nodes=[]; // fish/ore 资源点
+const FISH_STOCK=5, FISH_RESPAWN_MS=120000, ORE_RESPAWN_MS=90000;
+const ORE_HP={stone:3,iron:4,copper:4};
+function nodeSpotOk(x,z,minGap){
+  if(Math.abs(x)>980||Math.abs(z)>980) return false;
+  if(Math.hypot(x,z)<14) return false;
+  if(nodes.some(n=>dist2(x,z,n.x,n.z)<minGap*minGap)) return false;
+  return true;
+}
+/* 钓鱼点：沿真实河道每约110米一个，交替两岸，贴河面边缘（河面宽20米） */
+if(river){
+  let acc=0,nextAt=60,side=1;
+  for(const path of river.paths) for(let i=0;i<path.length-1;i++){
+    const a=path[i],b=path[i+1],L=Math.hypot(b[0]-a[0],b[1]-a[1]);
+    while(acc+L>=nextAt){
+      const t=(nextAt-acc)/L;
+      const dx=(b[0]-a[0])/L,dz=(b[1]-a[1])/L,off=11.5*side;
+      const x=a[0]+(b[0]-a[0])*t-dz*off, z=a[1]+(b[1]-a[1])*t+dx*off;
+      if(nodeSpotOk(x,z,40)) nodes.push({id:'fish-'+String(nodes.filter(n=>n.type==='fish').length+1).padStart(4,'0'),
+        type:'fish',kind:null,x,z,tile_id:tileId(x,z),remaining:FISH_STOCK,maxRemaining:FISH_STOCK,
+        respawn_at:null,state:'alive',shakeT:0,phase:rand()*Math.PI*2});
+      side=-side; nextAt+=110;
+    }
+    acc+=L;
+  }
+}
+/* 矿点：河滩 + 村外田边/空地散布，石头多、铁铜少 */
+for(let tries=0;tries<6000&&nodes.filter(n=>n.type==='ore').length<36;tries++){
+  let x,z;
+  if(rand()<0.45&&river){ // 河滩
+    const path=river.paths[0],i=Math.floor(rand()*(path.length-1));
+    const a=path[i],b=path[i+1],t=rand(),L=Math.hypot(b[0]-a[0],b[1]-a[1])||1;
+    const dx=(b[0]-a[0])/L,dz=(b[1]-a[1])/L,off=(16+rand()*16)*(rand()<0.5?1:-1);
+    x=a[0]+(b[0]-a[0])*t-dz*off; z=a[1]+(b[1]-a[1])*t+dx*off;
+  }else{ // 村外环带
+    const a=rand()*Math.PI*2,r=130+rand()*560;
+    x=Math.cos(a)*r; z=Math.sin(a)*r;
+  }
+  if(!nodeSpotOk(x,z,26)) continue;
+  if(distToRoads(x,z).d<6) continue;
+  if(houses.some(h=>dist2(x,z,h.x,h.z)<10*10)) continue;
+  if(resources.some(r=>dist2(x,z,r.x,r.z)<5*5)) continue;
+  const roll=rand(), kind=roll<0.5?'stone':roll<0.8?'iron':'copper';
+  nodes.push({id:'ore-'+String(nodes.filter(n=>n.type==='ore').length+1).padStart(4,'0'),
+    type:'ore',kind,x,z,tile_id:tileId(x,z),remaining:ORE_HP[kind],maxRemaining:ORE_HP[kind],
+    respawn_at:null,state:'alive',shakeT:0,scale:0.8+rand()*0.6,rot:rand()*Math.PI*2});
+}
+const nodeIndex=new Map(nodes.map(n=>[n.id,n]));
+/* 节点视觉：钓鱼点=水面涟漪圈+浮漂，矿点=带色岩石堆 */
+const oreColors={stone:0x8d8d93,iron:0xb07a52,copper:0x3f9e8f};
+for(const n of nodes){
+  const g=new THREE.Group(); g.position.set(n.x,0,n.z);
+  if(n.type==='fish'){
+    const ring=new THREE.Mesh(new THREE.TorusGeometry(1.7,0.07,8,28),
+      new THREE.MeshBasicMaterial({color:0xbfe6ff,transparent:true,opacity:0.85}));
+    ring.rotation.x=Math.PI/2; ring.position.y=0.12; g.add(ring); n.ring=ring;
+    const bob=new THREE.Group();
+    const top=new THREE.Mesh(new THREE.SphereGeometry(0.16,10,8),
+      new THREE.MeshLambertMaterial({color:0xe23b2e})); top.position.y=0.1;
+    const bot=new THREE.Mesh(new THREE.SphereGeometry(0.15,10,8),
+      new THREE.MeshLambertMaterial({color:0xffffff})); bot.position.y=-0.05;
+    bob.add(top,bot); bob.position.y=0.12; g.add(bob); n.bob=bob;
+  }else{
+    const mat=new THREE.MeshLambertMaterial({color:oreColors[n.kind],flatShading:true});
+    const rockGeo=new THREE.DodecahedronGeometry(0.85,0);
+    [[0,0.55,0,1],[0.75,0.35,0.3,0.62],[-0.7,0.3,0.35,0.55],[0.15,0.28,-0.7,0.5]].forEach(([ox,oy,oz,sc],i)=>{
+      const rock=new THREE.Mesh(rockGeo,mat);
+      rock.position.set(ox,oy,oz); rock.scale.setScalar(sc);
+      rock.rotation.set(i*1.3,n.rot+i,i*0.7); rock.castShadow=true; g.add(rock);
+    });
+    g.scale.setScalar(n.scale);
+  }
+  n.mesh=g; scene.add(g);
+}
+function updateNodeVisual(n){
+  if(!n.mesh) return;
+  const gone=n.state==='gone'||n.remaining<=0;
+  if(n.type==='fish'){
+    n.mesh.visible=!gone;
+    if(n.ring) n.ring.material.opacity=0.35+0.5*(n.remaining/n.maxRemaining);
+  }else{
+    const k=gone?0.25:0.55+0.45*(n.remaining/n.maxRemaining);
+    n.mesh.scale.setScalar(n.scale*k);
+  }
+}
+nodes.forEach(updateNodeVisual);
+
 /* ============ 路名牌 ============ */
 function makeSign(text,x,z,big){
   const c=document.createElement('canvas'); c.width=512; c.height=128;
@@ -546,6 +699,24 @@ function updateNetHud(){
     updateTreeMatrix(i);
     trunks.instanceMatrix.needsUpdate=canopies.instanceMatrix.needsUpdate=true;
   }
+  function applyNodeState(st,snapshot){
+    const n=nodeIndex.get(st.id); if(!n) return;
+    n.remaining=st.remaining; n.respawn_at=st.respawn_at;
+    n.state=st.respawn_at?'gone':'alive';
+    if(!snapshot&&st.by&&st.by!==Net.myId) n.shakeT=0.35; // 别人采集的反馈
+    if(st.mined&&st.by===Net.myId)
+      toast(I18N[lang].gotOre.replace('{ore}',I18N[lang]['ore_'+st.mined.kind]).replace('{n}',st.mined.count));
+    updateNodeVisual(n);
+  }
+  function applyInventory(inv){
+    if(!inv) return;
+    if(Number.isInteger(inv.wood)) inventory.items.wood.count=inv.wood;
+    if(inv.fish) for(const f of FISH_SPECIES)
+      if(Number.isInteger(inv.fish[f.id])) inventory.fish[f.id]=inv.fish[f.id];
+    if(inv.ores) for(const k of ORE_KINDS)
+      if(Number.isInteger(inv.ores[k])) inventory.ores[k]=inv.ores[k];
+    updateHudCounts(); renderBackpack(); saveGame();
+  }
   function applyBikeState(st){
     const b=bikes.find(b=>b.id===st.id); if(!b) return;
     const wasMine=b.riderId===Net.myId;
@@ -557,9 +728,9 @@ function updateNetHud(){
     switch(msg.type){
       case 'welcome':{
         Net.myId=msg.playerId; Net.connected=true; Net.connecting=false;
-        inventory.items.wood.count=msg.wood|0;
-        $('woodCount').textContent=inventory.items.wood.count;
+        applyInventory(msg.inventory||{wood:msg.wood|0});
         for(const st of msg.trees||[]) applyTreeState(st,true);
+        for(const st of msg.resources||[]) if(st.resource_type&&st.resource_type!=='tree') applyNodeState(st,true);
         for(const st of msg.bikes||[]) applyBikeState(st);
         for(const pl of msg.players||[]) spawnRemote(pl);
         toast(I18N[lang].netOnline.replace('{n}',Net.remotes.size+1));
@@ -575,11 +746,35 @@ function updateNetHud(){
             if(b){ b.x=msg.x; b.z=msg.z; b.heading=msg.heading; b.riderId=msg.id; } } }
         break;
       }
-      case 'resource': applyTreeState(msg,false); break;
+      case 'resource':
+        if(msg.resource_type==='fish'||msg.resource_type==='ore') applyNodeState(msg,false);
+        else applyTreeState(msg,false);
+        break;
       case 'chop_rejected': if(msg.id) applyTreeState(msg,true); break;
-      case 'inventory':
-        inventory.items.wood.count=msg.wood|0;
-        $('woodCount').textContent=inventory.items.wood.count; saveGame(); break;
+      case 'mine_rejected': if(msg.id) applyNodeState(msg,true);
+        if(msg.reason==='ore_gone') toast(I18N[lang].oreGone); break;
+      case 'fish_cast_ok':
+        if(fishing&&fishing.spot.id===msg.resource_id){ fishing.phase='waiting';
+          clearTimeout(fishing.ackTimer); }
+        break;
+      case 'fish_bite':
+        if(fishing){ fishing.phase='bite';
+          fishing.windowEnd=Date.now()+(msg.window_ms||1500);
+          toast(I18N[lang].bite); }
+        break;
+      case 'fish_result':{
+        const wasFishing=!!fishing; fishing=null;
+        if(msg.caught) toast(I18N[lang].caughtFish.replace('{fish}',I18N[lang]['sp_'+msg.species]||msg.species));
+        else if(wasFishing) toast(msg.reason==='too_early'?I18N[lang].fishEarly:I18N[lang].fishEscaped);
+        break;
+      }
+      case 'fish_rejected':
+        if(fishing){ clearTimeout(fishing.ackTimer); fishing=null; }
+        if(msg.id) applyNodeState(msg,true);
+        if(msg.reason==='spot_empty') toast(I18N[lang].spotEmpty);
+        break;
+      case 'fish_state': break; // 别人抛竿/鱼跑，暂无视觉（鱼点余量走 resource 广播）
+      case 'inventory': applyInventory(msg); break;
       case 'bike': applyBikeState(msg); break;
       case 'bike_rejected': toast(I18N[lang].bikeTaken); break;
       case 'teleport':
@@ -587,6 +782,7 @@ function updateNetHud(){
     }
   }
   function fallbackToSolo(failed){
+    if(fishing){ clearTimeout(fishing.ackTimer); fishing=null; }
     const wasOnline=Net.connected;
     Net.connected=false; Net.connecting=false; Net.myId=null; ws=null;
     for(const id of [...Net.remotes.keys()]) removeRemote(id);
@@ -602,8 +798,11 @@ function updateNetHud(){
     try{ ws=new WebSocket(url); }catch(e){ fallbackToSolo(true); return; }
     ws.onopen=()=>{
       Net.send({type:'hello',name:playerName,x:P.x,z:P.z,heading:P.heading,
-        wood:inventory.items.wood.count,
-        resources:resources.map(r=>({id:r.id,x:Math.round(r.x*10)/10,z:Math.round(r.z*10)/10}))});
+        wood:inventory.items.wood.count, fish:{...inventory.fish}, ores:{...inventory.ores},
+        resources:[
+          ...resources.map(r=>({id:r.id,type:'tree',x:Math.round(r.x*10)/10,z:Math.round(r.z*10)/10})),
+          ...nodes.map(n=>({id:n.id,type:n.type,kind:n.kind,x:Math.round(n.x*10)/10,z:Math.round(n.z*10)/10})),
+        ]});
     };
     ws.onmessage=e=>{ try{ onMessage(JSON.parse(e.data)); }catch(err){} };
     ws.onerror=()=>{ /* onclose 统一回退 */ };
@@ -662,9 +861,10 @@ function collide(px,pz,radius){
 /* ============ 输入 ============ */
 const keys={};
 addEventListener('keydown',e=>{ keys[e.code]=true;
-  if(e.code==='KeyF') tryChop();
+  if(e.code==='KeyF') tryInteract();
   if(e.code==='KeyE') toggleBike();
   if(e.code==='KeyM'&&started) toggleBigmap();
+  if(e.code==='KeyB'&&started) toggleBackpack();
 });
 addEventListener('keyup',e=>keys[e.code]=false);
 let dragging=false,lastMX=0,lastMY=0;
@@ -709,6 +909,77 @@ function nearestTree(){
   return best;
 }
 let chopCooldown=0;
+function nearestNode(type,range){
+  let best=null,bd=range*range;
+  for(const n of nodes){
+    if(n.type!==type||n.state!=='alive'||n.remaining<=0) continue;
+    const d=dist2(P.x,P.z,n.x,n.z);
+    if(d<bd){bd=d;best=n;}
+  }
+  return best;
+}
+/* F 键统一采集：钓鱼中=收竿；否则就近选树(3.4m)/钓点(6m)/矿点(3.4m) */
+function tryInteract(){
+  if(!started||P.riding) return;
+  if(fishing){ reelFish(); return; }
+  const ti=nearestTree(), fish=nearestNode('fish',6), ore=nearestNode('ore',3.4);
+  const cands=[];
+  if(ti!==null) cands.push({d:dist2(P.x,P.z,resources[ti].x,resources[ti].z),fn:tryChop});
+  if(fish) cands.push({d:dist2(P.x,P.z,fish.x,fish.z),fn:()=>tryCast(fish)});
+  if(ore) cands.push({d:dist2(P.x,P.z,ore.x,ore.z),fn:()=>tryMine(ore)});
+  if(!cands.length) return;
+  cands.sort((a,b)=>a.d-b.d); cands[0].fn();
+}
+function tryCast(spot){
+  if(chopCooldown>0) return;
+  chopCooldown=0.45;
+  P.heading=Math.atan2(spot.x-P.x,spot.z-P.z);
+  fishing={spot,phase:'casting',biteAt:0,windowEnd:0,ackTimer:null};
+  if(Net.connected){
+    Net.send({type:'fish_cast',resource_id:spot.id});
+    // 服务端无响应（旧版服务端不懂钓鱼）则取消，不卡死在抛竿状态
+    fishing.ackTimer=setTimeout(()=>{ if(fishing&&fishing.phase==='casting'){
+      fishing=null; toast(I18N[lang].netFail); } },2500);
+  }else{
+    fishing.phase='waiting';
+    fishing.biteAt=Date.now()+1500+Math.random()*4500; // 单机本地判定，参数同服务端
+  }
+}
+function reelFish(){
+  if(!fishing) return;
+  const spot=fishing.spot;
+  if(Net.connected){ Net.send({type:'fish_reel'}); return; } // 等 fish_result
+  const now=Date.now(), phase=fishing.phase, windowEnd=fishing.windowEnd;
+  fishing=null;
+  if(phase!=='bite'){ toast(I18N[lang].fishEarly); return; }
+  if(now>windowEnd){ toast(I18N[lang].fishEscaped); return; }
+  const species=rollFishLocal();
+  inventory.fish[species]++; updateHudCounts(); renderBackpack();
+  spot.remaining--;
+  if(spot.remaining<=0){ spot.remaining=0; spot.state='gone'; spot.respawn_at=now+FISH_RESPAWN_MS; }
+  updateNodeVisual(spot); saveGame();
+  toast(I18N[lang].caughtFish.replace('{fish}',I18N[lang]['sp_'+species]));
+}
+function cancelFishing(){
+  if(!fishing) return;
+  clearTimeout(fishing.ackTimer); fishing=null;
+  if(Net.connected) Net.send({type:'fish_cancel'});
+}
+function tryMine(ore){
+  if(chopCooldown>0) return;
+  chopCooldown=0.45;
+  P.heading=Math.atan2(ore.x-P.x,ore.z-P.z);
+  ore.shakeT=0.35;
+  if(Net.connected){ Net.send({type:'mine',resource_id:ore.id}); return; }
+  ore.remaining--;
+  if(ore.remaining<=0){
+    ore.remaining=0; ore.state='gone'; ore.respawn_at=Date.now()+ORE_RESPAWN_MS;
+    const n=1+(Math.random()<0.35?1:0);
+    inventory.ores[ore.kind]+=n; updateHudCounts(); renderBackpack(); saveGame();
+    toast(I18N[lang].gotOre.replace('{ore}',I18N[lang]['ore_'+ore.kind]).replace('{n}',n));
+  }
+  updateNodeVisual(ore);
+}
 function tryChop(){
   if(!started||P.riding||chopCooldown>0) return;
   const i=nearestTree(); if(i===null) return;
@@ -741,6 +1012,29 @@ function toggleBike(){
   }
 }
 
+/* ============ 背包界面（B 键 / HUD 按钮） ============ */
+let bagOpen=false;
+function toggleBackpack(force){
+  bagOpen=(force!==undefined)?force:!bagOpen;
+  $('backpack').style.display=bagOpen?'flex':'none';
+  if(bagOpen){ if(document.pointerLockElement) document.exitPointerLock(); renderBackpack(); }
+}
+$('bagBtn').onclick=()=>toggleBackpack();
+$('backpack').addEventListener('pointerdown',e=>{ if(e.target.id==='backpack') toggleBackpack(false); });
+function renderBackpack(){
+  const el=$('bagList'); if(!el) return;
+  const t=I18N[lang]; let html='';
+  const row=(icon,name,count,extra)=>{ if(count>0)
+    html+='<div class="item"><span>'+icon+' '+name+(extra?' <span class="rar">'+extra+'</span>':'')+
+      '</span><b>× '+count+'</b></div>'; };
+  row('🪵',t.wood,inventory.items.wood.count);
+  for(const f of FISH_SPECIES)
+    row('🐟',t['sp_'+f.id],inventory.fish[f.id]|0,t['rar_'+f.rarity]);
+  for(const k of ORE_KINDS)
+    row(k==='stone'?'🪨':k==='iron'?'⛏':'🟢',t['ore_'+k],inventory.ores[k]|0);
+  el.innerHTML=html||'<div class="empty">'+t.emptyBag+'</div>';
+}
+
 /* ============ 小地图 ============ */
 const mm=$('minimap').getContext('2d');
 const mmBase=document.createElement('canvas'); mmBase.width=mmBase.height=180;
@@ -765,6 +1059,9 @@ const mmBase=document.createElement('canvas'); mmBase.width=mmBase.height=180;
 }
 function drawMinimap(){
   mm.drawImage(mmBase,0,0);
+  for(const n of nodes){ if(n.state!=='alive'||n.remaining<=0) continue;
+    mm.fillStyle=n.type==='fish'?'#2b9fd8':'#e08a3c'; mm.beginPath();
+    mm.arc((n.x+1000)*180/2000,(n.z+1000)*180/2000,2.2,0,7); mm.fill(); }
   mm.fillStyle='#e83e8c';
   for(const m of markers){ mm.beginPath(); mm.arc((m.x+1000)*180/2000,(m.z+1000)*180/2000,3,0,7); mm.fill(); }
   mm.fillStyle='#2b7cd3';
@@ -815,6 +1112,11 @@ function drawBigmap(){
   for(const d of BIKE_DOCKS){ g.beginPath(); g.arc(X(d[0]),Z(d[1]),7,0,7); g.fill();
     g.lineWidth=2; g.strokeStyle='#fff'; g.stroke(); }
   g.font='16px sans-serif'; label('🚲 共享单车站',252,512,'#077a94');
+  for(const n of nodes){ if(n.state!=='alive'||n.remaining<=0) continue;
+    g.fillStyle=n.type==='fish'?'#2b9fd8':'#e08a3c'; g.beginPath();
+    g.arc(X(n.x),Z(n.z),5,0,7); g.fill();
+    g.lineWidth=1.6; g.strokeStyle='#fff'; g.stroke(); }
+  label('🎣 钓鱼点 · ⛏ 矿点',180,700,'#2b5f9e');
   for(const m of markers){
     g.fillStyle='#e83e8c'; g.beginPath(); g.arc(X(m.x),Z(m.z),8,0,7); g.fill();
     g.lineWidth=2.5; g.strokeStyle='#fff'; g.stroke();
@@ -854,9 +1156,13 @@ function saveGame(){
   const trees={};
   for(const r of resources) if(r.state!=='alive'||r.remaining<3)
     trees[r.id]={remaining:r.remaining,respawn_at:r.respawn_at};
+  const nodeSave={};
+  for(const n of nodes) if(n.state!=='alive'||n.remaining<n.maxRemaining)
+    nodeSave[n.id]={remaining:n.remaining,respawn_at:n.respawn_at};
   try{
     localStorage.setItem(SAVE_KEY,JSON.stringify({v:1,name:playerName,lang,
       x:P.x,z:P.z,heading:P.heading,yaw:P.yaw,wood:inventory.items.wood.count,
+      fish:{...inventory.fish},ores:{...inventory.ores},nodes:nodeSave,
       bikes:bikes.map(b=>({id:b.id,x:b.x,z:b.z,heading:b.heading})),trees,markers,saved_at:Date.now()}));
     $('saveState').textContent=I18N[lang].saved+' '+new Date().toLocaleTimeString();
   }catch(e){}
@@ -878,7 +1184,16 @@ function start(){
     if(isFinite(SAVE.x)&&isFinite(SAVE.z)){ const c=collide(SAVE.x,SAVE.z,0.45); P.x=c.x; P.z=c.z; }
     if(isFinite(SAVE.heading)) P.heading=SAVE.heading;
     if(isFinite(SAVE.yaw)) P.yaw=SAVE.yaw;
-    inventory.items.wood.count=SAVE.wood|0; $('woodCount').textContent=inventory.items.wood.count;
+    inventory.items.wood.count=SAVE.wood|0;
+    if(SAVE.fish) for(const f of FISH_SPECIES)
+      if(Number.isInteger(SAVE.fish[f.id])) inventory.fish[f.id]=SAVE.fish[f.id];
+    if(SAVE.ores) for(const k of ORE_KINDS)
+      if(Number.isInteger(SAVE.ores[k])) inventory.ores[k]=SAVE.ores[k];
+    updateHudCounts(); renderBackpack();
+    if(SAVE.nodes) for(const n of nodes){ const t=SAVE.nodes[n.id]; if(!t) continue;
+      if(t.respawn_at&&Date.now()<t.respawn_at){ n.state='gone'; n.remaining=0; n.respawn_at=t.respawn_at; }
+      else if(t.remaining>0&&t.remaining<n.maxRemaining){ n.remaining=t.remaining; }
+      updateNodeVisual(n); }
     if(Array.isArray(SAVE.bikes)) for(const sb of SAVE.bikes){
       const b=bikes.find(b=>b.id===sb.id); if(b&&isFinite(sb.x)){ b.x=sb.x; b.z=sb.z; b.heading=sb.heading||0; } }
     if(SAVE.trees) resources.forEach((r,i)=>{ const t=SAVE.trees[r.id]; if(!t) return;
@@ -925,6 +1240,7 @@ function animate(){
       /* 步行：WASD 相对视角 */
       let mx=0,mz=0;
       if(keys.KeyW)mz+=1; if(keys.KeyS)mz-=1; if(keys.KeyA)mx-=1; if(keys.KeyD)mx+=1;
+      if(fishing&&(mx||mz)) cancelFishing(); // 移动收竿
       const run=keys.ShiftLeft||keys.ShiftRight;
       if(mx||mz){
         const fx=Math.sin(P.yaw),fz=Math.cos(P.yaw);       // 视角前方
@@ -962,6 +1278,32 @@ function animate(){
   });
   if(treesDirty) trunks.instanceMatrix.needsUpdate=canopies.instanceMatrix.needsUpdate=true;
 
+  /* 二期节点：浮漂起伏/矿点摇晃/耗尽重生；单机钓鱼咬钩判定 */
+  const nowMs=Date.now();
+  for(const n of nodes){
+    if(n.type==='fish'&&n.bob&&n.mesh.visible){
+      const biting=fishing&&fishing.spot===n&&fishing.phase==='bite';
+      n.bob.position.y=0.12+Math.sin(nowMs/380+n.phase)*(biting?0.16:0.05);
+      if(n.ring){ const sc=biting?1+Math.sin(nowMs/90)*0.18:1; n.ring.scale.set(sc,sc,1); }
+    }
+    if(n.shakeT>0){ n.shakeT-=dt;
+      if(n.type==='ore') n.mesh.rotation.z=Math.sin(n.shakeT*40)*0.05*n.shakeT;
+      if(n.shakeT<=0&&n.type==='ore') n.mesh.rotation.z=0; }
+    if(n.state==='gone'&&n.respawn_at&&nowMs>=n.respawn_at){
+      n.state='alive'; n.remaining=n.maxRemaining; n.respawn_at=null; updateNodeVisual(n);
+    }
+  }
+  if(fishing&&!Net.connected){
+    if(fishing.phase==='waiting'&&nowMs>=fishing.biteAt){
+      fishing.phase='bite'; fishing.windowEnd=nowMs+1500; toast(I18N[lang].bite);
+    }else if(fishing.phase==='bite'&&nowMs>fishing.windowEnd){
+      fishing=null; toast(I18N[lang].fishEscaped);
+    }
+  }
+  if(fishing&&Net.connected&&fishing.phase==='bite'&&nowMs>fishing.windowEnd+300){
+    fishing=null; toast(I18N[lang].fishEscaped); // 服务端结果未到也先释放状态
+  }
+
   /* 相机第三人称跟随 */
   const tx=P.x-Math.sin(P.yaw)*Math.cos(P.pitch)*P.camDist;
   const tz=P.z-Math.cos(P.yaw)*Math.cos(P.pitch)*P.camDist;
@@ -974,7 +1316,10 @@ function animate(){
   if(started){
     const hint=$('hint'); let msg='';
     if(P.riding) msg=I18N[lang].bikeOff+' · '+I18N[lang].speed+' '+Math.abs(B.speed*3.6).toFixed(0)+' km/h';
+    else if(fishing) msg=fishing.phase==='bite'?I18N[lang].bite:I18N[lang].waitBite;
     else if(nearestTree()!==null) msg=I18N[lang].chop;
+    else if(nearestNode('fish',6)) msg=I18N[lang].cast;
+    else if(nearestNode('ore',3.4)) msg=I18N[lang].mine;
     else if(nearestBike()) msg=I18N[lang].bikeOn;
     hint.textContent=msg; hint.style.display=msg?'block':'none';
     drawMinimap();
@@ -984,8 +1329,11 @@ function animate(){
 animate();
 
 /* 调试/自检钩子 */
-window.__maodou={resources,houses,colliders,inventory,player:P,bikes,get bike(){return B;},Net,MAP_DATA};
-console.log('[毛豆村] 骨架要素',features.length,'道路',roads.length,'民房生成',houses.length,'树木资源点',resources.length);
+window.__maodou={resources,nodes,houses,colliders,inventory,player:P,bikes,get bike(){return B;},
+  get fishing(){return fishing;},Net,MAP_DATA};
+console.log('[毛豆村] 骨架要素',features.length,'道路',roads.length,'民房生成',houses.length,
+  '树木资源点',resources.length,'钓鱼点',nodes.filter(n=>n.type==='fish').length,
+  '矿点',nodes.filter(n=>n.type==='ore').length);
 </script>
 </body>
 </html>
