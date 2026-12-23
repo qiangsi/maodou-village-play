@@ -1,4 +1,4 @@
-// 毛豆村 · 联机服务端（一至五期：采集/公交/社交/经济/租地盖房，零依赖，Node >= 18）
+// 毛豆村 · 联机服务端（一至六期：采集/公交/社交/经济/租地盖房/NPC任务，零依赖，Node >= 18）
 // 手写 RFC6455 WebSocket（握手/帧编解码/分片/ping-pong/close），不装任何包，
 // 方便直接拷到云服务器 `node server.mjs` 运行。
 //
@@ -148,6 +148,81 @@ function plotRectDist(px,pz,plot){
   const dx=Math.max(Math.abs(px-plot.x)-plot.size/2,0);
   const dz=Math.max(Math.abs(pz-plot.z)-plot.size/2,0);
   return Math.hypot(dx,dz);
+}
+
+
+/* ================= 六期：NPC村民 + 任务系统 =================
+   NPC 巡逻是时间的确定性函数（同公交思路）：服务端与客户端同公式，
+   welcome 下发 NPC 清单+serverTime，客户端本地推算位置渲染，
+   服务端用同一公式判接取/交付距离（权威），无需广播位置。
+   任务：主线 6 环串联（新账号自动接第一环，交付后自动接下一环）、
+   支线 6、日常 3（Asia/Shanghai 自然日重置；自检可用
+   MAODOU_DAILY_RESET_MS 改为毫秒间隔）。访客可看对话，接任务 need_account。
+   交付扣物品、地点到达服务端判距、奖励服务端发，防刷。 */
+const NPCS = [
+  // id, 家坐标, 巡逻终点, 速度 m/s, 相位偏移 ms
+  { id:'chief',      x:5,    z:7,    px:10,   pz:10,   speed:0.7, phase:0 },
+  { id:'shopkeeper', x:-11,  z:-2,   px:-13,  pz:2,    speed:0.6, phase:3000 },
+  { id:'smith',      x:10,   z:-4,   px:12,   pz:-9,   speed:0.6, phase:6000 },
+  { id:'driver',     x:12,   z:-11,  px:19,   pz:-18,  speed:0.8, phase:1000 },
+  { id:'fisher',     x:438,  z:538,  px:455,  pz:552,  speed:0.7, phase:5000 },
+  { id:'farmer',     x:-95,  z:62,   px:-82,  pz:74,   speed:0.7, phase:2000 },
+  { id:'worker',     x:638,  z:-264, px:656,  pz:-282, speed:0.8, phase:4000 },
+  { id:'guide',      x:-718, z:-940, px:-738, pz:-958, speed:0.8, phase:7000 },
+];
+const NPC_BY_ID = new Map(NPCS.map(n=>[n.id,n]));
+function npcPosAt(npc, now = Date.now()) {
+  const dx = npc.px - npc.x, dz = npc.pz - npc.z;
+  const len = Math.hypot(dx, dz);
+  if (len < 0.01) return { x: npc.x, z: npc.z, heading: Math.PI, moving: false };
+  const period = 2 * len / npc.speed * 1000; // 往返一周期 ms
+  let t = ((now + npc.phase) % period) / period; // 0~1
+  const k = t < 0.5 ? t * 2 : 2 - t * 2;         // 三角波往返
+  const dir = t < 0.5 ? 1 : -1;
+  return { x: npc.x + dx * k, z: npc.z + dz * k,
+           heading: Math.atan2(dx * dir, dz * dir), moving: true };
+}
+const QUEST_NPC_RANGE = 10; // 接取/交付距 NPC 上限（米）
+const QUESTS = [
+  // 主线链（chain 顺序，交付自动接下一环）
+  { id:'m1', kind:'main', giver:'chief', obj:{type:'deliver',item:'wood',qty:3},
+    reward:{coins:30,items:{stone:2}} },
+  { id:'m2', kind:'main', giver:'smith', obj:{type:'own_tool',tool:'stone_axe'},
+    reward:{coins:40} },
+  { id:'m3', kind:'main', giver:'fisher', obj:{type:'deliver_any_fish',qty:1},
+    reward:{coins:50} },
+  { id:'m4', kind:'main', giver:'shopkeeper', obj:{type:'sell_count',qty:1},
+    reward:{coins:40} },
+  { id:'m5', kind:'main', giver:'chief', obj:{type:'rent_plot'},
+    reward:{coins:60} },
+  { id:'m6', kind:'main', giver:'chief', obj:{type:'build_count',qty:3},
+    reward:{coins:80,items:{wood:10}} },
+  // 支线
+  { id:'s1', kind:'side', giver:'shopkeeper', obj:{type:'deliver',item:'stone',qty:5},
+    reward:{coins:35} },
+  { id:'s2', kind:'side', giver:'driver', obj:{type:'visit',x:-8,z:-6,r:8},
+    reward:{coins:60} },
+  { id:'s3', kind:'side', giver:'farmer', obj:{type:'visit',x:-40,z:80,r:18},
+    reward:{coins:45,items:{wood:5}} },
+  { id:'s4', kind:'side', giver:'worker', obj:{type:'deliver',item:'iron',qty:2},
+    reward:{coins:70} },
+  { id:'s5', kind:'side', giver:'guide', obj:{type:'talk',npc:'fisher'},
+    reward:{coins:50} },
+  { id:'s6', kind:'side', giver:'chief', obj:{type:'social'},
+    reward:{coins:50} },
+  // 日常（每日重置）
+  { id:'d1', kind:'daily', giver:'chief', obj:{type:'deliver',item:'wood',qty:5},
+    reward:{coins:25} },
+  { id:'d2', kind:'daily', giver:'shopkeeper', obj:{type:'deliver',item:'stone',qty:3},
+    reward:{coins:20} },
+  { id:'d3', kind:'daily', giver:'farmer', obj:{type:'deliver_any_fish',qty:1},
+    reward:{coins:30} },
+];
+const QUEST_BY_ID = new Map(QUESTS.map(q=>[q.id,q]));
+const MAIN_CHAIN = QUESTS.filter(q=>q.kind==='main').map(q=>q.id);
+function shanghaiDayKey(now = Date.now()) {
+  // Asia/Shanghai 自然日（UTC+8，无夏令时）
+  return new Date(now + 8 * 3600 * 1000).toISOString().slice(0, 10);
 }
 
 /* ================= 三期社交：账号/聊天/好友/组队 =================
@@ -469,6 +544,8 @@ export function createGameServer({ log = console.log, busSpeed = 13, busDwellMs 
   plotRentCoins = Number(process.env.MAODOU_PLOT_RENT_COINS) || PLOT_RENT_COINS,
   plotRentMs = Number(process.env.MAODOU_PLOT_RENT_MS) || PLOT_RENT_MS,
   plotMaxBuildings = Number(process.env.MAODOU_PLOT_MAX_BUILDINGS) || PLOT_MAX_BUILDINGS,
+  // 日常任务重置：默认 Asia/Shanghai 自然日；>0 时改为毫秒间隔（自检用）
+  dailyResetMs = Number(process.env.MAODOU_DAILY_RESET_MS) || 0,
   tokenTtlMs = TOKEN_TTL_MS } = {}) {
   // GM 名单只来自环境变量 MAODOU_GM_USERS（逗号分隔用户名），代码不写死任何账号
   const gmUserSet = new Set(
@@ -498,6 +575,13 @@ export function createGameServer({ log = console.log, busSpeed = 13, busDwellMs 
   const resourcesFor = player => world.resourcesByGroup[player.group].map;
   const bikesFor = player => world.bikesByGroup[player.group];
   const conns = new Set();
+  function freshQuestState() {
+    return { active: { [MAIN_CHAIN[0]]: { acceptedAt: Date.now(), counters: {}, visited: false } },
+             done: {}, dailyDone: {}, dailyKey: dailyKeyNow() };
+  }
+  function dailyKeyNow(now = Date.now()) {
+    return dailyResetMs > 0 ? 'ms:' + Math.floor(now / dailyResetMs) : shanghaiDayKey(now);
+  }
   let dirtyMoves = new Map(); // playerId -> 最新位置，tick 时合并广播
 
   /* ---- 三期持久化：账号/队伍/举报落 JSON（原子写 tmp+rename，防抖） ---- */
@@ -559,6 +643,8 @@ export function createGameServer({ log = console.log, busSpeed = 13, busDwellMs 
         if (!a.inventory.fish || typeof a.inventory.fish !== 'object') a.inventory.fish = {};
         if (!a.inventory.ores || typeof a.inventory.ores !== 'object') a.inventory.ores = {};
         if (typeof a.renameUsed !== 'boolean') { a.renameUsed = false; migrated = true; } // 体验包：老账号补一次免费改名
+        if (!a.quests || typeof a.quests !== 'object') { // 六期：老账号补任务状态并自动接主线第一环
+          a.quests = freshQuestState(); migrated = true; }
         const tools = sanitizeTools(a.inventory.tools);
         if (JSON.stringify(a.inventory.tools) !== JSON.stringify(tools)) {
           a.inventory.tools = tools; migrated = true;
@@ -787,6 +873,7 @@ export function createGameServer({ log = console.log, busSpeed = 13, busDwellMs 
         position: { x: 0, z: 0, heading: Math.PI },
         friends: [], friendRequestsIn: [], teamId: null, sessions: [], bannedUntil: 0,
         renameUsed: false, // 每账号一次免费改名（新老账号一致）
+        quests: freshQuestState(), // 六期：自动接主线第一环
         coins: COIN_START };
       world.accounts.set(un, a);
       saveDataNow();
@@ -874,6 +961,8 @@ export function createGameServer({ log = console.log, busSpeed = 13, busDwellMs 
         feeRate: MARKET_FEE_RATE, coinStart: COIN_START },
       workbench: WORKBENCH, recipes: RECIPES,
       land: (expirePlots(), landSnapshot()), // 五期地块/租约/建筑快照（旧客户端忽略）
+      npcs: NPCS, // 六期 NPC 清单（巡逻确定性函数，客户端同公式推算）
+      quests: account ? questStateMsg(player).quests : null, // 任务状态（访客 null）
       x: player.x, z: player.z, heading: player.heading, // 账号玩家以服务端位置为准
     });
     if (account) { // 通知好友/队友我上线了
@@ -913,6 +1002,7 @@ export function createGameServer({ log = console.log, busSpeed = 13, busDwellMs 
       const b = bikesFor(player).get(player.bikeId);
       if (b) { b.x = nx; b.z = nz; b.heading = player.heading; }
     }
+    questOnMove(player); // 六期：visit/talk 到达判距
     dirtyMoves.set(player.id, {
       type: 'player_move', id: player.id, uid: player.uid ?? null,
       x: player.x, z: player.z, tools: toolsSummary(player),
@@ -1230,6 +1320,9 @@ export function createGameServer({ log = console.log, busSpeed = 13, busDwellMs 
       saveData();
       player.conn.send(friendStateFor(a));
       pushFriendState(toUn);
+      questOnEvent(player, 'social'); // 六期社交任务进度
+      const otherOn = onlineByUsername.get(toUn);
+      if (otherOn) questOnEvent(otherOn, 'social');
       return;
     }
     if (msg.type === 'friend_remove') {
@@ -1301,7 +1394,10 @@ export function createGameServer({ log = console.log, busSpeed = 13, busDwellMs 
       team.members.push(me);
       setTeamOf(me, team.id);
       saveData();
-      return pushTeamState(team);
+      pushTeamState(team);
+      for (const un of team.members) { // 六期社交任务进度
+        const on = onlineByUsername.get(un); if (on) questOnEvent(on, 'social'); }
+      return;
     }
     if (msg.type === 'team_leave') {
       const team = player.teamId ? world.teams.get(player.teamId) : null;
@@ -1409,6 +1505,7 @@ export function createGameServer({ log = console.log, busSpeed = 13, busDwellMs 
     logEconomy({ kind: 'shop_sell', user: player.usernameLower, item, qty: msg.qty, coins: gain });
     player.conn.send({ type: 'shop_result', item, qty: msg.qty, gain, coins: player.coins });
     pushInventory(player); saveData();
+    questOnEvent(player, 'sell'); // 六期主线卖货进度
   }
 
   /* 面对面交易：请求 -> 双方报价 -> 双方确认锁定 -> 原子交换。
@@ -1680,6 +1777,7 @@ export function createGameServer({ log = console.log, busSpeed = 13, busDwellMs 
     player.conn.send({ type: 'inventory', ...publicInventory(player) });
     persistPlayer(player); // 账号落盘；访客无账号只记账
     broadcast({ type: 'player_tools', id: player.id, tools: toolsSummary(player) });
+    questOnEvent(player, 'craft'); // 六期主线合成进度
   }
 
 
@@ -1741,6 +1839,7 @@ export function createGameServer({ log = console.log, busSpeed = 13, busDwellMs 
       broadcast({ type:'plot_update', action, plot:publicPlot(plot), by:me });
       player.conn.send({ type:'land_result', action, plot:publicPlot(plot), ...extra });
       saveDataNow();
+      questOnEvent(player, 'land'); // 六期主线租地/盖房进度
     };
     if (msg.type === 'plot_rent') {
       if (lease) return reject('plot_taken');
@@ -1821,6 +1920,191 @@ export function createGameServer({ log = console.log, busSpeed = 13, busDwellMs 
         if (view.online) { pushInventory(view.online); persistPlayer(view.online); }
       }
       return done('demolish', { building:removed, refund });
+    }
+    return reject('unknown_action');
+  }
+
+
+  /* ---- 六期：NPC任务（服务端权威；访客 need_account） ----
+     状态存账号 a.quests={active:{qid:{acceptedAt,counters,visited}},
+     done:{qid:ts},dailyDone:{qid:ts},dailyKey}，随账号持久化。
+     进度以服务端背包/地块/位置为准，交付时复检并扣物品。 */
+  function ensureQuests(a) {
+    if (!a.quests || typeof a.quests !== 'object') a.quests = freshQuestState();
+    const q = a.quests;
+    if (!q.active || typeof q.active !== 'object') q.active = {};
+    if (!q.done || typeof q.done !== 'object') q.done = {};
+    if (!q.dailyDone || typeof q.dailyDone !== 'object') q.dailyDone = {};
+    const key = dailyKeyNow();
+    if (q.dailyKey !== key) { q.dailyKey = key; q.dailyDone = {}; } // 日常重置
+    // 清理未知任务 id（版本变更防坏数据）
+    for (const id of Object.keys(q.active)) if (!QUEST_BY_ID.has(id)) delete q.active[id];
+    return q;
+  }
+  function questStateMsg(player) {
+    const a = accountOf(player);
+    if (!a) return { type:'quest_state', quests:null, npcs:NPCS };
+    const q = ensureQuests(a);
+    return { type:'quest_state', npcs:NPCS,
+      quests:{ active:q.active, done:Object.keys(q.done),
+               dailyDone:Object.keys(q.dailyDone), dailyKey:q.dailyKey } };
+  }
+  function pushQuestState(player) { if (player) player.conn.send(questStateMsg(player)); }
+  function questTargetPos(def) { // 目标点（visit/talk），其余 null
+    if (def.obj.type === 'visit') return { x:def.obj.x, z:def.obj.z, r:def.obj.r || 8 };
+    if (def.obj.type === 'talk') {
+      const npc = NPC_BY_ID.get(def.obj.npc); if (!npc) return null;
+      const pos = npcPosAt(npc); return { x:pos.x, z:pos.z, r:QUEST_NPC_RANGE };
+    }
+    return null;
+  }
+  function questProgress(player, def, st) {
+    const o = def.obj;
+    switch (o.type) {
+      case 'deliver': { const cur = itemCount(player, o.item);
+        return { cur:Math.min(cur, o.qty), need:o.qty, done:cur >= o.qty }; }
+      case 'deliver_any_fish': {
+        const cur = FISH_SPECIES.reduce((sum,f)=>sum + (player.fish[f.id]|0), 0);
+        return { cur:Math.min(cur, o.qty), need:o.qty, done:cur >= o.qty }; }
+      case 'own_tool': { const has = player.tools[o.tool] > 0;
+        return { cur:has?1:0, need:1, done:has }; }
+      case 'sell_count': { const cur = (st && st.counters && st.counters.sell)|0;
+        return { cur:Math.min(cur, o.qty), need:o.qty, done:cur >= o.qty }; }
+      case 'rent_plot': { const has = !!myPlotId(player.usernameLower);
+        return { cur:has?1:0, need:1, done:has }; }
+      case 'build_count': {
+        const pid = myPlotId(player.usernameLower);
+        const lease = pid ? world.plots.get(pid) : null;
+        const cur = lease ? lease.buildings.length : 0;
+        return { cur:Math.min(cur, o.qty), need:o.qty, done:cur >= o.qty }; }
+      case 'visit': case 'talk': {
+        const tp = questTargetPos(def);
+        const near = tp && Math.hypot(player.x - tp.x, player.z - tp.z) <= tp.r;
+        const done = !!(st && st.visited) || !!near;
+        return { cur:done?1:0, need:1, done }; }
+      case 'social': {
+        const a = accountOf(player);
+        const team = player.teamId ? world.teams.get(player.teamId) : null;
+        const done = !!((a && (a.friends||[]).length >= 1) ||
+                        (team && team.members.length >= 2));
+        return { cur:done?1:0, need:1, done }; }
+      default: return { cur:0, need:1, done:false };
+    }
+  }
+  // 移动时检查 visit/talk 到达（服务端判距），到达即记 visited 并推送
+  function questOnMove(player) {
+    const a = accountOf(player); if (!a) return;
+    const q = ensureQuests(a);
+    let changed = false;
+    for (const [qid, st] of Object.entries(q.active)) {
+      const def = QUEST_BY_ID.get(qid);
+      if (!def || st.visited) continue;
+      if (def.obj.type !== 'visit' && def.obj.type !== 'talk') continue;
+      const tp = questTargetPos(def);
+      if (tp && Math.hypot(player.x - tp.x, player.z - tp.z) <= tp.r) {
+        st.visited = true; changed = true;
+      }
+    }
+    if (changed) { saveData(); pushQuestState(player); }
+  }
+  function questOnEvent(player, event) { // sell/craft/rent/build/social 等进度事件推送
+    const a = accountOf(player); if (!a) return;
+    const q = ensureQuests(a);
+    let changed = false;
+    for (const [qid, st] of Object.entries(q.active)) {
+      const def = QUEST_BY_ID.get(qid); if (!def) continue;
+      if (event === 'sell' && def.obj.type === 'sell_count') {
+        st.counters = st.counters || {};
+        st.counters.sell = (st.counters.sell|0) + 1; changed = true;
+      }
+    }
+    if (changed) saveData();
+    pushQuestState(player); // 进度变化推送（客户端据此刷新追踪条）
+  }
+  function handleQuest(player, msg) {
+    const reject = reason => player.conn.send(
+      { type:'quest_rejected', action:msg.type, questId:msg.questId || null, reason });
+    const a = accountOf(player);
+    if (!a) return reject('need_account'); // 访客可看对话，接任务需账号
+    const q = ensureQuests(a);
+    if (msg.type === 'quest_list') return pushQuestState(player);
+    const def = QUEST_BY_ID.get(String(msg.questId || ''));
+    if (!def) return reject('unknown_quest');
+    const giver = NPC_BY_ID.get(def.giver);
+    const nearGiver = () => { const pos = npcPosAt(giver);
+      return Math.hypot(player.x - pos.x, player.z - pos.z) <= QUEST_NPC_RANGE; };
+    if (msg.type === 'quest_accept') {
+      if (q.active[def.id]) return reject('already_active');
+      if (def.kind === 'daily') { if (q.dailyDone[def.id]) return reject('daily_done'); }
+      else if (q.done[def.id]) return reject('already_done');
+      if (def.kind === 'main') { // 主线须按链顺序（自动接续，手动接只许当前环）
+        const idx = MAIN_CHAIN.indexOf(def.id);
+        if (idx > 0 && !q.done[MAIN_CHAIN[idx-1]]) return reject('locked');
+      }
+      if (!nearGiver()) return reject('too_far');
+      q.active[def.id] = { acceptedAt:Date.now(), counters:{}, visited:false };
+      questOnMove(player); // 接取时已在目标点则直接记到达
+      saveDataNow();
+      player.conn.send({ type:'quest_result', action:'accept', questId:def.id });
+      return pushQuestState(player);
+    }
+    if (msg.type === 'quest_abandon') {
+      if (def.kind === 'main') return reject('main_cannot_abandon');
+      if (!q.active[def.id]) return reject('not_active');
+      delete q.active[def.id]; saveDataNow();
+      player.conn.send({ type:'quest_result', action:'abandon', questId:def.id });
+      return pushQuestState(player);
+    }
+    if (msg.type === 'quest_turnin') {
+      const st = q.active[def.id];
+      if (!st) return reject('not_active'); // 重复交付在此被拒
+      if (!nearGiver()) return reject('too_far');
+      const prog = questProgress(player, def, st);
+      if (!prog.done) return reject('not_ready');
+      // 交付扣物品（复检后原子扣除）
+      const o = def.obj;
+      if (o.type === 'deliver') {
+        if (itemCount(player, o.item) < o.qty) return reject('not_ready');
+        addItemTo(player, o.item, -o.qty);
+      } else if (o.type === 'deliver_any_fish') {
+        let left = o.qty;
+        for (const f of FISH_SPECIES) { // 先扣常见鱼，珍稀留给玩家
+          const take = Math.min(left, player.fish[f.id]|0);
+          player.fish[f.id] -= take; left -= take;
+          if (!left) break;
+        }
+        if (left > 0) return reject('not_ready');
+      }
+      // 发奖（豆币封顶、物资封顶）
+      const reward = def.reward || {};
+      const coinsGain = Math.max(0, Math.min(reward.coins|0, COIN_MAX - player.coins));
+      player.coins += coinsGain;
+      const itemsGain = {};
+      for (const [item, qty] of Object.entries(reward.items || {})) {
+        if (!ITEM_IDS.includes(item)) continue;
+        const give = Math.max(0, Math.min(qty|0, ITEM_MAX - itemCount(player, item)));
+        if (give > 0) { addItemTo(player, item, give); itemsGain[item] = give; }
+      }
+      delete q.active[def.id];
+      if (def.kind === 'daily') q.dailyDone[def.id] = Date.now();
+      else q.done[def.id] = Date.now();
+      // 主线自动接下一环
+      let next = null;
+      if (def.kind === 'main') {
+        const idx = MAIN_CHAIN.indexOf(def.id);
+        const nid = MAIN_CHAIN[idx+1];
+        if (nid && !q.done[nid] && !q.active[nid]) {
+          q.active[nid] = { acceptedAt:Date.now(), counters:{}, visited:false };
+          next = nid;
+        }
+      }
+      logEconomy({ kind:'quest_reward', user:player.usernameLower,
+        quest:def.id, coins:coinsGain, items:itemsGain });
+      pushInventory(player); persistPlayer(player); saveDataNow();
+      player.conn.send({ type:'quest_result', action:'turnin', questId:def.id,
+        reward:{ coins:coinsGain, items:itemsGain }, next });
+      log(`[maodou] ${player.usernameLower} 完成任务 ${def.id}（+${coinsGain} 豆币）`);
+      return pushQuestState(player);
     }
     return reject('unknown_action');
   }
@@ -1952,6 +2236,17 @@ export function createGameServer({ log = console.log, busSpeed = 13, busDwellMs 
       return result('clear_plot', true, `cleared ${n} buildings on ${plot.id}`,
         { plotId:plot.id, cleared:n });
     }
+    if (msg.type === 'gm_reset_quests') {
+      const toUn = String(msg.username || '').toLowerCase();
+      const target = world.accounts.get(toUn);
+      if (!target) return result('reset_quests', false, 'no_such_user');
+      target.quests = freshQuestState(); // 清空并自动接主线第一环
+      auditGM(player, 'reset_quests', target.username, 'quests reset');
+      const on = onlineByUsername.get(toUn);
+      if (on) pushQuestState(on);
+      return result('reset_quests', true, `quests reset for ${target.username}`,
+        { username: target.username, uid: target.uid ?? null });
+    }
     if (msg.type === 'gm_announce') {
       const text = filterChat(String(msg.text || '').replace(/\s+/g, ' ').trim().slice(0, 200));
       if (!text) return result('announce', false, 'empty');
@@ -1997,6 +2292,8 @@ export function createGameServer({ log = console.log, busSpeed = 13, busDwellMs 
       case 'trade_confirm': case 'trade_cancel': handleTrade(player, msg); break;
       case 'market_list': case 'market_create': case 'market_buy':
       case 'market_cancel': handleMarket(player, msg); break;
+      case 'quest_list': case 'quest_accept': case 'quest_turnin':
+      case 'quest_abandon': handleQuest(player, msg); break;
       case 'ping': conn.send({ type: 'pong', t: msg.t }); break;
     }
   }
