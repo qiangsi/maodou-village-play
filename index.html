@@ -2,6 +2,8 @@
 <html lang="zh-CN">
 <head>
 <meta charset="UTF-8">
+<meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
+<meta http-equiv="Pragma" content="no-cache">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
 <title>毛豆村 Maodou Village</title>
 <style>
@@ -127,6 +129,56 @@
   #inviteBanner{position:fixed;left:50%;top:12%;transform:translateX(-50%);z-index:11;display:none;text-align:center}
   #inviteBanner button{margin:8px 5px 0;padding:8px 22px;border:none;border-radius:8px;background:#2e7d4f;color:#fff;cursor:pointer;font-size:15px}
   #inviteBanner button.no{background:#c23b2e}
+  /* 本期：ID/GM/公告/工作台 */
+  #hudName{cursor:pointer;text-decoration:underline dotted}
+  #gmBtn{cursor:pointer;text-decoration:underline;display:none;color:#ffd76a}
+  #myIdBar{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:8px;
+    padding:7px 10px;border:1px solid rgba(255,255,255,.3);border-radius:8px;font-size:14px}
+  #myIdText{cursor:pointer;font-weight:bold}
+  #myIdBar label{font-size:13px;opacity:.92;cursor:pointer}
+  #announceBanner{position:fixed;left:0;right:0;top:0;z-index:30;display:none;
+    background:linear-gradient(90deg,#b35c12,#e8a33d,#b35c12);color:#fff;text-align:center;
+    padding:12px 44px;font-size:18px;font-weight:bold;box-shadow:0 2px 14px rgba(0,0,0,.4);cursor:pointer}
+  #kickedOverlay{position:fixed;inset:0;z-index:31;display:none;align-items:center;justify-content:center;
+    background:rgba(10,18,12,.82);color:#f2f5ee;text-align:center;padding:24px;box-sizing:border-box}
+  #kickedOverlay button{display:block;margin:12px auto 0;padding:12px 34px;border:none;border-radius:10px;
+    background:#e8a33d;color:#fff;font-size:16px;cursor:pointer}
+  #kickedOverlay button.ghost{background:transparent;border:1px solid rgba(255,255,255,.6)}
+  #gm{position:fixed;left:14px;bottom:14px;z-index:12;width:min(430px,94vw);max-height:min(80vh,700px);
+    display:none;flex-direction:column;box-sizing:border-box}
+  #gm h3{margin:0 0 8px;font-size:17px;color:#ffd76a}
+  #gm h4{margin:10px 0 4px;font-size:14px}
+  #gm .list{overflow-y:auto;font-size:13px;line-height:1.75;max-height:170px}
+  #gm .gmRow{padding:2px 7px;border-radius:6px;cursor:pointer}
+  #gm .gmRow:hover{background:rgba(255,255,255,.14)}
+  #gm .gmRow.sel{background:rgba(232,163,61,.5)}
+  #gm .row2{display:flex;gap:6px;align-items:center;margin:5px 0;flex-wrap:wrap}
+  #gm input,#gm select{padding:7px 8px;border-radius:8px;border:none;font-size:14px;min-width:0}
+  #gm .act{padding:6px 13px;border:none;border-radius:8px;background:#e8a33d;color:#fff;cursor:pointer;font-size:13px}
+  #gm .act.alt{background:#3a7bd5}#gm .act.danger{background:#c23b2e}
+  #craftBtn{position:fixed;left:50%;bottom:118px;transform:translateX(-50%);z-index:7;display:none;
+    padding:12px 30px;border:2px solid rgba(255,255,255,.85);border-radius:26px;
+    background:rgba(139,90,43,.94);color:#fff;font-size:17px;font-weight:bold;cursor:pointer;touch-action:none}
+  #craftPanel{position:fixed;left:50%;bottom:170px;transform:translateX(-50%);z-index:12;
+    width:min(420px,94vw);display:none;box-sizing:border-box}
+  #craftPanel h3{margin:0 0 8px;font-size:17px}
+  #craftPanel .recipe{border:1px solid rgba(255,255,255,.28);border-radius:10px;padding:10px 12px;margin:8px 0}
+  #craftPanel .recipe b{font-size:16px}
+  #craftPanel .desc{font-size:13px;opacity:.88;line-height:1.5}
+  #craftPanel .mats{font-size:14px;margin:5px 0}
+  #craftPanel .mats .lack{color:#ff9a8a;font-weight:bold}
+  #craftPanel .mats .ok{color:#9fe8a8}
+  #craftPanel button.craftGo{padding:8px 26px;border:none;border-radius:8px;background:#2e7d4f;
+    color:#fff;font-size:15px;cursor:pointer}
+  #craftPanel button.craftGo:disabled{background:#666;opacity:.55;cursor:not-allowed}
+  #craftClose{float:right;background:transparent;border:none;color:#fff;font-size:18px;cursor:pointer}
+  #touchBtns button.held{background:rgba(232,163,61,.95)}
+  @media (max-width:820px){
+    #gm{left:3vw;bottom:96px;width:94vw;max-height:62vh}
+    #craftBtn{bottom:196px}
+    #craftPanel{bottom:252px;max-height:52vh;overflow-y:auto}
+    #announceBanner{font-size:15px;padding:10px 16px}
+  }
   @media (max-width:820px){
     #social{right:3vw;bottom:96px;width:94vw;max-height:58vh}
     #acctBox input{width:min(220px,72vw)}
@@ -175,13 +227,16 @@
     </div>
     <p id="saveHint" style="display:none;opacity:.85;font-size:13px"></p>
     <div class="langbar" id="langLogin"></div>
+    <p id="netModeHint" style="font-size:13px;margin:10px 0 0"></p>
+    <p id="buildVer" style="opacity:.65;font-size:12px;margin:8px 0 0"></p>
   </div>
 </div>
 
 <div id="hud" class="panel">
   <div class="row"><b id="hudName"></b> · <span id="hudPlace">乔村</span></div>
   <div class="row">🪵 <span id="t-wood">木材</span> × <b id="woodCount">0</b> · 🎣 <b id="fishCount">0</b> · ⛏ <b id="oreCount">0</b> · 🫘 <b id="coinCount">0</b></div>
-  <div class="row"><span id="mapBtn">🗺 <span id="t-map">大地图 (M)</span></span> · <span id="bagBtn">🎒 <span id="t-bag">背包 (B)</span></span> · <span id="socialBtn">💬 <span id="t-social">社交</span></span> · <span id="marketBtn">🛒 <span id="t-market">交易行</span></span></div>
+  <div class="row" id="toolHud" style="font-size:13px;opacity:.95"></div>
+  <div class="row"><span id="mapBtn">🗺 <span id="t-map">大地图 (M)</span></span> · <span id="bagBtn">🎒 <span id="t-bag">背包 (B)</span></span> · <span id="socialBtn">💬 <span id="t-social">社交</span></span> · <span id="marketBtn">🛒 <span id="t-market">交易行</span></span> <span id="gmBtn">🛡 <span id="t-gm">GM后台</span></span></div>
   <div class="row" id="hudKeys" style="opacity:.85;font-size:13px"></div>
   <div class="row" id="netState" style="font-size:12px;opacity:.9"></div>
   <div class="row" style="font-size:12px;opacity:.85"><span id="saveState"></span> · <a href="#" id="resetSave" style="color:inherit"></a></div>
@@ -203,8 +258,11 @@
   </div>
   <div id="markerPanel" class="panel"><h3 id="t-markers">我的标注</h3><p id="t-mapHint" style="font-size:13px;opacity:.85"></p><div id="markerList"></div></div>
 </div></div>
-<div id="backpack"><div class="box panel"><h3 id="t-backpack">🎒 背包</h3><div id="bagList"></div></div></div>
+<div id="backpack"><div class="box panel"><h3 id="t-backpack">🎒 背包</h3><div id="bagList"></div>
+  <label style="display:block;margin-top:10px;font-size:14px;cursor:pointer"><input type="checkbox" id="showMyNameChk2"> <span id="t-showMyName2">显示我的名字牌</span></label></div></div>
 <div id="social" class="panel">
+  <div id="myIdBar"><span id="myIdText" title="copy"></span>
+    <label><input type="checkbox" id="showMyNameChk"> <span id="t-showMyName">显示我的名字牌</span></label></div>
   <div class="tabs">
     <button data-pane="chat" class="on" id="tab-chat">💬 聊天</button>
     <button data-pane="friends" id="tab-friends">👥 好友</button>
@@ -222,7 +280,7 @@
     <div id="chatBar"><input id="chatInput" maxlength="200" placeholder="说点什么…"><button id="chatSend">发送</button></div>
   </div>
   <div class="pane" id="pane-friends">
-    <div class="searchRow"><input id="friendQuery" maxlength="16" placeholder="按用户名搜索"><button class="act" id="friendSearchBtn" style="margin:0;padding:8px 16px;font-size:14px">搜索</button></div>
+    <div class="searchRow"><input id="friendQuery" maxlength="24" placeholder="按用户名搜索"><button class="act" id="friendSearchBtn" style="margin:0;padding:8px 16px;font-size:14px">搜索</button></div>
     <div class="list" id="friendResults"></div>
     <h4 id="t-friendReqs">好友请求</h4><div class="list" id="friendReqList"></div>
     <h4 id="t-friendList">我的好友</h4><div class="list" id="friendListEl"></div>
@@ -247,6 +305,38 @@
 </div>
 <div id="inviteBanner" class="panel"><div id="inviteText"></div>
   <button id="inviteAccept">接受</button><button id="inviteDecline" class="no">拒绝</button></div>
+<div id="announceBanner"></div>
+<div id="kickedOverlay"><div>
+  <h2 id="t-kickedTitle">你已被管理员请离村子</h2><p id="kickedReason"></p>
+  <button id="kickedBack">回登录页</button>
+  <button id="kickedSolo" class="ghost">单机继续逛</button>
+</div></div>
+<button id="craftBtn">🛠 工作台</button>
+<div id="craftPanel" class="panel"><button id="craftClose">✕</button>
+  <h3 id="t-workbench">🛠 工作台</h3><div id="craftList"></div></div>
+<div id="gm" class="panel">
+  <h3>🛡 <span id="t-gmTitle">GM后台</span>
+    <button class="act alt" id="gmRefresh" style="float:right">刷新</button>
+    <button class="act danger" id="gmClose" style="float:right;margin-right:6px">✕</button></h3>
+  <h4 id="t-gmOnline">在线玩家</h4><div class="list" id="gmOnlineList"></div>
+  <div class="row2"><input id="gmTarget" maxlength="24" style="flex:1" placeholder="目标（用户名）"></div>
+  <div class="row2">
+    <button class="act danger" id="gmKickBtn">踢下线</button>
+    <input id="gmBanMinutes" type="number" min="1" value="60" style="width:76px">
+    <button class="act danger" id="gmBanBtn">封禁</button>
+    <button class="act alt" id="gmUnbanBtn">解封</button>
+  </div>
+  <div class="row2">
+    <input id="gmCoins" type="number" min="1" value="100" style="width:96px">
+    <button class="act" id="gmGrantCoinsBtn">发豆币</button>
+    <select id="gmItem"></select>
+    <input id="gmQty" type="number" min="1" value="1" style="width:64px">
+    <button class="act" id="gmGrantItemBtn">发物资</button>
+  </div>
+  <div class="row2"><input id="gmAnnounceText" maxlength="200" style="flex:1" placeholder="公告内容…">
+    <button class="act" id="gmAnnounceBtn">发送公告</button></div>
+  <h4 id="t-gmReports">举报列表</h4><div class="list" id="gmReportList"></div>
+</div>
 <div id="touchUI">
   <div id="joyBase"><div id="joyKnob"></div></div>
   <div id="touchBtns">
@@ -276,7 +366,7 @@ import * as THREE from 'three';
 const I18N = {
   'zh-CN':{title:'毛豆村',sub:'山西侯马 · 乔村（1:1 现实地图原型）',nick:'昵称',enter:'进入村子',wood:'木材',
     keys:'WASD 移动 · 点击画面鼠标转视角(ESC释放) · Shift 奔跑 · F 采集 · E 骑车/公交 · M 大地图 · B 背包',chop:'按 F 砍树',bikeOn:'按 E 骑共享单车',bikeOff:'按 E 下车',
-    gotWood:'木材 +1',treeDown:'树倒了！',place:'乔村',speed:'速度',guest:'村民',saved:'已存档',restored:'已恢复上次进度',reset:'重置存档',continueHint:'检测到存档，进入后恢复上次位置与物资',map:'大地图 (M)',markers:'我的标注',mapHint:'点按地图添加标注；拖动平移、滚轮/双指缩放；点地图外、✕ 或 M 关闭',markerDefault:'标记',del:'删',clickLook:'点击画面锁定鼠标转视角，ESC 释放',netSolo:'单机模式',netConnecting:'联机连接中…',netOnline:'联机中 · 在线 {n} 人',netDropped:'联机已断开，已回退单机',netFail:'联机连接失败，已回退单机',bikeTaken:'这辆车被别人骑走了',bag:'背包 (B)',backpack:'🎒 背包',fish:'鱼',ore:'矿石',
+    gotWood:'木材 +1',treeDown:'树倒了！',place:'乔村',speed:'速度',guest:'村民',saved:'已存档',restored:'已恢复上次进度',reset:'重置存档',continueHint:'检测到存档，进入后恢复上次位置与物资',map:'大地图 (M)',markers:'我的标注',mapHint:'点按地图添加标注；拖动平移、滚轮/双指缩放；点地图外、✕ 或 M 关闭',markerDefault:'标记',del:'删',clickLook:'点击画面锁定鼠标转视角，ESC 释放',netSolo:'🔴 联机失败（点此重试）',netModeOnline:'🟢 联机模式：进入后与大家同一村庄',netModeSolo:'🟢 联机模式',netConnecting:'联机连接中…',netOnline:'联机中 · 在线 {n} 人',netDropped:'联机已断开，已回退单机',netFail:'联机连接失败，已回退单机',bikeTaken:'这辆车被别人骑走了',bag:'背包 (B)',backpack:'🎒 背包',fish:'鱼',ore:'矿石',
     cast:'按 F 抛竿钓鱼',waitBite:'等待咬钩…（移动取消）',bite:'咬钩了！快按 F 收竿！',
     caughtFish:'钓到{fish}！',fishEscaped:'鱼跑掉了…',fishEarly:'太早了，鱼还没咬钩',
     spotEmpty:'这个钓点暂时没鱼了，过会儿再来',mine:'按 F 挖矿',gotOre:'{ore} +{n}',
@@ -289,13 +379,17 @@ const I18N = {
     busRiding:'🚌 公交上 · 下一站 {stop} · 到站按 E 下车',busWaitNext:'行驶中，下一站 {stop} 才能下车',
     busStopHint:'🚌 {stop}站 · 下一班约 {s} 秒 · 票价 2 木头全程',busStopLabel:'公交站',
     busFare:'票价 2 木头 · 全程票',busRoute:'毛豆村公交',
-    social:'社交',chat:'聊天',friends:'好友',team:'组队',chanWorld:'世界',chanTeam:'队伍',chanFriend:'私聊',chatPh:'说点什么…',send:'发送',acctUser:'账号（3-16位）',acctPass:'密码（至少6位）',acctLogin:'账号登录',acctRegister:'注册账号',acctHint:'账号登录可云存背包/位置、加好友组队；上方按钮为访客进入',acctSoloHint:'单机模式只能访客进入；联机链接打开后可注册/登录账号',acctNeedFields:'请填账号和密码',acctOk:'登录成功，欢迎回来 {name}',acctRegistered:'注册成功，已登录',acctErr:'账号操作失败：{r}',sessionExpired:'登录已过期，已以访客进入',guestSocial:'访客只能看世界聊天；注册账号后可发言、加好友组队',chatTooFast:'发太快了，慢一点',chatNeedTeam:'先加入队伍才能队伍聊天',chatOffline:'对方不在线',friendSearchPh:'按用户名搜索',search:'搜索',friendReqs:'好友请求',friendList:'我的好友',addFriend:'加好友',accept:'接受',decline:'拒绝',online:'在线',offline:'离线',noFriends:'还没有好友，搜个用户名添加吧',friendReqSent:'好友请求已发送',friendAdded:'已成为好友',dm:'私聊',report:'举报',reportDone:'举报已提交',teamCreate:'创建队伍',teamInvitePh:'邀请好友（用户名）',invite:'邀请',teamLeave:'离队',teamDisband:'解散队伍',teamLeader:'队长',teamNone:'还没组队，创建一个再邀请好友吧',teamInviteText:'{name} 邀请你加入队伍',teamInviteSent:'组队邀请已发送',teamJoined:'已加入队伍',banned:'账号被封禁，已下线',nearbyInvite:'邀请附近玩家',
+    social:'社交',chat:'聊天',friends:'好友',team:'组队',chanWorld:'世界',chanTeam:'队伍',chanFriend:'私聊',chatPh:'说点什么…',send:'发送',acctUser:'账号（3-16位）',acctPass:'密码（至少6位）',acctLogin:'账号登录',acctRegister:'注册账号',acctHint:'账号登录可云存背包/位置、加好友组队；上方按钮为访客进入',acctSoloHint:'单机模式只能访客进入；联机链接打开后可注册/登录账号',acctNeedFields:'请填账号和密码',acctOk:'登录成功，欢迎回来 {name}',acctRegistered:'注册成功，已登录',acctErr:'账号操作失败：{r}',sessionExpired:'登录已过期，已以访客进入',guestSocial:'访客只能看世界聊天；注册账号后可发言、加好友组队',chatTooFast:'发太快了，慢一点',chatNeedTeam:'先加入队伍才能队伍聊天',chatOffline:'对方不在线',friendSearchPh:'搜用户名或 #ID（如 #10001）',search:'搜索',friendReqs:'好友请求',friendList:'我的好友',addFriend:'加好友',accept:'接受',decline:'拒绝',online:'在线',offline:'离线',noFriends:'还没有好友，搜个用户名添加吧',friendReqSent:'好友请求已发送',friendAdded:'已成为好友',dm:'私聊',report:'举报',reportDone:'举报已提交',teamCreate:'创建队伍',teamInvitePh:'邀请好友（用户名）',invite:'邀请',teamLeave:'离队',teamDisband:'解散队伍',teamLeader:'队长',teamNone:'还没组队，创建一个再邀请好友吧',teamInviteText:'{name} 邀请你加入队伍',teamInviteSent:'组队邀请已发送',teamJoined:'已加入队伍',banned:'账号被封禁，已下线',nearbyInvite:'邀请附近玩家',
     coins:'豆币',market:'交易行',shop:'收购站',trade:'交易',guestLimit:'访客可逛村、采集、骑车坐公交、看世界聊天；发言/好友/组队/交易/交易行/豆币钱包/云存档需注册账号。访客与注册玩家在同一村庄互相可见。',guestChatReadonly:'访客只能看世界聊天，注册账号后可发言',needAccountFeature:'注册账号后可用',coinNote:'豆币是游戏内货币，只在游戏内使用，不可兑换人民币、不可提现、不可用真实货币购买',sell:'出售',sellAll:'全卖',shopFar:'到乔村收购站旁才能出售（出生点旁）',shopSold:'出售成功 +{n} 豆币',tradeReq:'发起交易',tradeWith:'与 {name} 交易',offerMine:'我的报价',offerOther:'对方报价',confirmTrade:'确认交易',cancel:'取消',confirmed:'已确认',waitingConfirm:'等待对方确认',updateOffer:'更新报价',tradeDone:'交易完成',tradeClosed:'交易已关闭',tradeIncoming:'{name} 想与你交易',acceptTrade:'接受交易',marketCreate:'挂单出售',marketMine:'我的挂单',marketAll:'全部挂单',unitPrice:'单价（豆币）',qty:'数量',duration:'有效期',buy:'购买',feeNote:'成交手续费 5%（豆币回收）',marketSold:'你的挂单成交 +{n} 豆币',marketBought:'购买成功',notEnoughCoins:'豆币不足',notEnoughItem:'物资不足',econNeedOnline:'玩家交易/交易行需联机并登录账号；单机可在收购站出售',nearbyTrade:'附近可交易玩家',tradeTargetPh:'交易对象用户名',hours:'{n}小时',days:'{n}天',prevPage:'上一页',nextPage:'下一页',allItems:'全部物资',wallet:'钱包',
+    guestTag:'访客',localTag:'单机',copied:'已复制 ID',copyIdHint:'点击复制 ID',showMyName:'显示我的名字牌',
+    gm:'GM后台',gmOnline:'在线玩家',gmReports:'举报列表',gmTarget:'目标（用户名）',gmKick:'踢下线',gmBan:'封禁',gmUnban:'解封',gmBanMinutes:'分钟',gmGrantCoins:'发豆币',gmGrantItem:'发物资',gmRefresh:'刷新',gmNoReports:'暂无举报',gmNoOnline:'暂无在线玩家',gmPickTarget:'先点选一位在线玩家或填用户名',gmDone:'GM操作完成',gmFail:'GM操作失败：{r}',announceTitle:'📣 公告',announcePh:'公告内容…',gmSendAnnounce:'发送公告',
+    kickedTitle:'你已被管理员请离村子',kickedBack:'回登录页',kickedSolo:'单机继续逛',
+    workbench:'工作台',craftHint:'按 F 打开工作台合成工具',craftOpen:'🛠 工作台',craftBtn:'合成',craftNeed:'材料不足',craftDone:'合成成功：{tool}（耐久100）',craftFail:'合成失败：{r}',craftRecipe:'{wood} 木材 + {stone} 石头',tool_stone_axe:'石斧',tool_stone_pick:'石镐',durability:'耐久 {n}/100',toolNone:'未持有',toolBroke:'{tool} 耐久耗尽，已损坏',toolsHud:'工具',craftFar:'走近乔村工作台才能合成',craftDescAxe:'砍树伤害翻倍（2斧倒树）',craftDescPick:'挖矿伤害翻倍（敲击减半）',
     stop_qiaocun:'乔村',stop_qiaocunbei:'乔村北社区',stop_xintian:'新田路口',
     stop_gongye:'工业区',stop_houhou:'侯后线',stop_huihe:'浍河边'},
   'zh-TW':{title:'毛豆村',sub:'山西侯馬 · 喬村（1:1 現實地圖原型）',nick:'暱稱',enter:'進入村子',wood:'木材',
     keys:'WASD 移動 · 滑鼠拖動視角 · Shift 奔跑 · F 採集 · M 大地圖 · B 背包',chop:'按 F 砍樹',bikeOn:'按 E 騎共享單車',bikeOff:'按 E 下車',
-    gotWood:'木材 +1',treeDown:'樹倒了！',place:'喬村',speed:'速度',guest:'村民',saved:'已存檔',restored:'已恢復上次進度',reset:'重置存檔',continueHint:'偵測到存檔，進入後恢復上次位置與物資',map:'大地圖 (M)',markers:'我的標註',mapHint:'點按地圖新增標註；拖動平移、滾輪/雙指縮放；點地圖外、✕ 或 M 關閉',markerDefault:'標記',del:'刪',clickLook:'點擊畫面鎖定滑鼠轉視角，ESC 釋放',netSolo:'單機模式',netConnecting:'聯機連接中…',netOnline:'聯機中 · 在線 {n} 人',netDropped:'聯機已斷開，已回退單機',netFail:'聯機連接失敗，已回退單機',bikeTaken:'這輛車被別人騎走了',bag:'背包 (B)',backpack:'🎒 背包',fish:'魚',ore:'礦石',
+    gotWood:'木材 +1',treeDown:'樹倒了！',place:'喬村',speed:'速度',guest:'村民',saved:'已存檔',restored:'已恢復上次進度',reset:'重置存檔',continueHint:'偵測到存檔，進入後恢復上次位置與物資',map:'大地圖 (M)',markers:'我的標註',mapHint:'點按地圖新增標註；拖動平移、滾輪/雙指縮放；點地圖外、✕ 或 M 關閉',markerDefault:'標記',del:'刪',clickLook:'點擊畫面鎖定滑鼠轉視角，ESC 釋放',netSolo:'🔴 聯機失敗（點此重試）',netModeOnline:'🟢 聯機模式：進入後與大家同一村莊',netModeSolo:'🟢 聯機模式',netConnecting:'聯機連接中…',netOnline:'聯機中 · 在線 {n} 人',netDropped:'聯機已斷開，已回退單機',netFail:'聯機連接失敗，已回退單機',bikeTaken:'這輛車被別人騎走了',bag:'背包 (B)',backpack:'🎒 背包',fish:'魚',ore:'礦石',
     cast:'按 F 拋竿釣魚',waitBite:'等待咬鉤…（移動取消）',bite:'咬鉤了！快按 F 收竿！',
     caughtFish:'釣到{fish}！',fishEscaped:'魚跑掉了…',fishEarly:'太早了，魚還沒咬鉤',
     spotEmpty:'這個釣點暫時沒魚了，過會兒再來',mine:'按 F 挖礦',gotOre:'{ore} +{n}',
@@ -308,13 +402,17 @@ const I18N = {
     busRiding:'🚌 公車上 · 下一站 {stop} · 到站按 E 下車',busWaitNext:'行駛中，下一站 {stop} 才能下車',
     busStopHint:'🚌 {stop}站 · 下一班約 {s} 秒 · 票價 2 木頭全程',busStopLabel:'公車站',
     busFare:'票價 2 木頭 · 全程票',busRoute:'毛豆村公車',
-    social:'社交',chat:'聊天',friends:'好友',team:'組隊',chanWorld:'世界',chanTeam:'隊伍',chanFriend:'私聊',chatPh:'說點什麼…',send:'發送',acctUser:'帳號（3-16位）',acctPass:'密碼（至少6位）',acctLogin:'帳號登入',acctRegister:'註冊帳號',acctHint:'帳號登入可雲存背包/位置、加好友組隊；上方按鈕為訪客進入',acctSoloHint:'單機模式只能訪客進入；聯機連結打開後可註冊/登入帳號',acctNeedFields:'請填帳號和密碼',acctOk:'登入成功，歡迎回來 {name}',acctRegistered:'註冊成功，已登入',acctErr:'帳號操作失敗：{r}',sessionExpired:'登入已過期，已以訪客進入',guestSocial:'訪客只能看世界聊天；註冊帳號後可發言、加好友組隊',chatTooFast:'發太快了，慢一點',chatNeedTeam:'先加入隊伍才能隊伍聊天',chatOffline:'對方不在線',friendSearchPh:'按使用者名稱搜尋',search:'搜尋',friendReqs:'好友請求',friendList:'我的好友',addFriend:'加好友',accept:'接受',decline:'拒絕',online:'在線',offline:'離線',noFriends:'還沒有好友，搜個使用者名稱新增吧',friendReqSent:'好友請求已發送',friendAdded:'已成為好友',dm:'私聊',report:'檢舉',reportDone:'檢舉已提交',teamCreate:'建立隊伍',teamInvitePh:'邀請好友（使用者名稱）',invite:'邀請',teamLeave:'離隊',teamDisband:'解散隊伍',teamLeader:'隊長',teamNone:'還沒組隊，建立一個再邀請好友吧',teamInviteText:'{name} 邀請你加入隊伍',teamInviteSent:'組隊邀請已發送',teamJoined:'已加入隊伍',banned:'帳號被封禁，已下線',nearbyInvite:'邀請附近玩家',
+    social:'社交',chat:'聊天',friends:'好友',team:'組隊',chanWorld:'世界',chanTeam:'隊伍',chanFriend:'私聊',chatPh:'說點什麼…',send:'發送',acctUser:'帳號（3-16位）',acctPass:'密碼（至少6位）',acctLogin:'帳號登入',acctRegister:'註冊帳號',acctHint:'帳號登入可雲存背包/位置、加好友組隊；上方按鈕為訪客進入',acctSoloHint:'單機模式只能訪客進入；聯機連結打開後可註冊/登入帳號',acctNeedFields:'請填帳號和密碼',acctOk:'登入成功，歡迎回來 {name}',acctRegistered:'註冊成功，已登入',acctErr:'帳號操作失敗：{r}',sessionExpired:'登入已過期，已以訪客進入',guestSocial:'訪客只能看世界聊天；註冊帳號後可發言、加好友組隊',chatTooFast:'發太快了，慢一點',chatNeedTeam:'先加入隊伍才能隊伍聊天',chatOffline:'對方不在線',friendSearchPh:'搜使用者名稱或 #ID（如 #10001）',search:'搜尋',friendReqs:'好友請求',friendList:'我的好友',addFriend:'加好友',accept:'接受',decline:'拒絕',online:'在線',offline:'離線',noFriends:'還沒有好友，搜個使用者名稱新增吧',friendReqSent:'好友請求已發送',friendAdded:'已成為好友',dm:'私聊',report:'檢舉',reportDone:'檢舉已提交',teamCreate:'建立隊伍',teamInvitePh:'邀請好友（使用者名稱）',invite:'邀請',teamLeave:'離隊',teamDisband:'解散隊伍',teamLeader:'隊長',teamNone:'還沒組隊，建立一個再邀請好友吧',teamInviteText:'{name} 邀請你加入隊伍',teamInviteSent:'組隊邀請已發送',teamJoined:'已加入隊伍',banned:'帳號被封禁，已下線',nearbyInvite:'邀請附近玩家',
     coins:'豆幣',market:'交易行',shop:'收購站',trade:'交易',guestLimit:'訪客可逛村、採集、騎車坐公車、看世界聊天；發言/好友/組隊/交易/交易行/豆幣錢包/雲存檔需註冊帳號。訪客與註冊玩家在同一村莊互相可見。',guestChatReadonly:'訪客只能看世界聊天，註冊帳號後可發言',needAccountFeature:'註冊帳號後可用',coinNote:'豆幣是遊戲內貨幣，只在遊戲內使用，不可兌換人民幣、不可提現、不可用真實貨幣購買',sell:'出售',sellAll:'全賣',shopFar:'到喬村收購站旁才能出售（出生點旁）',shopSold:'出售成功 +{n} 豆幣',tradeReq:'發起交易',tradeWith:'與 {name} 交易',offerMine:'我的報價',offerOther:'對方報價',confirmTrade:'確認交易',cancel:'取消',confirmed:'已確認',waitingConfirm:'等待對方確認',updateOffer:'更新報價',tradeDone:'交易完成',tradeClosed:'交易已關閉',tradeIncoming:'{name} 想與你交易',acceptTrade:'接受交易',marketCreate:'掛單出售',marketMine:'我的掛單',marketAll:'全部掛單',unitPrice:'單價（豆幣）',qty:'數量',duration:'有效期',buy:'購買',feeNote:'成交手續費 5%（豆幣回收）',marketSold:'你的掛單成交 +{n} 豆幣',marketBought:'購買成功',notEnoughCoins:'豆幣不足',notEnoughItem:'物資不足',econNeedOnline:'玩家交易/交易行需聯機並登入帳號；單機可在收購站出售',nearbyTrade:'附近可交易玩家',tradeTargetPh:'交易對象使用者名稱',hours:'{n}小時',days:'{n}天',prevPage:'上一頁',nextPage:'下一頁',allItems:'全部物資',wallet:'錢包',
+    guestTag:'訪客',localTag:'單機',copied:'已複製 ID',copyIdHint:'點擊複製 ID',showMyName:'顯示我的名字牌',
+    gm:'GM後台',gmOnline:'在線玩家',gmReports:'檢舉列表',gmTarget:'目標（使用者名稱）',gmKick:'踢下線',gmBan:'封禁',gmUnban:'解封',gmBanMinutes:'分鐘',gmGrantCoins:'發豆幣',gmGrantItem:'發物資',gmRefresh:'重新整理',gmNoReports:'暫無檢舉',gmNoOnline:'暫無在線玩家',gmPickTarget:'先點選一位在線玩家或填使用者名稱',gmDone:'GM操作完成',gmFail:'GM操作失敗：{r}',announceTitle:'📣 公告',announcePh:'公告內容…',gmSendAnnounce:'發送公告',
+    kickedTitle:'你已被管理員請離村子',kickedBack:'回登入頁',kickedSolo:'單機繼續逛',
+    workbench:'工作台',craftHint:'按 F 打開工作台合成工具',craftOpen:'🛠 工作台',craftBtn:'合成',craftNeed:'材料不足',craftDone:'合成成功：{tool}（耐久100）',craftFail:'合成失敗：{r}',craftRecipe:'{wood} 木材 + {stone} 石頭',tool_stone_axe:'石斧',tool_stone_pick:'石鎬',durability:'耐久 {n}/100',toolNone:'未持有',toolBroke:'{tool} 耐久耗盡，已損壞',toolsHud:'工具',craftFar:'走近喬村工作台才能合成',craftDescAxe:'砍樹傷害翻倍（2斧倒樹）',craftDescPick:'挖礦傷害翻倍（敲擊減半）',
     stop_qiaocun:'喬村',stop_qiaocunbei:'喬村北社區',stop_xintian:'新田路口',
     stop_gongye:'工業區',stop_houhou:'侯後線',stop_huihe:'澮河邊'},
   'en':{title:'Maodou Village',sub:'Qiaocun, Houma, Shanxi (1:1 real-map prototype)',nick:'Nickname',enter:'Enter village',wood:'Wood',
     keys:'WASD move · drag mouse to look · Shift run · F gather · E bike/bus · M map · B backpack',chop:'Press F to chop',bikeOn:'Press E to ride a shared bike',bikeOff:'Press E to get off',
-    gotWood:'Wood +1',treeDown:'Timber!',place:'Qiaocun',speed:'Speed',guest:'Villager',saved:'Saved',restored:'Progress restored',reset:'Reset save',continueHint:'Save found — your position and items will be restored',map:'Map (M)',markers:'My markers',mapHint:'Tap map to add a marker; drag to pan, wheel/pinch to zoom; click outside, ✕ or M to close',markerDefault:'Marker',del:'Del',clickLook:'Click the view to lock mouse look, ESC to release',netSolo:'Solo mode',netConnecting:'Connecting…',netOnline:'Online · {n} player(s)',netDropped:'Disconnected — back to solo',netFail:'Connection failed — solo mode',bikeTaken:'That bike was taken',bag:'Backpack (B)',backpack:'🎒 Backpack',fish:'Fish',ore:'Ore',
+    gotWood:'Wood +1',treeDown:'Timber!',place:'Qiaocun',speed:'Speed',guest:'Villager',saved:'Saved',restored:'Progress restored',reset:'Reset save',continueHint:'Save found — your position and items will be restored',map:'Map (M)',markers:'My markers',mapHint:'Tap map to add a marker; drag to pan, wheel/pinch to zoom; click outside, ✕ or M to close',markerDefault:'Marker',del:'Del',clickLook:'Click the view to lock mouse look, ESC to release',netSolo:'🔴 Connection failed (tap to retry)',netModeOnline:'🟢 Online: same village as everyone',netModeSolo:'🟢 Online mode',netConnecting:'Connecting…',netOnline:'Online · {n} player(s)',netDropped:'Disconnected — back to solo',netFail:'Connection failed — solo mode',bikeTaken:'That bike was taken',bag:'Backpack (B)',backpack:'🎒 Backpack',fish:'Fish',ore:'Ore',
     cast:'Press F to cast',waitBite:'Waiting for a bite… (move to cancel)',bite:'Bite! Press F to reel in!',
     caughtFish:'Caught a {fish}!',fishEscaped:'It got away…',fishEarly:'Too early — no bite yet',
     spotEmpty:'No fish here for now, come back later',mine:'Press F to mine',gotOre:'{ore} +{n}',
@@ -328,13 +426,17 @@ const I18N = {
     busWaitNext:'Bus is moving — you can get off at {stop}',
     busStopHint:'🚌 {stop} stop · next bus in ~{s}s · fare 2 wood flat',busStopLabel:'Bus stop',
     busFare:'Fare 2 wood · flat fare',busRoute:'Maodou Village Bus',
-    social:'Social',chat:'Chat',friends:'Friends',team:'Team',chanWorld:'World',chanTeam:'Team',chanFriend:'DM',chatPh:'Say something…',send:'Send',acctUser:'Username (3-16)',acctPass:'Password (6+)',acctLogin:'Log in',acctRegister:'Register',acctHint:'Account saves backpack/position in cloud, friends & teams; button above = guest',acctSoloHint:'Solo mode is guest-only; open the online link to register/log in',acctNeedFields:'Enter username and password',acctOk:'Welcome back, {name}',acctRegistered:'Registered and logged in',acctErr:'Account error: {r}',sessionExpired:'Session expired — entered as guest',guestSocial:'Guests can only read world chat; register to speak, add friends & team up',chatTooFast:'Too fast — slow down',chatNeedTeam:'Join a team first',chatOffline:'They are offline',friendSearchPh:'Search by username',search:'Search',friendReqs:'Friend requests',friendList:'My friends',addFriend:'Add',accept:'Accept',decline:'Decline',online:'online',offline:'offline',noFriends:'No friends yet — search a username',friendReqSent:'Friend request sent',friendAdded:'You are now friends',dm:'DM',report:'Report',reportDone:'Report submitted',teamCreate:'Create team',teamInvitePh:'Invite friend (username)',invite:'Invite',teamLeave:'Leave team',teamDisband:'Disband',teamLeader:'Leader',teamNone:'No team yet — create one and invite friends',teamInviteText:'{name} invites you to their team',teamInviteSent:'Team invite sent',teamJoined:'Joined the team',banned:'Account banned — disconnected',nearbyInvite:'Invite nearby',
+    social:'Social',chat:'Chat',friends:'Friends',team:'Team',chanWorld:'World',chanTeam:'Team',chanFriend:'DM',chatPh:'Say something…',send:'Send',acctUser:'Username (3-16)',acctPass:'Password (6+)',acctLogin:'Log in',acctRegister:'Register',acctHint:'Account saves backpack/position in cloud, friends & teams; button above = guest',acctSoloHint:'Solo mode is guest-only; open the online link to register/log in',acctNeedFields:'Enter username and password',acctOk:'Welcome back, {name}',acctRegistered:'Registered and logged in',acctErr:'Account error: {r}',sessionExpired:'Session expired — entered as guest',guestSocial:'Guests can only read world chat; register to speak, add friends & team up',chatTooFast:'Too fast — slow down',chatNeedTeam:'Join a team first',chatOffline:'They are offline',friendSearchPh:'Search username or #ID (e.g. #10001)',search:'Search',friendReqs:'Friend requests',friendList:'My friends',addFriend:'Add',accept:'Accept',decline:'Decline',online:'online',offline:'offline',noFriends:'No friends yet — search a username',friendReqSent:'Friend request sent',friendAdded:'You are now friends',dm:'DM',report:'Report',reportDone:'Report submitted',teamCreate:'Create team',teamInvitePh:'Invite friend (username)',invite:'Invite',teamLeave:'Leave team',teamDisband:'Disband',teamLeader:'Leader',teamNone:'No team yet — create one and invite friends',teamInviteText:'{name} invites you to their team',teamInviteSent:'Team invite sent',teamJoined:'Joined the team',banned:'Account banned — disconnected',nearbyInvite:'Invite nearby',
     coins:'Bean coins',market:'Market',shop:'Buy-back stall',trade:'Trade',guestLimit:'Guests can explore, gather, ride bikes/bus and read world chat. Speaking, friends, teams, trading, market, wallet and cloud save need an account. Guests and registered players share the same village and can see each other.',guestChatReadonly:'Guests can only read world chat — register to speak',needAccountFeature:'Register an account to use this',coinNote:'Bean coins are in-game only: no exchange for real money, no withdrawal, no real-money purchase',sell:'Sell',sellAll:'Sell all',shopFar:'Go to the buy-back stall in Qiaocun (near spawn) to sell',shopSold:'Sold +{n} bean coins',tradeReq:'Request trade',tradeWith:'Trading with {name}',offerMine:'My offer',offerOther:'Their offer',confirmTrade:'Confirm trade',cancel:'Cancel',confirmed:'Confirmed',waitingConfirm:'Waiting for them to confirm',updateOffer:'Update offer',tradeDone:'Trade complete',tradeClosed:'Trade closed',tradeIncoming:'{name} wants to trade with you',acceptTrade:'Accept trade',marketCreate:'List for sale',marketMine:'My listings',marketAll:'All listings',unitPrice:'Unit price (coins)',qty:'Qty',duration:'Duration',buy:'Buy',feeNote:'5% sale fee (coins are burned)',marketSold:'Your listing sold +{n} coins',marketBought:'Purchase complete',notEnoughCoins:'Not enough bean coins',notEnoughItem:'Not enough items',econNeedOnline:'Player trading/market need online account; solo you can sell at the stall',nearbyTrade:'Nearby players',tradeTargetPh:'Trade partner username',hours:'{n}h',days:'{n}d',prevPage:'Prev',nextPage:'Next',allItems:'All items',wallet:'Wallet',
+    guestTag:'Guest',localTag:'Solo',copied:'ID copied',copyIdHint:'Click to copy ID',showMyName:'Show my nameplate',
+    gm:'GM panel',gmOnline:'Online players',gmReports:'Reports',gmTarget:'Target (username)',gmKick:'Kick',gmBan:'Ban',gmUnban:'Unban',gmBanMinutes:'minutes',gmGrantCoins:'Grant coins',gmGrantItem:'Grant item',gmRefresh:'Refresh',gmNoReports:'No reports',gmNoOnline:'No players online',gmPickTarget:'Pick an online player or enter a username',gmDone:'GM action done',gmFail:'GM action failed: {r}',announceTitle:'📣 Announcement',announcePh:'Announcement…',gmSendAnnounce:'Broadcast',
+    kickedTitle:'An admin has removed you from the village',kickedBack:'Back to login',kickedSolo:'Keep exploring solo',
+    workbench:'Workbench',craftHint:'Press F to craft tools at the workbench',craftOpen:'🛠 Workbench',craftBtn:'Craft',craftNeed:'Not enough materials',craftDone:'Crafted: {tool} (durability 100)',craftFail:'Crafting failed: {r}',craftRecipe:'{wood} wood + {stone} stone',tool_stone_axe:'Stone axe',tool_stone_pick:'Stone pick',durability:'Durability {n}/100',toolNone:'Not owned',toolBroke:'{tool} broke (durability used up)',toolsHud:'Tools',craftFar:'Go to the Qiaocun workbench to craft',craftDescAxe:'Double chopping damage (2 hits per tree)',craftDescPick:'Double mining damage (half the hits)',
     stop_qiaocun:'Qiaocun',stop_qiaocunbei:'Qiaocun North',stop_xintian:'Xintian Road',
     stop_gongye:'Industrial Park',stop_houhou:'Houhou Line',stop_huihe:'Hui River'},
   'ja':{title:'毛豆村',sub:'山西省侯馬市・喬村（1:1 実地図プロトタイプ）',nick:'ニックネーム',enter:'村に入る',wood:'木材',
     keys:'WASD 移動 · マウスドラッグで視点 · Shift ダッシュ · F 採集 · M 地図 · B リュック',chop:'Fキーで木を切る',bikeOn:'Eキーでシェア自転車に乗る',bikeOff:'Eキーで降りる',
-    gotWood:'木材 +1',treeDown:'木が倒れた！',place:'喬村',speed:'速度',guest:'村人',saved:'保存済み',restored:'前回の進捗を復元',reset:'セーブをリセット',continueHint:'セーブが見つかりました。位置とアイテムを復元します',map:'地図 (M)',markers:'マイマーカー',mapHint:'タップでマーカー追加。ドラッグ移動、ホイール/ピンチでズーム。外側・✕・Mで閉じる',markerDefault:'マーカー',del:'削除',clickLook:'画面をクリックでマウス視点、ESCで解除',netSolo:'ソロモード',netConnecting:'接続中…',netOnline:'オンライン · {n} 人',netDropped:'切断されました。ソロに戻ります',netFail:'接続失敗。ソロモードです',bikeTaken:'その自転車は使用中です',bag:'リュック (B)',backpack:'🎒 リュック',fish:'魚',ore:'鉱石',
+    gotWood:'木材 +1',treeDown:'木が倒れた！',place:'喬村',speed:'速度',guest:'村人',saved:'保存済み',restored:'前回の進捗を復元',reset:'セーブをリセット',continueHint:'セーブが見つかりました。位置とアイテムを復元します',map:'地図 (M)',markers:'マイマーカー',mapHint:'タップでマーカー追加。ドラッグ移動、ホイール/ピンチでズーム。外側・✕・Mで閉じる',markerDefault:'マーカー',del:'削除',clickLook:'画面をクリックでマウス視点、ESCで解除',netSolo:'🔴 接続失敗（タップで再接続）',netModeOnline:'🟢 オンライン：みんなと同じ村',netModeSolo:'🟢 オンラインモード',netConnecting:'接続中…',netOnline:'オンライン · {n} 人',netDropped:'切断されました。ソロに戻ります',netFail:'接続失敗。ソロモードです',bikeTaken:'その自転車は使用中です',bag:'リュック (B)',backpack:'🎒 リュック',fish:'魚',ore:'鉱石',
     cast:'Fキーで竿を投げる',waitBite:'当たり待ち…（移動でキャンセル）',bite:'当たった！Fキーで巻き上げ！',
     caughtFish:'{fish}を釣った！',fishEscaped:'逃げられた…',fishEarly:'早すぎる、まだ当たっていない',
     spotEmpty:'この釣り場は今魚がいない、後でまた',mine:'Fキーで採掘',gotOre:'{ore} +{n}',
@@ -348,13 +450,32 @@ const I18N = {
     busWaitNext:'走行中。次の{stop}で降りられます',
     busStopHint:'🚌 {stop}バス停 · 次のバスまで約{s}秒 · 運賃 木材2均一',busStopLabel:'バス停',
     busFare:'運賃 木材2・均一',busRoute:'毛豆村バス',
-    social:'ソーシャル',chat:'チャット',friends:'友達',team:'チーム',chanWorld:'世界',chanTeam:'チーム',chanFriend:'DM',chatPh:'何か話そう…',send:'送信',acctUser:'ユーザー名（3-16）',acctPass:'パスワード（6文字以上）',acctLogin:'ログイン',acctRegister:'新規登録',acctHint:'アカウントでリュック/位置をクラウド保存、友達・チーム可。上はゲスト入村',acctSoloHint:'ソロはゲストのみ。オンラインリンクで登録/ログインできます',acctNeedFields:'ユーザー名とパスワードを入力',acctOk:'お帰りなさい、{name}',acctRegistered:'登録してログインしました',acctErr:'アカウントエラー：{r}',sessionExpired:'セッション期限切れ。ゲストで入村',guestSocial:'ゲストは世界チャット閲覧のみ。登録で発言・友達・チーム可',chatTooFast:'速すぎます、少し待って',chatNeedTeam:'まずチームに参加を',chatOffline:'相手はオフライン',friendSearchPh:'ユーザー名で検索',search:'検索',friendReqs:'友達リクエスト',friendList:'マイフレンド',addFriend:'追加',accept:'承認',decline:'拒否',online:'オンライン',offline:'オフライン',noFriends:'まだ友達がいません。検索して追加',friendReqSent:'リクエスト送信済み',friendAdded:'友達になりました',dm:'DM',report:'通報',reportDone:'通報しました',teamCreate:'チーム作成',teamInvitePh:'友達を招待（ユーザー名）',invite:'招待',teamLeave:'脱退',teamDisband:'解散',teamLeader:'リーダー',teamNone:'まだチームなし。作成して招待しよう',teamInviteText:'{name} がチームに招待しています',teamInviteSent:'招待を送信',teamJoined:'チームに参加',banned:'アカウント停止。切断されました',nearbyInvite:'近くの人を招待',
+    social:'ソーシャル',chat:'チャット',friends:'友達',team:'チーム',chanWorld:'世界',chanTeam:'チーム',chanFriend:'DM',chatPh:'何か話そう…',send:'送信',acctUser:'ユーザー名（3-16）',acctPass:'パスワード（6文字以上）',acctLogin:'ログイン',acctRegister:'新規登録',acctHint:'アカウントでリュック/位置をクラウド保存、友達・チーム可。上はゲスト入村',acctSoloHint:'ソロはゲストのみ。オンラインリンクで登録/ログインできます',acctNeedFields:'ユーザー名とパスワードを入力',acctOk:'お帰りなさい、{name}',acctRegistered:'登録してログインしました',acctErr:'アカウントエラー：{r}',sessionExpired:'セッション期限切れ。ゲストで入村',guestSocial:'ゲストは世界チャット閲覧のみ。登録で発言・友達・チーム可',chatTooFast:'速すぎます、少し待って',chatNeedTeam:'まずチームに参加を',chatOffline:'相手はオフライン',friendSearchPh:'ユーザー名か #ID で検索（例 #10001）',search:'検索',friendReqs:'友達リクエスト',friendList:'マイフレンド',addFriend:'追加',accept:'承認',decline:'拒否',online:'オンライン',offline:'オフライン',noFriends:'まだ友達がいません。検索して追加',friendReqSent:'リクエスト送信済み',friendAdded:'友達になりました',dm:'DM',report:'通報',reportDone:'通報しました',teamCreate:'チーム作成',teamInvitePh:'友達を招待（ユーザー名）',invite:'招待',teamLeave:'脱退',teamDisband:'解散',teamLeader:'リーダー',teamNone:'まだチームなし。作成して招待しよう',teamInviteText:'{name} がチームに招待しています',teamInviteSent:'招待を送信',teamJoined:'チームに参加',banned:'アカウント停止。切断されました',nearbyInvite:'近くの人を招待',
     coins:'豆コイン',market:'取引所',shop:'買取所',trade:'取引',guestLimit:'ゲストは散策・採集・自転車/バス・世界チャット閲覧ができます。発言/友達/チーム/取引/取引所/財布/クラウドセーブは登録が必要です。ゲストと登録者は同じ村で互いに見えます。',guestChatReadonly:'ゲストは世界チャット閲覧のみ。登録すると発言できます',needAccountFeature:'登録すると使えます',coinNote:'豆コインはゲーム内通貨です。現金への交換・出金・現金購入はできません',sell:'売却',sellAll:'全部売却',shopFar:'喬村の買取所（スポーン近く）で売却できます',shopSold:'売却成功 +{n} 豆コイン',tradeReq:'取引を申し込む',tradeWith:'{name} と取引中',offerMine:'自分の提示',offerOther:'相手の提示',confirmTrade:'取引を確定',cancel:'キャンセル',confirmed:'確定済み',waitingConfirm:'相手の確定待ち',updateOffer:'提示を更新',tradeDone:'取引完了',tradeClosed:'取引を閉じました',tradeIncoming:'{name} が取引を希望しています',acceptTrade:'取引を受ける',marketCreate:'出品する',marketMine:'自分の出品',marketAll:'全出品',unitPrice:'単価（コイン）',qty:'数量',duration:'期間',buy:'購入',feeNote:'成約手数料 5%（コインは回収）',marketSold:'出品が売れました +{n} コイン',marketBought:'購入完了',notEnoughCoins:'豆コイン不足',notEnoughItem:'アイテム不足',econNeedOnline:'プレイヤー取引/取引所はオンライン登録が必要。ソロでは買取所で売却できます',nearbyTrade:'近くのプレイヤー',tradeTargetPh:'取引相手のユーザー名',hours:'{n}時間',days:'{n}日',prevPage:'前へ',nextPage:'次へ',allItems:'全アイテム',wallet:'財布',
+    guestTag:'ゲスト',localTag:'ソロ',copied:'IDをコピーしました',copyIdHint:'クリックでIDをコピー',showMyName:'自分の名前プレートを表示',
+    gm:'GMパネル',gmOnline:'オンラインプレイヤー',gmReports:'通報一覧',gmTarget:'対象（ユーザー名）',gmKick:'キック',gmBan:'BAN',gmUnban:'BAN解除',gmBanMinutes:'分',gmGrantCoins:'コイン付与',gmGrantItem:'アイテム付与',gmRefresh:'更新',gmNoReports:'通報はありません',gmNoOnline:'オンラインの人はいません',gmPickTarget:'オンラインの人を選ぶかユーザー名を入力',gmDone:'GM操作完了',gmFail:'GM操作失敗：{r}',announceTitle:'📣 お知らせ',announcePh:'お知らせ内容…',gmSendAnnounce:'放送する',
+    kickedTitle:'管理者により村から退出させられました',kickedBack:'ログインに戻る',kickedSolo:'ソロで続ける',
+    workbench:'作業台',craftHint:'Fキーで作業台を開いて道具を作る',craftOpen:'🛠 作業台',craftBtn:'作る',craftNeed:'材料不足',craftDone:'作成成功：{tool}（耐久100）',craftFail:'作成失敗：{r}',craftRecipe:'木材{wood} + 石{stone}',tool_stone_axe:'石の斧',tool_stone_pick:'石のツルハシ',durability:'耐久 {n}/100',toolNone:'未所持',toolBroke:'{tool} が壊れました（耐久切れ）',toolsHud:'道具',craftFar:'喬村の作業台に近づいてください',craftDescAxe:'伐採ダメージ2倍（2回で倒木）',craftDescPick:'採掘ダメージ2倍（回数半分）',
     stop_qiaocun:'喬村',stop_qiaocunbei:'喬村北コミュニティ',stop_xintian:'新田路口',
     stop_gongye:'工業区',stop_houhou:'侯後線',stop_huihe:'澮河のほとり'}
 };
+const BUILD_VERSION='2026-12-23.2'; // 版本标识：登录页/HUD 显示，排查缓存旧版
+const DEFAULT_SERVER='wss://1-94-255-126.sslip.io';
+// 默认联机：无 ?server= 也连默认服务器（旧版无参数=单机，互相看不见的根因）；
+// ?server= 覆盖，?solo=1 才单机
+function resolveServerUrl(search){
+  const q=new URLSearchParams(search||'');
+  if(q.get('solo')==='1') return null;
+  const u=q.get('server');
+  if(u&&/^wss?:\/\//.test(u)) return u;
+  return DEFAULT_SERVER;
+}
 const SAVE_KEY='maodou-village-save-v1';
 let SAVE=null; try{ SAVE=JSON.parse(localStorage.getItem(SAVE_KEY)||'null'); }catch(e){}
+try{ document.getElementById('buildVer').textContent='v'+BUILD_VERSION; }catch(e){}
+try{ const ns=document.getElementById('netState'); ns.style.cursor='pointer';
+  ns.title='retry'; ns.onclick=()=>{ if(started&&!Net.connected&&!Net.connecting&&resolveServerUrl(location.search)) Net.maybeConnect(); };
+}catch(e){}
 let lang = (SAVE&&I18N[SAVE.lang]) ? SAVE.lang : 'zh-CN';
 const $ = id => document.getElementById(id);
 function applyLang(){
@@ -371,7 +492,8 @@ function applyLang(){
   $('chatSend').textContent=t.send; $('acctUser').placeholder=t.acctUser;
   $('acctPass').placeholder=t.acctPass; $('acctLogin').textContent=t.acctLogin;
   $('acctRegister').textContent=t.acctRegister;
-  $('acctHint').textContent=t.guestLimit+' '+(new URLSearchParams(location.search).get('server')?t.acctHint:t.acctSoloHint);
+  $('acctHint').textContent=t.guestLimit+' '+(resolveServerUrl(location.search)?t.acctHint:t.acctSoloHint);
+  const nmh=$('netModeHint'); if(nmh) nmh.textContent=resolveServerUrl(location.search)?t.netModeOnline:t.netModeSolo;
   $('friendQuery').placeholder=t.friendSearchPh; $('friendSearchBtn').textContent=t.search;
   const ah=$('acctHint'); if(ah) ah.textContent=t.guestLimit+' '+t.acctHint;
   const tm=$('t-market'); if(tm) tm.textContent=t.market;
@@ -388,6 +510,25 @@ function applyLang(){
   if(document.body.classList.contains('touch')) $('hudKeys').textContent=t.keysTouch;
   try{ renderBackpack(); }catch(e){ /* inventory 未初始化（applyLang 首次调用）时跳过 */ }
   try{ redrawBusSigns(); }catch(e){ /* 公交未初始化时跳过 */ } $('t-markers').textContent=t.markers; $('t-mapHint').textContent=t.mapHint; if(SAVE) $('saveHint').textContent=t.continueHint; if(typeof renderMarkerList==='function') renderMarkerList(); if(typeof updateNetHud==='function') updateNetHud();
+  try{ $('t-gm').textContent=t.gm; $('t-gmTitle').textContent=t.gm;
+    $('t-gmOnline').textContent=t.gmOnline; $('t-gmReports').textContent=t.gmReports;
+    $('gmRefresh').textContent=t.gmRefresh; $('gmTarget').placeholder=t.gmTarget;
+    $('gmKickBtn').textContent=t.gmKick; $('gmBanBtn').textContent=t.gmBan;
+    $('gmUnbanBtn').textContent=t.gmUnban; $('gmBanMinutes').title=t.gmBanMinutes;
+    $('gmGrantCoinsBtn').textContent=t.gmGrantCoins; $('gmGrantItemBtn').textContent=t.gmGrantItem;
+    $('gmAnnounceText').placeholder=t.announcePh; $('gmAnnounceBtn').textContent=t.gmSendAnnounce;
+    $('t-kickedTitle').textContent=t.kickedTitle; $('kickedBack').textContent=t.kickedBack;
+    $('kickedSolo').textContent=t.kickedSolo;
+    $('craftBtn').textContent=t.craftOpen; $('t-workbench').textContent=t.craftOpen;
+    $('t-showMyName').textContent=t.showMyName; $('t-showMyName2').textContent=t.showMyName;
+    $('myIdText').title=t.copyIdHint; $('hudName').title=t.copyIdHint;
+  }catch(e){}
+  try{ renderMyId(); }catch(e){}
+  try{ renderGm(); }catch(e){}
+  try{ renderCraft(); }catch(e){}
+  try{ drawWorkbenchSign(); }catch(e){}
+  try{ refreshAllNameplates(); }catch(e){}
+  try{ updateHudCounts(); }catch(e){}
   document.title=t.title+' Maodou Village';
   document.querySelectorAll('.langbar button').forEach(b=>b.classList.toggle('on',b.dataset.lang===lang));
 }
@@ -429,7 +570,79 @@ const FISH_SPECIES=[
   {id:'mandarin',weight:2,rarity:'epic'}];
 const ORE_KINDS=['stone','iron','copper'];
 const inventory = { items:{ wood:{item_id:'wood',name:'木材',count:0} },
-  fish:{}, ores:{}, coins:100 }; // 豆币：单机本地钱包（初始100），联机账号以服务端为准
+  fish:{}, ores:{}, coins:100, tools:{stone_axe:0,stone_pick:0} }; // 豆币：单机本地钱包（初始100），联机账号以服务端为准；tools=耐久0~100
+/* 工作台配方（与服务端一致）：石斧=木3+石2，石镐=木3+石3，耐久100，伤害翻倍 */
+const WORKBENCH={x:6,z:-8,range:5};
+const RECIPES={stone_axe:{wood:3,stone:2},stone_pick:{wood:3,stone:3}};
+const CAM_MIN=4,CAM_MAX=18; // 相机距离可调范围（米）
+let showMyName=!!(SAVE&&SAVE.showMyName); // 自己名字牌开关（存档，默认关）
+/* ---- 纯逻辑（可抽出自检） ---- */
+function pinchCamDist(startDist,curDist,startCam){ // 双指张开=拉近，合拢=拉远
+  if(!(startDist>0)||!(curDist>0)) return clamp(startCam,CAM_MIN,CAM_MAX);
+  return clamp(startCam*startDist/curDist,CAM_MIN,CAM_MAX);
+}
+function nameplateOpacity(dist){ // 近清晰、远渐隐、>80米隐藏
+  if(dist>80) return 0;
+  if(dist<=35) return 1;
+  return clamp(1-(dist-35)/45,0,1);
+}
+function uidTagText(uid,guestLabel){ return (uid===null||uid===undefined)?guestLabel:'#'+uid; }
+function nameplateText(name,uid,guestLabel,teammate){
+  return (teammate?'★ ':'')+name+' '+uidTagText(uid,guestLabel);
+}
+function craftLocalState(state,recipe){ // state={wood,stone,tools:{}} 单机合成扣料
+  const r=RECIPES[recipe]; if(!r) return {ok:false,reason:'bad_recipe'};
+  if(state.wood<r.wood||state.stone<r.stone) return {ok:false,reason:'not_enough_materials'};
+  state.wood-=r.wood; state.stone-=r.stone;
+  if(!state.tools) state.tools={stone_axe:0,stone_pick:0};
+  state.tools[recipe]=100;
+  return {ok:true,recipe,tools:{...state.tools}};
+}
+function wearToolState(tools,kind){ // 扣1耐久，返回是否刚损坏
+  if(!tools||!(tools[kind]>0)) return false;
+  tools[kind]=Math.max(0,tools[kind]-1);
+  return tools[kind]===0;
+}
+function toolDamage(tools,kind){ return (tools&&tools[kind]>0)?2:1; }
+function gmVisible(isGM){ return !!isGM; }
+/* 多指状态机：按 pointerId 独立跟踪角色（joy/look/button），
+   两根 look 手指自动转 pinch，捏合结束剩一根无跳变转回 look */
+function touchDown(ptrs,id,role,x,y){
+  const looks=[...ptrs.entries()].filter(([,v])=>v.role==='look');
+  if(role==='look'&&looks.length===1){
+    const [otherId,other]=looks[0];
+    other.role='pinch';
+    ptrs.set(id,{role:'pinch',x,y,lastX:x,lastY:y});
+    return {type:'pinch_start',dist:Math.hypot(x-other.x,y-other.y),ids:[otherId,id]};
+  }
+  if(role==='joy'&&[...ptrs.values()].some(v=>v.role==='joy'))
+    return {type:'ignored'}; // 摇杆已被一根手指占用
+  ptrs.set(id,{role,x,y,lastX:x,lastY:y});
+  return {type:'down',role};
+}
+function touchMove(ptrs,id,x,y){
+  const v=ptrs.get(id); if(!v) return {type:'ignored'};
+  const dx=x-v.lastX, dy=y-v.lastY;
+  v.x=x; v.y=y; v.lastX=x; v.lastY=y;
+  if(v.role==='pinch'){
+    const pair=[...ptrs.values()].filter(q=>q.role==='pinch');
+    if(pair.length===2) return {type:'pinch',dist:Math.hypot(pair[0].x-pair[1].x,pair[0].y-pair[1].y)};
+    return {type:'ignored'};
+  }
+  return {type:v.role,dx,dy,x,y};
+}
+function touchUp(ptrs,id){
+  const v=ptrs.get(id); if(!v) return {type:'ignored'};
+  ptrs.delete(id);
+  if(v.role==='pinch'){
+    const rest=[...ptrs.entries()].filter(([,q])=>q.role==='pinch');
+    if(rest.length===1){ const q=rest[0][1]; q.role='look'; q.lastX=q.x; q.lastY=q.y;
+      return {type:'pinch_end',remaining:rest[0][0]}; }
+    return {type:'pinch_end',remaining:null};
+  }
+  return {type:'up',role:v.role};
+}
+const TouchPtrs=new Map(); // 全局触控跟踪（摇杆/视角/按钮共用）
 for(const f of FISH_SPECIES) inventory.fish[f.id]=0;
 for(const k of ORE_KINDS) inventory.ores[k]=0;
 function totalFish(){ return FISH_SPECIES.reduce((a,f)=>a+(inventory.fish[f.id]|0),0); }
@@ -438,6 +651,11 @@ function updateHudCounts(){
   $('woodCount').textContent=inventory.items.wood.count;
   $('fishCount').textContent=totalFish(); $('oreCount').textContent=totalOres();
   const cc=$('coinCount'); if(cc) cc.textContent=inventory.coins|0;
+  const th=$('toolHud');
+  if(th){ const t=I18N[lang], tl=inventory.tools||{};
+    th.textContent='🛠 '+t.toolsHud+'：🪓 '+t.tool_stone_axe+' '+(tl.stone_axe>0?tl.stone_axe+'/100':'—')
+      +' · ⛏ '+t.tool_stone_pick+' '+(tl.stone_pick>0?tl.stone_pick+'/100':'—'); }
+  try{ updateOwnToolMeshes(); }catch(e){ /* 玩家模型未建时跳过 */ }
 }
 function addItem(id,n){ inventory.items[id].count+=n; updateHudCounts(); }
 function rollFishLocal(){ // 单机判定用，权重同服务端
@@ -599,7 +817,8 @@ Sound.applySettings();
    协议见 server/README.md：客户端只发请求（hello/move/chop/bike_mount/bike_dismount），
    树木/单车/木材状态以服务端广播为准。实现注入在共享单车定义之后。 */
 const Net = { connected:false, myId:null, remotes:new Map(),
-  send(){}, maybeConnect(){}, tick(){} };
+  send(){}, maybeConnect(){}, tick(){}, lastError:null, retryCount:0 };
+function netLog(...args){ try{ console.log('[maodou][net]',...args); }catch(e){} }
 
 /* ============ 场景 ============ */
 const renderer = new THREE.WebGLRenderer({antialias:true});
@@ -961,20 +1180,146 @@ makeSign('乔 村',6,-6,true);
   stall.position.set(-8,0,-6); stall.rotation.y=0.5; scene.add(stall);
   makeSign('收购站',-8,-9.5);
 }
+/* 工作台（乔村 6,-8）：桌台+工具架+四语招牌，靠近可合成石斧/石镐 */
+let workbenchSignCanvas=null,workbenchSignTex=null;
+function drawWorkbenchSign(){
+  if(!workbenchSignCanvas) return;
+  const g=workbenchSignCanvas.getContext('2d');
+  g.fillStyle='#6b4423'; g.fillRect(0,0,512,128);
+  g.strokeStyle='#ffd76a'; g.lineWidth=6; g.strokeRect(8,8,496,112);
+  g.fillStyle='#fff'; g.font='bold 58px "PingFang SC","Microsoft YaHei",sans-serif';
+  g.textAlign='center'; g.textBaseline='middle';
+  g.fillText('🛠 '+I18N[lang].workbench,256,68);
+  if(workbenchSignTex) workbenchSignTex.needsUpdate=true;
+}
+{
+  const bench=new THREE.Group();
+  const woodMat=new THREE.MeshLambertMaterial({color:0x8a5a33});
+  const darkWood=new THREE.MeshLambertMaterial({color:0x6b4423});
+  const top=new THREE.Mesh(new THREE.BoxGeometry(3.4,0.22,1.7),woodMat);
+  top.position.y=1.02; top.castShadow=true; bench.add(top);
+  for(const px of [-1.5,1.5]) for(const pz of [-0.65,0.65]){
+    const leg=new THREE.Mesh(new THREE.BoxGeometry(0.2,1.0,0.2),darkWood);
+    leg.position.set(px,0.5,pz); leg.castShadow=true; bench.add(leg); }
+  const shelf=new THREE.Mesh(new THREE.BoxGeometry(3.2,0.12,1.3),darkWood);
+  shelf.position.y=0.35; bench.add(shelf);
+  // 工具架：两根立柱+横杆，挂斧/镐模型
+  for(const px of [-1.55,1.55]){
+    const post=new THREE.Mesh(new THREE.CylinderGeometry(0.07,0.07,2.5,7),darkWood);
+    post.position.set(px,1.25,-0.72); post.castShadow=true; bench.add(post); }
+  const bar=new THREE.Mesh(new THREE.CylinderGeometry(0.05,0.05,3.2,7),darkWood);
+  bar.rotation.z=Math.PI/2; bar.position.set(0,2.42,-0.72); bench.add(bar);
+  const rackAxe=makeToolMesh('stone_axe'); rackAxe.visible=true;
+  rackAxe.position.set(-0.85,1.85,-0.72); rackAxe.rotation.z=0.35; bench.add(rackAxe);
+  const rackPick=makeToolMesh('stone_pick'); rackPick.visible=true;
+  rackPick.position.set(0.85,1.85,-0.72); rackPick.rotation.z=-0.35; bench.add(rackPick);
+  // 台面：石砧+木料+石头
+  const anvil=new THREE.Mesh(new THREE.BoxGeometry(0.85,0.42,0.6),
+    new THREE.MeshLambertMaterial({color:0x777d84,flatShading:true}));
+  anvil.position.set(0,1.34,0.1); anvil.castShadow=true; bench.add(anvil);
+  for(let i=0;i<3;i++){
+    const log=new THREE.Mesh(new THREE.CylinderGeometry(0.14,0.14,1.1,8),woodMat);
+    log.rotation.z=Math.PI/2; log.position.set(-1.15,1.27+i*0.02,0.42-i*0.3);
+    log.castShadow=true; bench.add(log); }
+  for(const [ox,oz] of [[1.2,0.4],[1.45,-0.05],[1.05,-0.35]]){
+    const rock=new THREE.Mesh(new THREE.DodecahedronGeometry(0.24,0),
+      new THREE.MeshLambertMaterial({color:0x8d8d93,flatShading:true}));
+    rock.position.set(ox,1.3,oz); rock.castShadow=true; bench.add(rock); }
+  const crate=new THREE.Mesh(new THREE.BoxGeometry(0.9,0.9,0.9),
+    new THREE.MeshLambertMaterial({color:0xd9a441}));
+  crate.position.set(2.25,0.45,0.3); crate.castShadow=true; bench.add(crate);
+  bench.position.set(WORKBENCH.x,0,WORKBENCH.z); scene.add(bench);
+  addCollider(WORKBENCH.x,WORKBENCH.z,1.75,0.9,0);
+  workbenchSignCanvas=document.createElement('canvas');
+  workbenchSignCanvas.width=512; workbenchSignCanvas.height=128;
+  workbenchSignTex=new THREE.CanvasTexture(workbenchSignCanvas);
+  drawWorkbenchSign();
+  const sign=new THREE.Sprite(new THREE.SpriteMaterial({map:workbenchSignTex}));
+  sign.scale.set(6.4,1.6,1); sign.position.set(WORKBENCH.x,3.6,WORKBENCH.z);
+  scene.add(sign);
+}
 const hh=closestOnNamedRoad('侯后线'); if(hh) makeSign('侯后线',hh.x-10,hh.z);
 const xt=closestOnNamedRoad('新田路'); if(xt) makeSign('新田路',xt.x+16,xt.z+26);
 if(river){ const rp=river.paths[0][Math.floor(river.paths[0].length/2)]; makeSign('浍 河',rp[0],rp[1]-18); }
 makeSign('乔村北社区',-336,-635);
 
 /* ============ 玩家与自行车 ============ */
-function makeNameSprite(name){
-  const c=document.createElement('canvas'); c.width=256; c.height=64;
-  const g=c.getContext('2d'); g.font='bold 34px "PingFang SC","Microsoft YaHei",sans-serif';
-  g.textAlign='center'; g.fillStyle='rgba(0,0,0,.45)';
-  const w=g.measureText(name).width+24; g.fillRect(128-w/2,8,w,46);
-  g.fillStyle='#fff'; g.fillText(name,128,44);
-  const sp=new THREE.Sprite(new THREE.SpriteMaterial({map:new THREE.CanvasTexture(c),depthTest:false}));
-  sp.scale.set(2.6,0.65,1); sp.position.y=2.35; return sp;
+function makeNameSprite(name,opts){
+  opts=opts||{};
+  const isGuest=(opts.uid===null||opts.uid===undefined);
+  const text=nameplateText(name,opts.uid,I18N[lang].guestTag,opts.teammate);
+  const c=document.createElement('canvas'); c.width=512; c.height=112;
+  const g=c.getContext('2d');
+  g.font='bold 46px "PingFang SC","Microsoft YaHei",sans-serif';
+  const tw=Math.min(492,g.measureText(text).width+40), x0=256-tw/2;
+  // 账号蓝底 / 访客灰底 / 队友绿边框 / 自己橙边框
+  g.fillStyle=isGuest?'rgba(66,66,66,.72)':'rgba(18,58,110,.78)';
+  const platePath=()=>{ g.beginPath();
+    if(g.roundRect) g.roundRect(x0,14,tw,84,20); else g.rect(x0,14,tw,84); };
+  platePath(); g.fill();
+  g.lineWidth=opts.teammate||opts.self?7:3;
+  g.strokeStyle=opts.teammate?'#2ecc71':opts.self?'#e8a33d':'rgba(255,255,255,.75)';
+  platePath(); g.stroke();
+  g.textAlign='center'; g.textBaseline='middle'; g.fillStyle='#fff';
+  g.fillText(text,256,58,tw-24);
+  const sp=new THREE.Sprite(new THREE.SpriteMaterial({
+    map:new THREE.CanvasTexture(c),depthTest:false,transparent:true}));
+  const w=clamp(tw/110,2.9,4.7)*(document.body.classList.contains('touch')?1.22:1);
+  sp.scale.set(w,w*112/512,1); sp.position.y=2.42;
+  sp.userData.isNameplate=true;
+  return sp;
+}
+function setNameplate(avatar,name,opts){
+  if(!avatar) return;
+  if(avatar.userData.nameplate){
+    avatar.remove(avatar.userData.nameplate);
+    const m=avatar.userData.nameplate.material;
+    if(m.map) m.map.dispose(); m.dispose();
+    avatar.userData.nameplate=null;
+  }
+  if(name===null||name===undefined) return;
+  const sp=makeNameSprite(name,opts);
+  avatar.add(sp); avatar.userData.nameplate=sp;
+}
+function makeToolMesh(kind){ // 简单手持模型：木柄+石质斧头/镐头
+  const g=new THREE.Group();
+  const handle=new THREE.Mesh(new THREE.CylinderGeometry(0.035,0.045,0.85,7),
+    new THREE.MeshLambertMaterial({color:0x8a5a33}));
+  handle.castShadow=true; g.add(handle);
+  const stone=new THREE.MeshLambertMaterial({color:0x8d8d93,flatShading:true});
+  if(kind==='stone_axe'){
+    const head=new THREE.Mesh(new THREE.BoxGeometry(0.34,0.3,0.09),stone);
+    head.position.set(0.17,0.34,0); head.rotation.z=-0.25; head.castShadow=true; g.add(head);
+    const edge=new THREE.Mesh(new THREE.ConeGeometry(0.17,0.3,4),stone);
+    edge.position.set(0.38,0.3,0); edge.rotation.z=-Math.PI/2; edge.scale.z=0.35; g.add(edge);
+  }else{
+    for(const dir of [-1,1]){
+      const tip=new THREE.Mesh(new THREE.ConeGeometry(0.07,0.52,6),stone);
+      tip.position.set(dir*0.24,0.36,0); tip.rotation.z=dir*(Math.PI/2+0.45);
+      tip.castShadow=true; g.add(tip);
+    }
+    const hub=new THREE.Mesh(new THREE.BoxGeometry(0.16,0.16,0.12),stone);
+    hub.position.y=0.42; g.add(hub);
+  }
+  g.visible=false;
+  return g;
+}
+function setAvatarTools(avatar,tools){ // tools 值可为耐久数字或布尔
+  if(!avatar||!avatar.userData.toolMeshes) return;
+  const has=k=>tools&&(tools[k]===true||tools[k]>0);
+  avatar.userData.toolMeshes.stone_axe.visible=!!has('stone_axe');
+  avatar.userData.toolMeshes.stone_pick.visible=!!has('stone_pick');
+}
+function triggerSwing(avatar,kind){
+  if(avatar) avatar.userData.swing={kind,t:0.38};
+}
+function updateSwing(avatar,dt){
+  const sw=avatar&&avatar.userData.swing; if(!sw) return;
+  sw.t-=dt;
+  const mesh=avatar.userData.toolMeshes&&avatar.userData.toolMeshes[sw.kind];
+  if(mesh){ const k=clamp(1-sw.t/0.38,0,1);
+    mesh.rotation.x=-Math.sin(k*Math.PI)*1.5; }
+  if(sw.t<=0){ if(mesh) mesh.rotation.x=0; avatar.userData.swing=null; }
 }
 function makeAvatar(bodyColor,capColor){
   const g=new THREE.Group();
@@ -990,7 +1335,34 @@ function makeAvatar(bodyColor,capColor){
   const brim=new THREE.Mesh(new THREE.BoxGeometry(0.34,0.04,0.3),
     new THREE.MeshLambertMaterial({color:capColor}));
   brim.position.set(0,1.9,0.36); g.add(brim);
+  // 手持工具：斧在右手、镐在左手，按 tools 显示
+  const axe=makeToolMesh('stone_axe');
+  axe.position.set(0.52,1.02,0.28); axe.rotation.z=-0.5; g.add(axe);
+  const pick=makeToolMesh('stone_pick');
+  pick.position.set(-0.52,1.02,0.28); pick.rotation.z=0.5; g.add(pick);
+  g.userData.toolMeshes={stone_axe:axe,stone_pick:pick};
+  g.userData.nameplate=null; g.userData.swing=null;
   return g;
+}
+function updateOwnToolMeshes(){ setAvatarTools(player,inventory.tools); }
+function isTeammateRemote(r){
+  if(!Social.team||!r) return false;
+  return Social.team.members.some(m=>
+    (r.username&&m.username===r.username)||
+    (r.uid!==null&&r.uid!==undefined&&m.uid!==null&&m.uid!==undefined&&m.uid===r.uid));
+}
+function refreshRemoteNameplate(r){
+  if(!r||!r.mesh) return;
+  setNameplate(r.mesh,r.name||I18N[lang].guest,
+    {uid:(r.uid===undefined?null:r.uid),teammate:isTeammateRemote(r)});
+}
+function refreshSelfNameplate(){
+  if(!started||!showMyName){ setNameplate(player,null); return; }
+  setNameplate(player,playerName,{uid:myUid(),self:true});
+}
+function refreshAllNameplates(){
+  refreshSelfNameplate();
+  for(const r of Net.remotes.values()) refreshRemoteNameplate(r);
 }
 const player=makeAvatar(0xe8a33d,0x3a7d44);
 player.position.set(0,0,0); scene.add(player);
@@ -1322,9 +1694,10 @@ function updateNetHud(){
   const el=$('netState'); if(!el) return;
   try{
     const t=I18N[lang];
-    el.textContent = Net.connected
-      ? '🟢 '+t.netOnline.replace('{n}',Net.remotes.size+1)
-      : (Net.connecting ? '🟡 '+t.netConnecting : '⚪ '+t.netSolo);
+    const names=[...Net.remotes.values()].map(r=>r.name).filter(Boolean);
+    el.textContent = (Net.connected
+      ? '🟢 '+t.netOnline.replace('{n}',Net.remotes.size+1)+(names.length?'：'+names.join('、'):'')
+      : (Net.connecting ? '🟡 '+t.netConnecting : '⚪ '+t.netSolo))+' · v'+BUILD_VERSION;
   }catch(e){ /* Net 尚未初始化（applyLang 首次调用）时跳过 */ }
 }
 {
@@ -1336,15 +1709,25 @@ function updateNetHud(){
     if(ws&&ws.readyState===1) ws.send(JSON.stringify(msg));
   };
   function spawnRemote(pl){
-    if(Net.remotes.has(pl.id)) return;
+    if(!pl||pl.id===undefined||!isFinite(pl.x)||!isFinite(pl.z)) return;
+    const exist=Net.remotes.get(pl.id);
+    if(exist){ // 已存在则刷新身份/工具/名字牌
+      Object.assign(exist,pl);
+      exist.tx=pl.x; exist.tz=pl.z; exist.theading=pl.heading||0;
+      refreshRemoteNameplate(exist); setAvatarTools(exist.mesh,exist.tools);
+      return;
+    }
     const seq=parseInt(String(pl.id).replace(/\D/g,''),10)||0;
     const [bc,cc]=AVATAR_COLORS[seq%AVATAR_COLORS.length];
     const mesh=makeAvatar(bc,cc);
-    mesh.add(makeNameSprite(pl.name||'村民'));
     mesh.position.set(pl.x,pl.bikeId?0.62:0,pl.z);
     mesh.rotation.y=pl.heading||0;
     scene.add(mesh);
-    Net.remotes.set(pl.id,{...pl,mesh,tx:pl.x,tz:pl.z,theading:pl.heading||0,busId:pl.busId||null});
+    const remote={...pl,uid:(pl.uid===undefined?null:pl.uid),mesh,
+      tx:pl.x,tz:pl.z,theading:pl.heading||0,busId:pl.busId||null};
+    Net.remotes.set(pl.id,remote);
+    refreshRemoteNameplate(remote);
+    setAvatarTools(mesh,remote.tools);
     updateNetHud();
   }
   function removeRemote(id){
@@ -1359,7 +1742,9 @@ function updateNetHud(){
     else if(st.felled){ r.state='falling'; r.fallT=0; r.shakeT=0; Sound.treeFall();
       if(st.by===Net.myId) toast(I18N[lang].treeDown+' '+I18N[lang].gotWood); }
     else if(snapshot){ r.state=st.respawn_at?'gone':'alive'; r.fallT=0; }
-    else r.shakeT=0.35; // 别人/自己砍了一斧的摇晃反馈
+    else { r.shakeT=0.35; // 别人/自己砍了一斧的摇晃反馈
+      if(st.by&&st.by!==Net.myId){ const rp=Net.remotes.get(st.by);
+        if(rp) triggerSwing(rp.mesh,'stone_axe'); } }
     updateTreeMatrix(i);
     trunks.instanceMatrix.needsUpdate=canopies.instanceMatrix.needsUpdate=true;
   }
@@ -1367,7 +1752,8 @@ function updateNetHud(){
     const n=nodeIndex.get(st.id); if(!n) return;
     n.remaining=st.remaining; n.respawn_at=st.respawn_at;
     n.state=st.respawn_at?'gone':'alive';
-    if(!snapshot&&st.by&&st.by!==Net.myId) n.shakeT=0.35; // 别人采集的反馈
+    if(!snapshot&&st.by&&st.by!==Net.myId){ n.shakeT=0.35; // 别人采集的反馈
+      const rp=Net.remotes.get(st.by); if(rp) triggerSwing(rp.mesh,'stone_pick'); }
     if(st.mined&&st.by===Net.myId) Sound.oreGot();
     if(st.mined&&st.by===Net.myId)
       toast(I18N[lang].gotOre.replace('{ore}',I18N[lang]['ore_'+st.mined.kind]).replace('{n}',st.mined.count));
@@ -1381,7 +1767,11 @@ function updateNetHud(){
     if(inv.ores) for(const k of ORE_KINDS)
       if(Number.isInteger(inv.ores[k])) inventory.ores[k]=inv.ores[k];
     if(Number.isInteger(inv.coins)) inventory.coins=inv.coins;
-    updateHudCounts(); renderBackpack(); try{ renderEconomy(); }catch(e){} saveGame();
+    if(inv.tools) for(const k of ['stone_axe','stone_pick'])
+      if(Number.isInteger(inv.tools[k]))
+        inventory.tools[k]=clamp(inv.tools[k],0,100);
+    updateHudCounts(); renderBackpack(); try{ renderEconomy(); }catch(e){}
+    try{ renderCraft(); }catch(e){} saveGame();
   }
   function applyBikeState(st){
     const b=bikes.find(b=>b.id===st.id); if(!b) return;
@@ -1403,11 +1793,15 @@ function updateNetHud(){
     }
   }
   function onMessage(msg){
+    if(handleGmMessage(msg)) return;
+    if(handleCraftMessage(msg)) return;
     if(handleSocialMessage(msg)) return;
     if(handleEconomyMessage(msg)) return;
     switch(msg.type){
       case 'welcome':{
-        Net.myId=msg.playerId; Net.connected=true; Net.connecting=false;
+        Net.myId=msg.playerId; Net.connected=true; Net.connecting=false; Net.retryCount=0; Net.lastError=null; clearTimeout(Net.connectTimer);
+        netLog('welcome myId',msg.playerId,'players',(msg.players||[]).map(p=>p.name));
+        for(const pl of msg.players||[]) spawnRemote(pl); // 先生成远程玩家，后续异常不挡互见
         applyInventory(msg.inventory||{wood:msg.wood|0});
         for(const st of msg.trees||[]) applyTreeState(st,true);
         for(const st of msg.resources||[]) if(st.resource_type&&st.resource_type!=='tree') applyNodeState(st,true);
@@ -1415,10 +1809,11 @@ function updateNetHud(){
         applyBusSnapshot(msg); // 同步公交时钟与乘客名单
         if(P.busId){ const b=myBus();
           if(!b||!b.passengers.includes(Net.myId)) P.busId=null; } // 单机乘车中途联机：下车回路边
-        for(const pl of msg.players||[]) spawnRemote(pl);
         if(msg.social&&msg.social.account&&isFinite(msg.x)){ P.x=msg.x; P.z=msg.z;
           if(isFinite(msg.heading)) P.heading=msg.heading; }
         applySocialSnapshot(msg.social);
+        if(msg.isGM!==undefined) Social.isGM=!!msg.isGM;
+        updateGmVisibility(); renderMyId(); refreshAllNameplates();
         if(msg.economy) Economy.applySnapshot(msg.economy);
         toast(I18N[lang].netOnline.replace('{n}',Net.remotes.size+1));
         updateNetHud(); saveGame();
@@ -1426,9 +1821,17 @@ function updateNetHud(){
       }
       case 'player_join': spawnRemote(msg.player); break;
       case 'player_leave': removeRemote(msg.id); break;
+      case 'player_tools':{
+        if(msg.id===Net.myId){ if(msg.tools) applyInventory({tools:msg.tools}); }
+        else { const r=Net.remotes.get(msg.id);
+          if(r){ r.tools=msg.tools; setAvatarTools(r.mesh,msg.tools); } }
+        break;
+      }
       case 'player_move':{
         const r=Net.remotes.get(msg.id);
         if(r){ r.tx=msg.x; r.tz=msg.z; r.theading=msg.heading; r.bikeId=msg.bikeId;
+          if(msg.uid!==undefined&&msg.uid!==r.uid){ r.uid=msg.uid; refreshRemoteNameplate(r); }
+          if(msg.tools){ r.tools=msg.tools; setAvatarTools(r.mesh,msg.tools); }
           r.busId=msg.busId||null;
           if(msg.bikeId){ const b=bikes.find(b=>b.id===msg.bikeId);
             if(b){ b.x=msg.x; b.z=msg.z; b.heading=msg.heading; b.riderId=msg.id; } } }
@@ -1500,32 +1903,71 @@ function updateNetHud(){
   }
   function fallbackToSolo(failed){
     if(fishing){ clearTimeout(fishing.ackTimer); fishing=null; }
+    if(!Net.connected&&!Net.connecting&&!ws) return; // 已单机，避免重复回退
     const wasOnline=Net.connected;
     Net.connected=false; Net.connecting=false; Net.myId=null; ws=null;
     for(const id of [...Net.remotes.keys()]) removeRemote(id);
     for(const b of bikes) if(!(P.riding&&B===b)) b.riderId=null;
     for(const bus of Bus.buses) bus.passengers=(P.busId===bus.id)?['me']:[];
     Bus.clockOffset=0; // 回退单机：公交按本地时钟继续跑
-    Social.account=null; Social.team=null; renderSocial();
+    Social.account=null; Social.team=null; Social.isGM=false;
+    updateGmVisibility(); renderSocial(); renderMyId(); refreshSelfNameplate();
     Economy.trade=null; Economy.listings=[]; try{ renderEconomy(); }catch(e){}
     updateNetHud();
-    if(started) toast(failed&&!wasOnline?I18N[lang].netFail:I18N[lang].netDropped);
+    if(!started&&resolveServerUrl(location.search)){
+      // 进村前连接失败：停登录页显示错误+可重试，不静默回退单机/访客
+      Account.pending=null;
+      loginError(I18N[lang].netFail+(Net.lastError?' ['+Net.lastError.code+
+        (Net.lastError.reason?' '+Net.lastError.reason:'')+']':''));
+    }else if(started&&!Net.suppressDropToast)
+      toast((failed&&!wasOnline?I18N[lang].netFail:I18N[lang].netDropped)+
+        (Net.lastError?' ['+Net.lastError.code+(Net.lastError.reason?' '+Net.lastError.reason:'')+']':''));
+    const suppress=Net.suppressDropToast;
+    Net.suppressDropToast=false;
+    // 联机断开自动重连（旧版回退单机后永不重连，表现为互相看不见）：
+    // 带 ?server= 且已进村、非主动断开时，3 秒后重连并重新 hello
+    if(started&&!suppress&&resolveServerUrl(location.search)){
+      clearTimeout(Net.reconnectTimer);
+      Net.retryCount=(Net.retryCount||0)+1;
+      const delay=Math.min(15000,2000*Net.retryCount);
+      netLog('retry in',delay,'ms, lastError',Net.lastError);
+      Net.reconnectTimer=setTimeout(()=>{ if(started&&!Net.connected&&!Net.connecting) Net.maybeConnect(); },delay);
+    }
     saveGame();
   }
+  Net.disconnect=function(){ // 被踢后选单机继续：主动断开并回退单机
+    const sock=ws; ws=null;
+    if(sock){ try{ sock.onclose=null; sock.close(); }catch(e){} }
+    Net.connected=true; // 让 fallbackToSolo 走完整清理
+    Net.suppressDropToast=true;
+    fallbackToSolo(false);
+  };
   Net.maybeConnect=function(){
-    const url=new URLSearchParams(location.search).get('server');
-    if(!url||!/^wss?:\/\//.test(url)) { updateNetHud(); return; }
+    const url=resolveServerUrl(location.search);
+    if(!url) { updateNetHud(); return; }
+    if(ws&&ws.readyState===1){ // 已连接：重试登录直接发认证，不重复建连/hello
+      if(Account.pending) Net.send(Account.pending);
+      else if(started&&!Net.connected) Net.sendHello();
+      return; }
+    if(Net.connecting) return;
     Net.connecting=true; updateNetHud();
-    try{ ws=new WebSocket(url); }catch(e){ fallbackToSolo(true); return; }
+    netLog('connecting',url,'attempt',Net.retryCount+1,'guest',Account.guest,'pending',Account.pending&&Account.pending.type);
+    try{ ws=new WebSocket(url); }catch(e){ netLog('WebSocket constructor error',e); Net.lastError={code:'ctor',reason:String(e)}; fallbackToSolo(true); return; }
+    clearTimeout(Net.connectTimer);
+    Net.connectTimer=setTimeout(()=>{ if(!Net.connected){ netLog('connect timeout 8s',url);
+      Net.lastError={code:'timeout',reason:'8s no welcome'}; try{ws.close();}catch(e){} } },8000);
     ws.onopen=()=>{
+      netLog('socket open');
       if(Account.pending){ // 先注册/登录，auth_ok 后再 hello（auth_error 回退访客）
         Net.send(Account.pending); return;
       }
       Net.sendHello();
     };
-    ws.onmessage=e=>{ try{ onMessage(JSON.parse(e.data)); }catch(err){} };
-    ws.onerror=()=>{ /* onclose 统一回退 */ };
-    ws.onclose=()=>fallbackToSolo(true);
+    ws.onmessage=e=>{ try{ onMessage(JSON.parse(e.data)); }catch(err){ console.error('[maodou] message error',err,e.data); } };
+    ws.onerror=e=>{ netLog('socket error',e&&e.type); Net.lastError={code:'error',reason:'websocket error'}; };
+    ws.onclose=e=>{ netLog('socket close code=',e.code,'reason=',e.reason,'wasConnected=',Net.connected);
+      if(!Net.lastError||Net.connected) Net.lastError={code:e.code,reason:e.reason||''};
+      clearTimeout(Net.connectTimer); fallbackToSolo(true); };
   };
   Net.sendHello=function(){
     // 访客进入绝不带已存 token：否则会被当成同一账号 already_online 踢回单机，
@@ -1541,8 +1983,15 @@ function updateNetHud(){
       ]});
   };
   Net.tick=function(dt){
-    // 远程玩家插值
+    updateSwing(player,dt);
+    // 远程玩家插值 + 名字牌距离渐隐（>80米隐藏）
     for(const r of Net.remotes.values()){
+      updateSwing(r.mesh,dt);
+      if(r.mesh.userData.nameplate){
+        const d=Math.hypot(r.x-P.x,r.z-P.z), op=nameplateOpacity(d);
+        r.mesh.userData.nameplate.visible=op>0;
+        r.mesh.userData.nameplate.material.opacity=op;
+      }
       if(r.busId){ // 在公交上：坐到座位上跟随车身（多人同车互见）
         const bus=Bus.buses.find(b=>b.id===r.busId);
         if(bus&&bus.state){
@@ -1609,22 +2058,51 @@ addEventListener('keydown',e=>{
   if(e.code==='KeyM'&&started) toggleBigmap();
   if(e.code==='KeyB'&&started) toggleBackpack();
   if(e.code==='KeyC'&&started) toggleSocial();
-  if(e.code==='Escape'){ if(mapOpen) toggleBigmap(false); if(bagOpen) toggleBackpack(false); }
+  if(e.code==='Escape'){ if(mapOpen) toggleBigmap(false); if(bagOpen) toggleBackpack(false);
+    if(craftOpen) toggleCraft(false); if(GM.open) toggleGm(false); }
 });
 addEventListener('keyup',e=>keys[e.code]=false);
 let dragging=false,lastMX=0,lastMY=0;
+let pinchStartDist=0,pinchStartCam=P.camDist;
 renderer.domElement.addEventListener('pointerdown',e=>{
-  if(e.pointerType==='mouse'&&started&&!mapOpen&&document.pointerLockElement!==renderer.domElement){
-    const pr=renderer.domElement.requestPointerLock({unadjustedMovement:true});
-    if(pr&&pr.catch) pr.catch(()=>{ try{renderer.domElement.requestPointerLock();}catch(_){} });
+  if(e.pointerType==='mouse'){
+    if(started&&!mapOpen&&document.pointerLockElement!==renderer.domElement){
+      const pr=renderer.domElement.requestPointerLock({unadjustedMovement:true});
+      if(pr&&pr.catch) pr.catch(()=>{ try{renderer.domElement.requestPointerLock();}catch(_){} });
+    }
+    dragging=true;lastMX=e.clientX;lastMY=e.clientY;
+    return;
   }
-  dragging=true;lastMX=e.clientX;lastMY=e.clientY;
+  // 触控/笔：按 pointerId 独立跟踪；第二根视角手指转入捏合缩放
+  if(!started||mapOpen||bagOpen) return;
+  e.preventDefault();
+  try{ renderer.domElement.setPointerCapture(e.pointerId); }catch(_){}
+  const r=touchDown(TouchPtrs,e.pointerId,'look',e.clientX,e.clientY);
+  if(r.type==='pinch_start'){ pinchStartDist=r.dist; pinchStartCam=P.camDist; }
 });
-addEventListener('pointerup',()=>dragging=false);
+addEventListener('pointerup',e=>{
+  if(e.pointerType==='mouse'){ dragging=false; return; }
+  touchUp(TouchPtrs,e.pointerId);
+});
+addEventListener('pointercancel',e=>{
+  if(e.pointerType==='mouse'){ dragging=false; return; }
+  touchUp(TouchPtrs,e.pointerId);
+});
 addEventListener('pointermove',e=>{
   if(document.pointerLockElement===renderer.domElement){ // 锁定后移动鼠标直接转视角，ESC 由浏览器释放
     P.yaw-=e.movementX*0.0022;
     P.pitch=clamp(P.pitch+e.movementY*0.0022,0.05,1.25);
+    return;
+  }
+  if(e.pointerType!=='mouse'){
+    if(!TouchPtrs.has(e.pointerId)) return;
+    const r=touchMove(TouchPtrs,e.pointerId,e.clientX,e.clientY);
+    if(r.type==='look'){ // 单指滑动转视角（与摇杆/按钮互不干扰）
+      P.yaw-=r.dx*0.005;
+      P.pitch=clamp(P.pitch+r.dy*0.004,0.05,1.25);
+    }else if(r.type==='pinch'){ // 双指捏合缩放相机，不转视角
+      P.camDist=pinchCamDist(pinchStartDist,r.dist,pinchStartCam);
+    }
     return;
   }
   if(!dragging) return;
@@ -1632,7 +2110,18 @@ addEventListener('pointermove',e=>{
   P.pitch=clamp(P.pitch+(e.clientY-lastMY)*0.004,0.05,1.25);
   lastMX=e.clientX; lastMY=e.clientY;
 });
-addEventListener('wheel',e=>{ if(mapOpen||bagOpen) return; P.camDist=clamp(P.camDist+e.deltaY*0.02,5,26); });
+addEventListener('wheel',e=>{
+  if(mapOpen){ // 大地图打开时滚轮缩放地图（画布上的由地图自己处理，避免双重缩放）
+    if(e.target!==$('bigmapCanvas')) zoomMapAt(e.deltaY<0?1.18:1/1.18);
+    return;
+  }
+  if(bagOpen) return;
+  if(e.target!==renderer.domElement&&document.pointerLockElement!==renderer.domElement)
+    return; // 面板内滚轮不缩放视角
+  P.camDist=clamp(P.camDist*Math.exp(e.deltaY*0.0011),CAM_MIN,CAM_MAX);
+},{passive:true});
+addEventListener('contextmenu',e=>{ if(started) e.preventDefault(); });
+document.addEventListener('gesturestart',e=>e.preventDefault()); // iOS 双指手势不缩放页面
 addEventListener('resize',()=>{
   camera.aspect=innerWidth/innerHeight; camera.updateProjectionMatrix();
   renderer.setSize(innerWidth,innerHeight);
@@ -1655,15 +2144,39 @@ const joy={x:0,y:0,mag:0,active:false}; // x 右正，y 下正；mag 0~1，>0.85
     joy.x=dx/max; joy.y=dy/max; joy.mag=Math.min(1,d/max);
     if(joy.mag<0.12){ joy.x=0; joy.y=0; joy.mag=0; } // 死区
     setKnob(dx,dy); };
-  base.addEventListener('pointerdown',e=>{ e.preventDefault();
-    base.setPointerCapture(e.pointerId); joyId=e.pointerId; joy.active=true; move(e); });
-  base.addEventListener('pointermove',e=>{ if(e.pointerId===joyId) move(e); });
+  base.addEventListener('pointerdown',e=>{ e.preventDefault(); e.stopPropagation();
+    const r=touchDown(TouchPtrs,e.pointerId,'joy',e.clientX,e.clientY);
+    if(r.type==='ignored') return; // 已有手指在摇杆上
+    try{ base.setPointerCapture(e.pointerId); }catch(_){}
+    joyId=e.pointerId; joy.active=true; move(e); });
+  base.addEventListener('pointermove',e=>{
+    if(e.pointerId!==joyId) return;
+    touchMove(TouchPtrs,e.pointerId,e.clientX,e.clientY); move(e); });
   const end=e=>{ if(e.pointerId!==joyId) return;
+    touchUp(TouchPtrs,e.pointerId);
     joyId=null; joy.active=false; joy.x=joy.y=joy.mag=0; setKnob(0,0); };
   base.addEventListener('pointerup',end); base.addEventListener('pointercancel',end);
-  const bind=(id,fn)=>{ const el=$(id);
-    el.addEventListener('pointerdown',e=>{ e.preventDefault(); e.stopPropagation(); fn(); }); };
-  bind('btnGather',()=>{ if(started) tryInteract(); });
+  // 按钮各自按 pointerId 跟踪，可与摇杆+视角同时按；采集键按住连发（钓鱼中不连发）
+  const bind=(id,fn,repeat)=>{ const el=$(id); const timers=new Map();
+    el.addEventListener('pointerdown',e=>{ e.preventDefault(); e.stopPropagation();
+      touchDown(TouchPtrs,e.pointerId,'button',e.clientX,e.clientY);
+      try{ el.setPointerCapture(e.pointerId); }catch(_){}
+      el.classList.add('held'); fn();
+      if(repeat) timers.set(e.pointerId,setInterval(()=>{
+        if(started&&!fishing&&!craftOpen) fn(); },480));
+    });
+    const release=e=>{
+      touchUp(TouchPtrs,e.pointerId);
+      if(timers.has(e.pointerId)){ clearInterval(timers.get(e.pointerId));
+        timers.delete(e.pointerId); }
+      if(![...TouchPtrs.values()].some(v=>v.role==='button'))
+        el.classList.remove('held');
+      else if(timers.size===0) el.classList.remove('held');
+    };
+    el.addEventListener('pointerup',release);
+    el.addEventListener('pointercancel',release);
+  };
+  bind('btnGather',()=>{ if(started) tryInteract(); },true);
   bind('btnBike',()=>{ if(started) tryVehicle(); });
   bind('btnMap',()=>{ if(started){ Sound.ui(); toggleBigmap(); } });
   bind('btnBag',()=>{ if(started){ Sound.ui(); toggleBackpack(); } });
@@ -1717,11 +2230,16 @@ function nearestNode(type,range){
   return best;
 }
 /* F 键统一采集：钓鱼中=收竿；否则就近选树(3.4m)/钓点(6m)/矿点(3.4m) */
+function nearWorkbench(){
+  return Math.hypot(P.x-WORKBENCH.x,P.z-WORKBENCH.z)<=WORKBENCH.range;
+}
 function tryInteract(){
   if(!started||P.riding||P.busId) return; // 公交上不能采集
   if(fishing){ reelFish(); return; }
   const ti=nearestTree(), fish=nearestNode('fish',6), ore=nearestNode('ore',3.4);
   const cands=[];
+  if(nearWorkbench()) cands.push({
+    d:dist2(P.x,P.z,WORKBENCH.x,WORKBENCH.z),fn:()=>toggleCraft(true)});
   if(ti!==null) cands.push({d:dist2(P.x,P.z,resources[ti].x,resources[ti].z),fn:tryChop});
   if(fish) cands.push({d:dist2(P.x,P.z,fish.x,fish.z),fn:()=>tryCast(fish)});
   if(ore) cands.push({d:dist2(P.x,P.z,ore.x,ore.z),fn:()=>tryMine(ore)});
@@ -1763,13 +2281,19 @@ function cancelFishing(){
   clearTimeout(fishing.ackTimer); fishing=null;
   if(Net.connected) Net.send({type:'fish_cancel'});
 }
+function wearOwnTool(kind){ // 单机耐久扣减（联机以服务端 inventory 为准）
+  if(wearToolState(inventory.tools,kind))
+    toast(I18N[lang].toolBroke.replace('{tool}',I18N[lang]['tool_'+kind]));
+  updateHudCounts(); renderBackpack();
+}
 function tryMine(ore){
   if(chopCooldown>0) return;
   chopCooldown=0.45;
   P.heading=Math.atan2(ore.x-P.x,ore.z-P.z);
-  ore.shakeT=0.35; Sound.mine();
+  ore.shakeT=0.35; Sound.mine(); triggerSwing(player,'stone_pick');
   if(Net.connected){ Net.send({type:'mine',resource_id:ore.id}); return; }
-  ore.remaining--;
+  ore.remaining-=toolDamage(inventory.tools,'stone_pick'); // 石镐伤害翻倍
+  wearOwnTool('stone_pick');
   if(ore.remaining<=0){
     ore.remaining=0; ore.state='gone'; ore.respawn_at=Date.now()+ORE_RESPAWN_MS;
     const n=1+(Math.random()<0.35?1:0);
@@ -1782,10 +2306,12 @@ function tryChop(){
   if(!started||P.riding||chopCooldown>0) return;
   const i=nearestTree(); if(i===null) return;
   chopCooldown=0.45;
-  const r=resources[i]; Sound.chop();
+  const r=resources[i]; Sound.chop(); triggerSwing(player,'stone_axe');
   P.heading=Math.atan2(r.x-P.x,r.z-P.z);
   if(Net.connected){ Net.send({type:'chop',resource_id:r.id}); return; } // 联机：服务端结算后广播
-  r.remaining--; r.shakeT=0.35;
+  r.remaining-=toolDamage(inventory.tools,'stone_axe'); // 石斧伤害翻倍，2斧倒树
+  wearOwnTool('stone_axe');
+  r.shakeT=0.35;
   if(r.remaining<=0){
     r.state='falling'; r.fallT=0;
     r.respawn_at=Date.now()+60000;
@@ -1854,6 +2380,91 @@ function tryVehicle(){ // E：公交上=下车；骑单车=下车；身边有停
   toggleBike();
 }
 
+/* ============ 工作台合成（联机服务端结算 / 单机本地同规则） ============ */
+let craftOpen=false;
+function toggleCraft(force){
+  craftOpen=(force!==undefined)?force:!craftOpen;
+  $('craftPanel').style.display=craftOpen?'block':'none';
+  if(craftOpen){ if(document.pointerLockElement) document.exitPointerLock();
+    Sound.ui(); renderCraft(); }
+}
+function renderCraft(){
+  const el=$('craftList'); if(!el) return;
+  const t=I18N[lang]; el.innerHTML='';
+  const near=typeof P!=='undefined'&&nearWorkbench();
+  for(const kind of ['stone_axe','stone_pick']){
+    const r=RECIPES[kind];
+    const wood=inventory.items.wood.count, stone=inventory.ores.stone|0;
+    const enough=wood>=r.wood&&stone>=r.stone;
+    const dur=(inventory.tools&&inventory.tools[kind])|0;
+    const div=document.createElement('div'); div.className='recipe';
+    const title=document.createElement('div');
+    title.innerHTML='';
+    const b=document.createElement('b');
+    b.textContent=(kind==='stone_axe'?'🪓 ':'⛏ ')+t['tool_'+kind]+
+      (dur>0?' · '+t.durability.replace('{n}',dur):' · '+t.toolNone);
+    title.appendChild(b); div.appendChild(title);
+    const desc=document.createElement('div'); desc.className='desc';
+    desc.textContent=(kind==='stone_axe'?t.craftDescAxe:t.craftDescPick)+' · '+
+      t.craftRecipe.replace('{wood}',r.wood).replace('{stone}',r.stone);
+    div.appendChild(desc);
+    const mats=document.createElement('div'); mats.className='mats';
+    const mk=(label,have,need)=>{
+      const sp=document.createElement('span');
+      sp.className=have>=need?'ok':'lack';
+      sp.textContent=label+' '+have+'/'+need+'  ';
+      return sp; };
+    mats.append(mk('🪵 '+t.wood,wood,r.wood),mk('🪨 '+t.ore_stone,stone,r.stone));
+    if(!enough){ const sp=document.createElement('span');
+      sp.className='lack'; sp.textContent=t.craftNeed; mats.appendChild(sp); }
+    div.appendChild(mats);
+    const btn=document.createElement('button'); btn.className='craftGo';
+    btn.textContent=t.craftBtn; btn.disabled=!enough||!near;
+    btn.onclick=()=>tryCraft(kind);
+    div.appendChild(btn);
+    el.appendChild(div);
+  }
+  if(!near){ const d=document.createElement('div'); d.className='desc';
+    d.textContent=t.craftFar; el.appendChild(d); }
+}
+function tryCraft(recipe){
+  const t=I18N[lang];
+  if(!nearWorkbench()){ toast(t.craftFar); renderCraft(); return; }
+  if(Net.connected){ Net.send({type:'craft',recipe}); return; } // 等 craft_result
+  const state={wood:inventory.items.wood.count,stone:inventory.ores.stone|0,
+    tools:{...inventory.tools}};
+  const res=craftLocalState(state,recipe);
+  if(!res.ok){ toast(t.craftFail.replace('{r}',t.craftNeed)); return; }
+  inventory.items.wood.count=state.wood;
+  inventory.ores.stone=state.stone;
+  inventory.tools={...state.tools};
+  Sound.coin(); toast(t.craftDone.replace('{tool}',t['tool_'+recipe]));
+  updateHudCounts(); renderBackpack(); renderCraft(); saveGame();
+}
+function handleCraftMessage(msg){
+  const t=I18N[lang];
+  switch(msg.type){
+    case 'craft_result':{
+      if(msg.tools) for(const k of ['stone_axe','stone_pick'])
+        if(Number.isInteger(msg.tools[k]))
+          inventory.tools[k]=clamp(msg.tools[k],0,100);
+      Sound.coin();
+      toast(t.craftDone.replace('{tool}',t['tool_'+msg.recipe]||msg.recipe));
+      updateHudCounts(); renderBackpack(); renderCraft(); saveGame();
+      return true; }
+    case 'craft_rejected':
+      toast(t.craftFail.replace('{r}',
+        msg.reason==='too_far'?t.craftFar:
+        (msg.reason==='not_enough_materials'||msg.reason==='insufficient')?t.craftNeed:
+        String(msg.reason||'')));
+      renderCraft(); return true;
+  }
+  return false;
+}
+$('craftBtn').addEventListener('pointerdown',e=>{ e.preventDefault();
+  e.stopPropagation(); toggleCraft(); });
+$('craftClose').onclick=()=>toggleCraft(false);
+
 /* ============ 背包界面（B 键 / HUD 按钮） ============ */
 let bagOpen=false;
 function toggleBackpack(force){
@@ -1871,6 +2482,12 @@ function renderBackpack(){
       '</span><b>× '+count+'</b></div>'; };
   html+='<div class="item"><span>🫘 '+t.coins+' <span class="rar">'+t.wallet+'</span></span><b>× '+(inventory.coins|0)+'</b></div>';
   row('🪵',t.wood,inventory.items.wood.count);
+  for(const k of ['stone_axe','stone_pick']){
+    const dur=(inventory.tools&&inventory.tools[k])|0;
+    html+='<div class="item"><span>'+(k==='stone_axe'?'🪓':'⛏')+' '+t['tool_'+k]+
+      ' <span class="rar">'+(k==='stone_axe'?t.craftDescAxe:t.craftDescPick)+'</span></span><b>'+
+      (dur>0?t.durability.replace('{n}',dur):t.toolNone)+'</b></div>';
+  }
   for(const f of FISH_SPECIES)
     row('🐟',t['sp_'+f.id],inventory.fish[f.id]|0,t['rar_'+f.rarity]);
   for(const k of ORE_KINDS)
@@ -1901,6 +2518,9 @@ const mmBase=document.createElement('canvas'); mmBase.width=mmBase.height=180;
     g.beginPath(); g.arc(X(d[0]),Z(d[1]),2.6,0,7); g.fill(); } // 共享单车站点
   g.fillStyle='#e67e22'; for(const st of BUS_STOPS) // 公交站
     g.fillRect(X(st.x)-2.6,Z(st.z)-2.6,5.2,5.2);
+  g.fillStyle='#8b5a2b'; g.strokeStyle='#fff'; g.lineWidth=1.4; // 工作台 (6,-8)
+  g.beginPath(); g.arc(X(WORKBENCH.x),Z(WORKBENCH.z),3.4,0,7); g.fill(); g.stroke();
+  g.font='9px sans-serif'; g.textAlign='center'; g.fillText('🛠',X(WORKBENCH.x),Z(WORKBENCH.z)-5);
 }
 let mmZoom=1;
 $('minimap').addEventListener('pointerdown',e=>{ e.stopPropagation();
@@ -2039,6 +2659,11 @@ function drawBigmap(){
     g.arc(X(n.x),Z(n.z),dotR*0.72,0,7); g.fill();
     g.lineWidth=1.6; g.strokeStyle='#fff'; g.stroke(); }
   label('🎣 钓鱼点 · ⛏ 矿点',180,700,'#2b5f9e');
+  g.fillStyle='#8b5a2b'; g.beginPath();
+  g.arc(X(WORKBENCH.x),Z(WORKBENCH.z),dotR*1.25,0,7); g.fill();
+  g.lineWidth=2.2; g.strokeStyle='#ffd76a'; g.stroke();
+  label('🛠 '+I18N[lang].workbench,WORKBENCH.x+34/Math.sqrt(mapView.zoom),
+    WORKBENCH.z+30/Math.sqrt(mapView.zoom),'#6b4423');
   for(const r of Net.remotes.values()){ g.fillStyle='#2b7cd3'; g.beginPath();
     g.arc(X(r.x),Z(r.z),dotR,0,7); g.fill(); g.lineWidth=2; g.strokeStyle='#fff'; g.stroke();
     if(Social.team&&r.username&&Social.team.members.some(m=>m.username===r.username)){
@@ -2123,12 +2748,53 @@ function renderMarkerList(){
 
 /* ============ 三期社交：账号/聊天/好友/组队（联机才有，单机访客可玩） ============ */
 const ACCT_KEY='maodou-village-account-v1';
-const Account={token:null,username:null,pending:null,sentToken:false,guest:false};
+const Account={token:null,username:null,pending:null,sentToken:false,guest:false,uid:null,isGM:false};
 try{ const savedAcct=JSON.parse(localStorage.getItem(ACCT_KEY)||'null');
   if(savedAcct&&savedAcct.token){ Account.token=savedAcct.token; Account.username=savedAcct.username;
     $('acctUser').value=savedAcct.username||''; } }catch(e){}
 const Social={account:null,friends:[],requestsIn:[],team:null,channel:'world',
-  dmTo:null,searchResults:[],pendingInvite:null,open:false};
+  dmTo:null,searchResults:[],pendingInvite:null,open:false,isGM:false};
+function myUid(){
+  if(Social.account&&Social.account.uid!==undefined&&Social.account.uid!==null)
+    return Social.account.uid;
+  return (Account.uid===undefined?null:Account.uid);
+}
+function myIdLabel(){
+  const t=I18N[lang];
+  const name=(Social.account&&Social.account.displayName)||playerName||t.guest;
+  const uid=myUid();
+  if(uid!==null) return name+' #'+uid;
+  return name+' ('+(Net.connected?t.guestTag:t.localTag)+')';
+}
+function renderMyId(){
+  const el=$('myIdText'); if(el) el.textContent='🪪 '+myIdLabel()+' ⧉';
+  const hn=$('hudName'); if(hn&&started) hn.textContent=myIdLabel();
+  const c1=$('showMyNameChk'),c2=$('showMyNameChk2');
+  if(c1) c1.checked=showMyName; if(c2) c2.checked=showMyName;
+}
+function copyMyId(){
+  const uid=myUid();
+  const text=uid!==null?'#'+uid:myIdLabel();
+  const done=()=>toast(I18N[lang].copied+' '+text);
+  if(navigator.clipboard&&navigator.clipboard.writeText)
+    navigator.clipboard.writeText(text).then(done).catch(()=>fallbackCopy());
+  else fallbackCopy();
+  function fallbackCopy(){
+    try{ const ta=document.createElement('textarea'); ta.value=text;
+      ta.style.position='fixed'; ta.style.opacity='0';
+      document.body.appendChild(ta); ta.select();
+      document.execCommand('copy'); ta.remove(); done();
+    }catch(e){ toast(text); }
+  }
+}
+$('myIdText').onclick=()=>{ Sound.ui(); copyMyId(); };
+$('hudName').onclick=()=>{ if(started) copyMyId(); };
+function setShowMyName(v){
+  showMyName=!!v; renderMyId(); refreshSelfNameplate(); saveGame();
+}
+$('showMyNameChk').onchange=e=>setShowMyName(e.target.checked);
+$('showMyNameChk2').onchange=e=>setShowMyName(e.target.checked);
+function uidSuffix(uid){ return (uid===null||uid===undefined)?'':' #'+uid; }
 function saveAccountToken(){
   try{ if(Account.token) localStorage.setItem(ACCT_KEY,
       JSON.stringify({token:Account.token,username:Account.username}));
@@ -2144,7 +2810,7 @@ function renderSocial(){
   const sel=$('dmTarget'); const cur=Social.dmTo;
   sel.innerHTML='';
   for(const f of Social.friends){ const o=document.createElement('option');
-    o.value=f.username; o.textContent=f.displayName+(f.online?' ●':' ○'); sel.appendChild(o); }
+    o.value=f.username; o.textContent=f.displayName+uidSuffix(f.uid)+(f.online?' ●':' ○'); sel.appendChild(o); }
   if(cur&&Social.friends.some(f=>f.username===cur)) sel.value=cur;
   Social.dmTo=sel.value||null;
   sel.style.display=Social.channel==='friend'?'':'none';
@@ -2153,7 +2819,7 @@ function renderSocial(){
   // 搜索结果
   const res=$('friendResults'); res.innerHTML='';
   for(const r of Social.searchResults){
-    const row=socialEl('div',`${r.displayName} @${r.username} · ${r.online?t.online:t.offline}`);
+    const row=socialEl('div',`${r.displayName}${uidSuffix(r.uid)} @${r.username} · ${r.online?t.online:t.offline}`);
     if(!r.isFriend) row.appendChild(actBtn(t.addFriend,'',()=>{
       Net.send({type:'friend_request',username:r.username}); }));
     res.appendChild(row);
@@ -2161,7 +2827,7 @@ function renderSocial(){
   // 好友请求
   const req=$('friendReqList'); req.innerHTML='';
   for(const r of Social.requestsIn){
-    const row=socialEl('div',`${r.displayName} @${r.username}`);
+    const row=socialEl('div',`${r.displayName}${uidSuffix(r.uid)} @${r.username}`);
     row.appendChild(actBtn(t.accept,'',()=>
       Net.send({type:'friend_respond',username:r.username,accept:true})));
     row.appendChild(actBtn(t.decline,'danger',()=>
@@ -2173,7 +2839,7 @@ function renderSocial(){
   if(!Social.friends.length) fl.appendChild(socialEl('div',t.noFriends));
   for(const f of Social.friends){
     const dist=f.online&&f.x!==null?` · ${Math.round(Math.hypot(f.x-P.x,f.z-P.z))}m`:'';
-    const row=socialEl('div',`${f.online?'🟢':'⚪'} ${f.displayName} @${f.username}${dist}`);
+    const row=socialEl('div',`${f.online?'🟢':'⚪'} ${f.displayName}${uidSuffix(f.uid)} @${f.username}${dist}`);
     row.appendChild(actBtn(t.dm,'alt',()=>{ Social.channel='friend'; Social.dmTo=f.username;
       switchSocialPane('chat'); renderSocial(); $('chatInput').focus(); }));
     if(Social.team) row.appendChild(actBtn(t.invite,'',()=>
@@ -2195,14 +2861,14 @@ function renderSocial(){
     for(const m of Social.team.members){
       const dist=m.online&&m.x!==null?` · ${Math.round(Math.hypot(m.x-P.x,m.z-P.z))}m`:'';
       ti.appendChild(socialEl('div',
-        `${m.online?'🟢':'⚪'} ${m.displayName} @${m.username}`+
+        `${m.online?'🟢':'⚪'} ${m.displayName}${uidSuffix(m.uid)} @${m.username}`+
         `${m.username.toLowerCase()===Social.team.leader?' 👑'+t.teamLeader:''}${dist}`));
     }
     // 邀请附近玩家（30 米内账号玩家）
     for(const r of Net.remotes.values()){
       if(!r.username||Social.team.members.some(m=>m.username===r.username)) continue;
       if(Math.hypot(r.x-P.x,r.z-P.z)>30) continue;
-      const row=socialEl('div',`${r.name} @${r.username}`);
+      const row=socialEl('div',`${r.name}${uidSuffix(r.uid)} @${r.username}`);
       row.appendChild(actBtn(t.nearbyInvite,'alt',()=>
         Net.send({type:'team_invite',playerId:r.id})));
       ti.appendChild(row);
@@ -2231,7 +2897,9 @@ function appendChat(msg){
   const chanLabel=msg.channel==='world'?t.chanWorld:msg.channel==='team'?t.chanTeam:t.chanFriend;
   const line=socialEl('div');
   line.appendChild(socialEl('span',`[${chanLabel}] `,'ch'));
-  const who=socialEl('b',msg.from.name+(msg.from.username?` @${msg.from.username}`:'')+'：');
+  const who=socialEl('b',msg.from.name+
+    (msg.from.uid!==null&&msg.from.uid!==undefined?` #${msg.from.uid}`:
+      msg.from.username?` @${msg.from.username}`:` (${t.guestTag})`)+'：');
   if(msg.from.id===Net.myId) who.className='me';
   line.appendChild(who);
   line.appendChild(document.createTextNode(msg.text));
@@ -2278,12 +2946,20 @@ function handleSocialMessage(msg){
   switch(msg.type){
     case 'auth_ok':
       Account.token=msg.token; Account.username=msg.account.username; saveAccountToken();
+      Account.uid=(msg.account.uid===undefined?null:msg.account.uid);
+      Social.isGM=!!(msg.isGM!==undefined?msg.isGM:msg.account.isGM);
+      Account.isGM=Social.isGM; updateGmVisibility(); renderMyId();
       toast((msg.registered?t.acctRegistered:t.acctOk.replace('{name}',msg.account.displayName)));
-      if(Account.pending){ Account.pending=null; Net.sendHello(); }
+      if(Account.pending){ Account.pending=null; setAuthBusy(false);
+        if(!started) start(true); // 认证成功才进村
+        Net.sendHello(); }
       return true;
     case 'auth_error':
-      toast(t.acctErr.replace('{r}',msg.reason));
-      if(Account.pending){ Account.pending=null; Net.sendHello(); } // 回退访客进村，不卡死
+      // 安全门禁：认证失败绝不进村、不回退访客、不伪装登录成功，停登录页明确报错
+      netLog('auth_error',msg.reason);
+      Account.pending=null;
+      if(!started) loginError(t.acctErr.replace('{r}',msg.reason));
+      else toast(t.acctErr.replace('{r}',msg.reason));
       return true;
     case 'chat_msg': appendChat(msg); return true;
     case 'chat_rejected':
@@ -2297,7 +2973,7 @@ function handleSocialMessage(msg){
     case 'friend_rejected': toast(t.guestSocial); return true;
     case 'team_state': {
       const wasIn=!!Social.team;
-      Social.team=msg.team||null; renderSocial();
+      Social.team=msg.team||null; renderSocial(); refreshAllNameplates();
       if(Social.team&&!wasIn) toast(t.teamJoined);
       return true; }
     case 'team_invite_received':
@@ -2314,15 +2990,156 @@ function handleSocialMessage(msg){
 function applySocialSnapshot(social){
   if(!social) return;
   Social.account=social.account||null;
+  if(social.isGM!==undefined) Social.isGM=!!social.isGM;
+  else if(Social.account&&Social.account.isGM!==undefined)
+    Social.isGM=!!Social.account.isGM;
+  if(Social.account&&Social.account.uid!==undefined)
+    Account.uid=Social.account.uid;
+  if(!Social.account) Account.uid=null;
   Social.friends=social.friends||[]; Social.requestsIn=social.requestsIn||[];
   Social.team=social.team||null;
   if(Social.account){
-    playerName=Social.account.displayName; $('hudName').textContent=playerName;
+    playerName=Social.account.displayName;
   }else if(Account.sentToken){ // token 已失效/被封：清掉，下次访客
     Account.token=null; saveAccountToken(); toast(I18N[lang].sessionExpired);
   }
   Account.sentToken=false;
-  renderSocial();
+  renderSocial(); renderMyId(); updateGmVisibility(); refreshSelfNameplate();
+}
+
+/* ============ GM 后台（仅 isGM 显示入口与面板）+ 公告/被踢 ============ */
+const GM={open:false,online:[],reports:[],targetUsername:'',targetPlayerId:null};
+function updateGmVisibility(){
+  const show=gmVisible(Social.isGM)&&started;
+  $('gmBtn').style.display=show?'inline':'none';
+  if(!show&&GM.open) toggleGm(false);
+}
+function toggleGm(force){
+  if(!Social.isGM){ GM.open=false; $('gm').style.display='none'; return; }
+  GM.open=(force!==undefined)?force:!GM.open;
+  $('gm').style.display=GM.open?'flex':'none';
+  if(GM.open){ if(document.pointerLockElement) document.exitPointerLock();
+    Sound.ui(); renderGm();
+    Net.send({type:'gm_panel'}); Net.send({type:'gm_reports'}); }
+}
+function gmTarget(){
+  const u=$('gmTarget').value.trim()||GM.targetUsername;
+  return u||null;
+}
+function gmNeedTarget(){
+  const u=gmTarget();
+  if(!u) toast(I18N[lang].gmPickTarget);
+  return u;
+}
+function renderGm(){
+  const t=I18N[lang];
+  const list=$('gmOnlineList'); if(!list) return;
+  list.innerHTML='';
+  if(!GM.online.length) list.appendChild(socialEl('div',t.gmNoOnline));
+  for(const pl of GM.online){
+    const label=(pl.name||pl.username||'?')+uidSuffix(pl.uid)+
+      (pl.username?' @'+pl.username:' ('+t.guestTag+')')+
+      ' · ('+Math.round(pl.x||0)+', '+Math.round(pl.z||0)+')';
+    const row=socialEl('div',label,'gmRow'+
+      ((GM.targetPlayerId!==null&&pl.playerId===GM.targetPlayerId)||
+       (pl.username&&pl.username===GM.targetUsername)?' sel':''));
+    row.onclick=()=>{ Sound.ui();
+      GM.targetUsername=pl.username||'';
+      GM.targetPlayerId=(pl.playerId===undefined?null:pl.playerId);
+      $('gmTarget').value=GM.targetUsername;
+      renderGm(); };
+    list.appendChild(row);
+  }
+  const rl=$('gmReportList'); rl.innerHTML='';
+  if(!GM.reports.length) rl.appendChild(socialEl('div',t.gmNoReports));
+  for(const r of GM.reports){
+    let text;
+    if(typeof r==='string') text=r;
+    else{
+      const who=r.fromName||r.from||r.reporter||'';
+      const target=r.targetName||r.username||r.target||'';
+      const reason=r.reason||r.text||r.detail||'';
+      const when=r.ts?new Date(r.ts).toLocaleString():'';
+      text=[when,who,target?'→ '+target:'',reason].filter(Boolean).join(' · ')
+        ||JSON.stringify(r);
+    }
+    rl.appendChild(socialEl('div','🚩 '+text));
+  }
+  try{ // 物资下拉（经济物品+工具），保留当前选择
+    const sel=$('gmItem'), cur=sel.value;
+    sel.innerHTML='';
+    for(const item of ECON_ITEMS){ const o=document.createElement('option');
+      o.value=item; o.textContent=itemName(item); sel.appendChild(o); }
+    for(const k of ['stone_axe','stone_pick']){ const o=document.createElement('option');
+      o.value=k; o.textContent=t['tool_'+k]; sel.appendChild(o); }
+    if(cur) sel.value=cur;
+  }catch(e){ /* ECON_ITEMS 未初始化时跳过 */ }
+}
+$('gmBtn').onclick=()=>toggleGm();
+$('gmClose').onclick=()=>toggleGm(false);
+$('gmRefresh').onclick=()=>{ Sound.ui();
+  Net.send({type:'gm_panel'}); Net.send({type:'gm_reports'}); };
+$('gmKickBtn').onclick=()=>{ const u=gmTarget();
+  if(!u&&GM.targetPlayerId===null){ toast(I18N[lang].gmPickTarget); return; }
+  Net.send({type:'gm_kick',username:u||undefined,
+    playerId:GM.targetPlayerId===null?undefined:GM.targetPlayerId}); };
+$('gmBanBtn').onclick=()=>{ const u=gmNeedTarget(); if(!u) return;
+  const minutes=clamp(parseInt($('gmBanMinutes').value,10)||60,1,100000);
+  Net.send({type:'gm_ban',username:u,minutes}); };
+$('gmUnbanBtn').onclick=()=>{ const u=gmNeedTarget(); if(!u) return;
+  Net.send({type:'gm_unban',username:u}); };
+$('gmGrantCoinsBtn').onclick=()=>{ const u=gmNeedTarget(); if(!u) return;
+  const coins=Math.max(1,parseInt($('gmCoins').value,10)||0);
+  Net.send({type:'gm_grant',username:u,coins}); };
+$('gmGrantItemBtn').onclick=()=>{ const u=gmNeedTarget(); if(!u) return;
+  const qty=Math.max(1,parseInt($('gmQty').value,10)||1);
+  Net.send({type:'gm_grant',username:u,item:$('gmItem').value,qty}); };
+$('gmAnnounceBtn').onclick=()=>{
+  const text=$('gmAnnounceText').value.trim(); if(!text) return;
+  Net.send({type:'gm_announce',text}); $('gmAnnounceText').value=''; };
+let announceTimer=null;
+function showAnnouncement(text,from){
+  const el=$('announceBanner'), t=I18N[lang];
+  el.textContent=t.announceTitle+' '+(from?from+'：':'')+text;
+  el.style.display='block'; Sound.bell();
+  clearTimeout(announceTimer);
+  announceTimer=setTimeout(()=>el.style.display='none',9000);
+}
+$('announceBanner').onclick=()=>$('announceBanner').style.display='none';
+$('kickedBack').onclick=()=>location.reload();
+$('kickedSolo').onclick=()=>{
+  $('kickedOverlay').style.display='none';
+  Social.isGM=false; updateGmVisibility();
+  Net.disconnect(); // 回退单机继续逛
+  renderMyId(); refreshSelfNameplate();
+};
+function handleGmMessage(msg){
+  const t=I18N[lang];
+  switch(msg.type){
+    case 'gm_state':
+      GM.online=msg.online||[];
+      if(msg.reports) GM.reports=msg.reports;
+      renderGm(); return true;
+    case 'gm_reports_result':
+      GM.reports=msg.reports||[]; renderGm(); return true;
+    case 'gm_result':
+      if(msg.ok){ toast(t.gmDone+(msg.detail?'：'+msg.detail:''));
+        Net.send({type:'gm_panel'}); Net.send({type:'gm_reports'}); }
+      else toast(t.gmFail.replace('{r}',msg.detail||msg.action||''));
+      return true;
+    case 'gm_rejected':
+      toast(t.gmFail.replace('{r}',String(msg.reason||''))); return true;
+    case 'announcement':
+      showAnnouncement(msg.text||'',
+        typeof msg.from==='string'?msg.from:(msg.from&&msg.from.name)||'');
+      return true;
+    case 'kicked':{
+      $('kickedReason').textContent=msg.reason||'';
+      $('kickedOverlay').style.display='flex';
+      if(document.pointerLockElement) document.exitPointerLock();
+      Sound.escape(); return true; }
+  }
+  return false;
 }
 
 /* ============ 四期经济：豆币/收购站/玩家交易/交易行 ============
@@ -2450,14 +3267,14 @@ function renderEconomy(){
     for(const r of Net.remotes.values()){
       if(!r.username) continue;
       const d=Math.hypot(r.x-P.x,r.z-P.z); if(d>12) continue;
-      const rr=econEl('div',`${r.name} @${r.username} · ${Math.round(d)}m`);
+      const rr=econEl('div',`${r.name}${uidSuffix(r.uid)} @${r.username} · ${Math.round(d)}m`);
       rr.appendChild(econBtn(t.trade,'',()=>
         Net.send({type:'trade_request',playerId:r.id})));
       tb.appendChild(rr);
     }
     for(const f of Social.friends){
       if(!f.online) continue;
-      const rr=econEl('div',`👥 ${f.displayName} @${f.username}`);
+      const rr=econEl('div',`👥 ${f.displayName}${uidSuffix(f.uid)} @${f.username}`);
       rr.appendChild(econBtn(t.trade,'alt',()=>
         Net.send({type:'trade_request',username:f.username})));
       tb.appendChild(rr);
@@ -2572,7 +3389,8 @@ function saveGame(){
       : {x:P.x,z:P.z};
     localStorage.setItem(SAVE_KEY,JSON.stringify({v:1,name:playerName,lang,
       x:savePos.x,z:savePos.z,heading:P.heading,yaw:P.yaw,wood:inventory.items.wood.count,
-      fish:{...inventory.fish},ores:{...inventory.ores},coins:inventory.coins|0,nodes:nodeSave,
+      fish:{...inventory.fish},ores:{...inventory.ores},coins:inventory.coins|0,
+      tools:{...inventory.tools},showMyName,camDist:P.camDist,nodes:nodeSave,
       bikes:bikes.map(b=>({id:b.id,x:b.x,z:b.z,heading:b.heading})),trees,markers,audio:{...audioSettings},saved_at:Date.now()}));
     $('saveState').textContent=I18N[lang].saved+' '+new Date().toLocaleTimeString();
   }catch(e){}
@@ -2583,25 +3401,34 @@ $('resetSave').onclick=e=>{ e.preventDefault();
   if(confirm(I18N[lang].reset+'?')){ localStorage.removeItem(SAVE_KEY); location.reload(); } };
 $('enter').onclick=()=>{ Account.guest=true; Account.pending=null; start(); };
 $('nick').addEventListener('keydown',e=>{ if(e.key==='Enter'){ Account.guest=true; start(); } });
+function loginError(text){
+  const el=$('netModeHint'); if(el){ el.textContent='🔴 '+text; el.style.color='#ffb3ab'; }
+  toast(text); setAuthBusy(false);
+}
+function setAuthBusy(b){
+  for(const id of ['enter','acctLogin','acctRegister']){ const el=$(id); if(el) el.disabled=!!b; }
+  if(b){ const el=$('netModeHint'); if(el){ el.textContent=I18N[lang].netConnecting; el.style.color=''; } }
+}
 function startWithAccount(type){
   const username=$('acctUser').value.trim(), password=$('acctPass').value;
   if(!username||!password){ toast(I18N[lang].acctNeedFields); return; }
-  if(!new URLSearchParams(location.search).get('server')){
+  if(!resolveServerUrl(location.search)){
     toast(I18N[lang].acctSoloHint); return; }
   Account.guest=false;
   Account.pending={type,username,password,
     displayName:$('nick').value.trim()||username};
+  playerName=Account.pending.displayName;
   $('acctPass').value=''; // 密码不留页面
-  start();
+  setAuthBusy(true);
+  Net.maybeConnect(); // 只连接+认证，auth_ok 才 start() 进村；失败停登录页报错
 }
 $('acctLogin').onclick=()=>startWithAccount('auth_login');
 $('acctRegister').onclick=()=>startWithAccount('auth_register');
 $('acctPass').addEventListener('keydown',e=>{ if(e.key==='Enter') startWithAccount('auth_login'); });
-function start(){
+function start(skipConnect){
   if(started) return; started=true;
   playerName=$('nick').value.trim()||I18N[lang].guest;
-  $('hudName').textContent=playerName;
-  player.add(makeNameSprite(playerName));
+  renderMyId(); refreshSelfNameplate(); updateGmVisibility();
   $('login').style.display='none';
   document.body.classList.add('started');
   Sound.ensure(); Sound.ui();
@@ -2617,7 +3444,12 @@ function start(){
     if(SAVE.ores) for(const k of ORE_KINDS)
       if(Number.isInteger(SAVE.ores[k])) inventory.ores[k]=SAVE.ores[k];
     if(Number.isInteger(SAVE.coins)&&SAVE.coins>=0) inventory.coins=SAVE.coins;
-    updateHudCounts(); renderBackpack();
+    if(SAVE.tools) for(const k of ['stone_axe','stone_pick']) // 旧存档无 tools 时保持 0
+      if(Number.isInteger(SAVE.tools[k]))
+        inventory.tools[k]=clamp(SAVE.tools[k],0,100);
+    if(isFinite(SAVE.camDist)) P.camDist=clamp(SAVE.camDist,CAM_MIN,CAM_MAX);
+    showMyName=!!SAVE.showMyName;
+    updateHudCounts(); renderBackpack(); renderMyId(); refreshSelfNameplate();
     if(SAVE.nodes) for(const n of nodes){ const t=SAVE.nodes[n.id]; if(!t) continue;
       if(t.respawn_at&&Date.now()<t.respawn_at){ n.state='gone'; n.remaining=0; n.respawn_at=t.respawn_at; }
       else if(t.remaining>0&&t.remaining<n.maxRemaining){ n.remaining=t.remaining; }
@@ -2632,7 +3464,7 @@ function start(){
     toast(I18N[lang].restored);
   }
   saveGame();
-  Net.maybeConnect();
+  if(!skipConnect) Net.maybeConnect();
   if(!isTouchDevice) setTimeout(()=>toast(I18N[lang].clickLook),600);
 }
 
@@ -2757,6 +3589,7 @@ function animate(){
     else if(P.riding) msg=I18N[lang].bikeOff+' · '+I18N[lang].speed+' '+Math.abs(B.speed*3.6).toFixed(0)+' km/h';
     else if(fishing) msg=fishing.phase==='bite'?I18N[lang].bite:I18N[lang].waitBite;
     else if(boardable) msg=I18N[lang].busBoard;
+    else if(nearWorkbench()) msg=I18N[lang].craftHint;
     else if(nearestTree()!==null) msg=I18N[lang].chop;
     else if(nearestNode('fish',6)) msg=I18N[lang].cast;
     else if(nearestNode('ore',3.4)) msg=I18N[lang].mine;
@@ -2766,6 +3599,9 @@ function animate(){
         msg=I18N[lang].busStopHint.replace('{stop}',stopName(ns.index))
           .replace('{s}',Math.max(1,Math.round(eta/1000))); } }
     hint.textContent=msg; hint.style.display=msg?'block':'none';
+    const showCraft=nearWorkbench()&&!P.riding&&!P.busId&&!mapOpen&&!bagOpen;
+    $('craftBtn').style.display=showCraft?'block':'none';
+    if(craftOpen&&!nearWorkbench()) toggleCraft(false); // 走远自动关面板
     drawMinimap();
   }
   renderer.render(scene,camera);
@@ -2774,7 +3610,11 @@ animate();
 
 /* 调试/自检钩子 */
 window.__maodou={resources,nodes,houses,colliders,inventory,player:P,bikes,Sound,audioSettings,mapView,zoomMapAt,toggleBigmap,joy,Bus,BUS_STOPS,BUS_ROUTE,busStateAt,busEtaToStopMs,boardableBus,tryVehicle,start,get bike(){return B;},
-  get fishing(){return fishing;},Net,MAP_DATA,Social,Account,toggleSocial,sendChat,Economy,toggleEconomy,renderEconomy};
+  get fishing(){return fishing;},Net,MAP_DATA,Social,Account,toggleSocial,sendChat,Economy,toggleEconomy,renderEconomy,
+  TouchPtrs,touchDown,touchMove,touchUp,pinchCamDist,nameplateOpacity,nameplateText,
+  craftLocalState,wearToolState,toolDamage,gmVisible,GM,toggleGm,renderGm,updateGmVisibility,
+  WORKBENCH,RECIPES,toggleCraft,renderCraft,tryCraft,nearWorkbench,myUid,myIdLabel,
+  get showMyName(){return showMyName;},setShowMyName,refreshAllNameplates};
 console.log('[毛豆村] 骨架要素',features.length,'道路',roads.length,'民房生成',houses.length,
   '树木资源点',resources.length,'钓鱼点',nodes.filter(n=>n.type==='fish').length,
   '矿点',nodes.filter(n=>n.type==='ore').length);

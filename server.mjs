@@ -85,6 +85,29 @@ function addItemTo(inv, item, delta) {
   else inv.ores[item] += delta;
 }
 
+/* ================= 工作台合成与工具 =================
+   工作台在乔村出生点旁 (6,-8)，与收购站 (-8,-6) 对侧；配方扣木头+石头，
+   工具耐久 100，重新合成同工具覆盖耐久至 100（材料照扣）。访客可合成，
+   服务端记账但不云存；账号工具随背包持久化。 */
+const WORKBENCH = { x: 6, z: -8, range: 12 };
+const RECIPES = {
+  stone_axe: { wood: 3, stone: 2 },
+  stone_pick: { wood: 3, stone: 3 },
+};
+const TOOL_DURABILITY = 100;
+const TOOL_IDS = Object.keys(RECIPES);
+function sanitizeTools(obj) {
+  const out = {};
+  for (const k of TOOL_IDS)
+    out[k] = obj && Number.isInteger(obj[k]) && obj[k] > 0
+      ? Math.min(obj[k], TOOL_DURABILITY) : 0;
+  return out;
+}
+const toolsSummary = p => ({
+  stone_axe: !!(p && p.tools && p.tools.stone_axe > 0),
+  stone_pick: !!(p && p.tools && p.tools.stone_pick > 0),
+});
+
 /* ================= 三期社交：账号/聊天/好友/组队 =================
    账号密码 scrypt 哈希存储（禁止明文、禁止回传/打日志）；会话 token 只存哈希；
    背包/位置/好友/队伍服务端权威并持久化到 JSON 文件（MAODOU_DATA）。
@@ -367,15 +390,18 @@ export function createWorld() {
     tradeRequests: new Map(), // usernameLower -> {tradeId,from,exp}（内存）
     nextListingSeq: 1,
     nextTradeSeq: 1,
+    nextUid: 10001,       // 数字用户ID分配器（持久化，老账号迁移补发）
+    gmAudit: [],          // GM 操作审计（持久化，封顶 500）
     nextAccountSeq: 1,
     nextTeamSeq: 1,
   };
 }
 
 function publicPlayer(p) {
-  return { id: p.id, name: p.name, username: p.username || null,
+  return { id: p.id, uid: p.uid ?? null, name: p.name, username: p.username || null,
            x: p.x, z: p.z, heading: p.heading,
-           bikeId: p.bikeId, busId: p.busId || null, teamId: p.teamId || null };
+           bikeId: p.bikeId, busId: p.busId || null, teamId: p.teamId || null,
+           tools: toolsSummary(p) };
 }
 function publicResource(r) {
   return { id: r.id, type: r.type, resource_type: r.type, kind: r.kind || null, remaining: r.remaining,
@@ -383,7 +409,8 @@ function publicResource(r) {
 }
 const publicTree = publicResource; // 一期字段兼容
 function publicInventory(p) {
-  return { wood: p.wood, fish: { ...p.fish }, ores: { ...p.ores }, coins: p.coins | 0 };
+  return { wood: p.wood, fish: { ...p.fish }, ores: { ...p.ores }, coins: p.coins | 0,
+           tools: sanitizeTools(p.tools) };
 }
 function publicBike(b) {
   return { id: b.id, x: b.x, z: b.z, heading: b.heading, riderId: b.riderId };
@@ -393,7 +420,13 @@ export function createGameServer({ log = console.log, busSpeed = 13, busDwellMs 
   dataFile = process.env.MAODOU_DATA ||
     path.join(path.dirname(fileURLToPath(import.meta.url)), 'maodou-data.json'),
   adminToken = process.env.MAODOU_ADMIN_TOKEN || '',
+  gmUsers = process.env.MAODOU_GM_USERS || '',
   tokenTtlMs = TOKEN_TTL_MS } = {}) {
+  // GM 名单只来自环境变量 MAODOU_GM_USERS（逗号分隔用户名），代码不写死任何账号
+  const gmUserSet = new Set(
+    (Array.isArray(gmUsers) ? gmUsers : String(gmUsers).split(','))
+      .map(v => String(v).trim().toLowerCase()).filter(Boolean));
+  const isGMUsername = un => !!un && gmUserSet.has(String(un).toLowerCase());
   const world = createWorld();
   const busTimeline = buildBusTimeline(busSpeed, busDwellMs);
   for (let i = 0; i < BUS_COUNT; i++)
@@ -444,9 +477,39 @@ export function createGameServer({ log = console.log, busSpeed = 13, busDwellMs 
         if (n >= world.nextListingSeq) world.nextListingSeq = n + 1;
       }
       world.economyLog = Array.isArray(d.economyLog) ? d.economyLog.slice(-500) : [];
-      // 老账号迁移：四期前注册的账号补发初始豆币一次
-      for (const a of world.accounts.values())
-        if (!Number.isInteger(a.coins)) a.coins = COIN_START;
+      world.gmAudit = Array.isArray(d.gmAudit) ? d.gmAudit.slice(-500) : [];
+      // 老账号迁移：补初始豆币一次、补 tools、补数字 uid（按 createdAt，无则用户名顺序）
+      let migrated = false;
+      for (const a of world.accounts.values()) {
+        if (!Number.isInteger(a.coins)) { a.coins = COIN_START; migrated = true; }
+        if (!a.inventory || typeof a.inventory !== 'object') {
+          a.inventory = { wood: 0, fish: {}, ores: {}, tools: {} }; migrated = true;
+        }
+        if (!a.inventory.fish || typeof a.inventory.fish !== 'object') a.inventory.fish = {};
+        if (!a.inventory.ores || typeof a.inventory.ores !== 'object') a.inventory.ores = {};
+        const tools = sanitizeTools(a.inventory.tools);
+        if (JSON.stringify(a.inventory.tools) !== JSON.stringify(tools)) {
+          a.inventory.tools = tools; migrated = true;
+        }
+      }
+      let maxUid = 10000;
+      const seenUid = new Set(), missingUid = [];
+      for (const a of world.accounts.values()) {
+        if (Number.isInteger(a.uid) && a.uid >= 10001 && !seenUid.has(a.uid)) {
+          seenUid.add(a.uid); if (a.uid > maxUid) maxUid = a.uid;
+        } else missingUid.push(a);
+      }
+      let nextUid = Number.isInteger(d.nextUid) && d.nextUid > 10000 ? d.nextUid : 10001;
+      nextUid = Math.max(nextUid, maxUid + 1);
+      missingUid.sort((a, b) => {
+        const ca = finite(a.createdAt) ? a.createdAt : Infinity;
+        const cb = finite(b.createdAt) ? b.createdAt : Infinity;
+        return ca - cb ||
+          String(a.username || '').toLowerCase().localeCompare(String(b.username || '').toLowerCase());
+      });
+      for (const a of missingUid) { a.uid = nextUid++; migrated = true; }
+      world.nextUid = nextUid;
+      if (migrated) saveDataNow();
       log(`[maodou] 已载入账号数据 ${world.accounts.size} 个账号（${dataFile}）`);
     } catch (e) {
       if (e.code !== 'ENOENT') log(`[maodou] 账号数据载入失败（${e.message}），以空数据启动`);
@@ -459,7 +522,9 @@ export function createGameServer({ log = console.log, busSpeed = 13, busDwellMs 
         teams: Object.fromEntries(world.teams),
         reports: world.reports.slice(-500),
         listings: Object.fromEntries(world.listings),
-        economyLog: world.economyLog.slice(-500) };
+        economyLog: world.economyLog.slice(-500),
+        nextUid: world.nextUid,
+        gmAudit: world.gmAudit.slice(-500) };
       const tmp = dataFile + '.tmp';
       fs.writeFileSync(tmp, JSON.stringify(data), { mode: 0o600 });
       fs.renameSync(tmp, dataFile);
@@ -503,7 +568,7 @@ export function createGameServer({ log = console.log, busSpeed = 13, busDwellMs 
     const brief = un => {
       const acc = world.accounts.get(un);
       const on = onlineByUsername.get(un);
-      return { username: acc ? acc.username : un,
+      return { username: acc ? acc.username : un, uid: acc ? (acc.uid ?? null) : null,
         displayName: acc ? acc.displayName : un, online: !!on,
         x: on ? Math.round(on.x) : null, z: on ? Math.round(on.z) : null };
     };
@@ -522,7 +587,7 @@ export function createGameServer({ log = console.log, busSpeed = 13, busDwellMs 
       members: team.members.map(un => {
         const acc = world.accounts.get(un);
         const on = onlineByUsername.get(un);
-        return { username: acc ? acc.username : un,
+        return { username: acc ? acc.username : un, uid: acc ? (acc.uid ?? null) : null,
           displayName: acc ? acc.displayName : un, online: !!on,
           x: on ? Math.round(on.x) : null, z: on ? Math.round(on.z) : null };
       }) } };
@@ -537,10 +602,12 @@ export function createGameServer({ log = console.log, busSpeed = 13, busDwellMs 
   }
   function socialSnapshot(player) {
     const a = accountOf(player);
-    if (!a) return { account: null, friends: [], requestsIn: [], team: null };
+    if (!a) return { account: null, isGM: false, friends: [], requestsIn: [], team: null };
     const fs2 = friendStateFor(a);
     const team = a.teamId ? world.teams.get(a.teamId) : null;
-    return { account: { id: a.id, username: a.username, displayName: a.displayName },
+    const isGM = isGMUsername(a.username);
+    return { account: { id: a.id, uid: a.uid ?? null, username: a.username,
+        displayName: a.displayName, isGM }, isGM,
       friends: fs2.friends, requestsIn: fs2.requestsIn,
       team: team ? teamStateFor(team).team : null };
   }
@@ -608,9 +675,12 @@ export function createGameServer({ log = console.log, busSpeed = 13, busDwellMs 
     return null;
   }
   function authOk(conn, a, extra = {}) {
-    conn.send({ type: 'auth_ok', ...issueToken(a),
-      account: { id: a.id, username: a.username, displayName: a.displayName,
-        inventory: { ...a.inventory, coins: a.coins | 0 }, coins: a.coins | 0,
+    const isGM = isGMUsername(a.username);
+    conn.send({ type: 'auth_ok', ...issueToken(a), isGM,
+      account: { id: a.id, uid: a.uid ?? null, username: a.username,
+        displayName: a.displayName, isGM,
+        inventory: { ...a.inventory, tools: sanitizeTools(a.inventory && a.inventory.tools),
+          coins: a.coins | 0 }, coins: a.coins | 0,
         position: a.position }, ...extra });
   }
   async function handleAuth(conn, msg) {
@@ -635,11 +705,11 @@ export function createGameServer({ log = console.log, busSpeed = 13, busDwellMs 
       if (world.accounts.has(un)) return fail('username_taken');
       const { salt, hash } = await scryptHash(password);
       if (world.accounts.has(un)) return fail('username_taken'); // 并发注册竞态
-      const a = { id: 'u' + (world.nextAccountSeq++), username,
+      const a = { id: 'u' + (world.nextAccountSeq++), uid: world.nextUid++, username,
         displayName: String(msg.displayName || username).slice(0, 12) || username,
         salt, hash, createdAt: Date.now(), lastSeenAt: Date.now(),
         inventory: { wood: 0, fish: sanitizeCounts(null, FISH_SPECIES.map(f => f.id)),
-                     ores: sanitizeCounts(null, Object.keys(ORE_HP)) },
+                     ores: sanitizeCounts(null, Object.keys(ORE_HP)), tools: {} },
         position: { x: 0, z: 0, heading: Math.PI },
         friends: [], friendRequestsIn: [], teamId: null, sessions: [], bannedUntil: 0,
         coins: COIN_START };
@@ -674,6 +744,8 @@ export function createGameServer({ log = console.log, busSpeed = 13, busDwellMs 
     const pos0 = account && account.position ? account.position : null;
     const player = {
       id: account ? account.id : 'p' + (world.nextPlayerSeq++), // 账号 player_id 稳定
+      uid: account ? (account.uid ?? null) : null, // 访客 uid=null
+      tools: sanitizeTools(inv0 ? inv0.tools : null), // 访客工具只记账不云存
       name,
       username: account ? account.username : null,
       usernameLower: account ? account.username.toLowerCase() : null,
@@ -721,9 +793,11 @@ export function createGameServer({ log = console.log, busSpeed = 13, busDwellMs 
       buses: world.buses.map(b => publicBus(b, Date.now(), player.group)),
       // 三期社交快照（旧客户端忽略）：账号/好友/队伍；访客 account=null
       social: socialSnapshot(player),
+      isGM: account ? isGMUsername(account.username) : false,
       // 四期经济快照（旧客户端忽略）：豆币/收购价/收购站/手续费
       economy: { coins: player.coins, prices: SELL_PRICES, shop: SHOP,
         feeRate: MARKET_FEE_RATE, coinStart: COIN_START },
+      workbench: WORKBENCH, recipes: RECIPES,
       x: player.x, z: player.z, heading: player.heading, // 账号玩家以服务端位置为准
     });
     if (account) { // 通知好友/队友我上线了
@@ -764,7 +838,8 @@ export function createGameServer({ log = console.log, busSpeed = 13, busDwellMs 
       if (b) { b.x = nx; b.z = nz; b.heading = player.heading; }
     }
     dirtyMoves.set(player.id, {
-      type: 'player_move', id: player.id, x: player.x, z: player.z,
+      type: 'player_move', id: player.id, uid: player.uid ?? null,
+      x: player.x, z: player.z, tools: toolsSummary(player),
       heading: player.heading, bikeId: player.bikeId, busId: player.busId || null,
       group: player.group,
     });
@@ -784,15 +859,22 @@ export function createGameServer({ log = console.log, busSpeed = 13, busDwellMs 
     if (t.respawn_at || t.remaining <= 0) return reject('tree_gone', t);
     if (Math.hypot(player.x - t.x, player.z - t.z) > CHOP_RANGE) return reject('too_far', t);
     player.lastChopAt = now;
-    t.remaining -= 1;
+    const hasAxe = player.tools.stone_axe > 0; // 石斧伤害 2（3 斧 -> 2 斧倒）
+    if (hasAxe) player.tools.stone_axe -= 1;
+    t.remaining = Math.max(0, t.remaining - (hasAxe ? 2 : 1));
     let felled = false;
     if (t.remaining <= 0) {
       t.remaining = 0;
       t.respawn_at = now + TREE_RESPAWN_MS;
       felled = true;
       player.wood += 1;
-      player.conn.send({ type: 'inventory', ...publicInventory(player) });
     }
+    if (felled || hasAxe) {
+      player.conn.send({ type: 'inventory', ...publicInventory(player) });
+      persistPlayer(player);
+    }
+    if (hasAxe && player.tools.stone_axe === 0)
+      broadcast({ type: 'player_tools', id: player.id, tools: toolsSummary(player) });
     broadcast({ ...publicResource(t), type: 'resource', by: player.id, felled });
   }
 
@@ -858,15 +940,22 @@ export function createGameServer({ log = console.log, busSpeed = 13, busDwellMs 
     if (r.respawn_at || r.remaining <= 0) return reject('ore_gone', r);
     if (Math.hypot(player.x - r.x, player.z - r.z) > MINE_RANGE) return reject('too_far', r);
     player.lastMineAt = now;
-    r.remaining -= 1;
+    const hasPick = player.tools.stone_pick > 0; // 石镐伤害 2（石头 3->2 敲，铁铜 4->2 敲）
+    if (hasPick) player.tools.stone_pick -= 1;
+    r.remaining = Math.max(0, r.remaining - (hasPick ? 2 : 1));
     let mined = null;
     if (r.remaining <= 0) {
       r.remaining = 0;
       r.respawn_at = now + ORE_RESPAWN_MS;
       mined = { kind: r.kind, count: 1 + (Math.random() < 0.35 ? 1 : 0) };
       player.ores[r.kind] += mined.count;
-      player.conn.send({ type: 'inventory', ...publicInventory(player) });
     }
+    if (mined || hasPick) {
+      player.conn.send({ type: 'inventory', ...publicInventory(player) });
+      persistPlayer(player);
+    }
+    if (hasPick && player.tools.stone_pick === 0)
+      broadcast({ type: 'player_tools', id: player.id, tools: toolsSummary(player) });
     broadcast({ ...publicResource(r), type: 'resource', by: player.id, mined });
   }
 
@@ -961,7 +1050,8 @@ export function createGameServer({ log = console.log, busSpeed = 13, busDwellMs 
     player.chatTokens -= 1;
     text = filterChat(text); // 敏感词服务端过滤为准
     const out = { type: 'chat_msg', channel, text, ts: now,
-      from: { id: player.id, name: player.name, username: player.username } };
+      from: { id: player.id, uid: player.uid ?? null, name: player.name,
+        username: player.username } };
     if (channel === 'world') { broadcast(out, null, player.group); return; }
     if (!a) return reject('need_account');
     if (channel === 'team') {
@@ -990,12 +1080,16 @@ export function createGameServer({ log = console.log, busSpeed = 13, busDwellMs 
     if (!a) return reject('need_account');
     const me = player.usernameLower;
     if (msg.type === 'friend_search') {
-      const q = String(msg.query || '').trim().toLowerCase().slice(0, 16);
+      const q = String(msg.query ?? '').trim().toLowerCase().slice(0, 32);
+      const idMatch = /^#?(\d+)$/.exec(q); // 支持数字ID或 #10001 搜索
+      const uidQuery = idMatch ? parseInt(idMatch[1], 10) : null;
       const results = [];
       if (q) for (const [un, acc] of world.accounts) {
         if (un === me) continue;
-        if (un.includes(q) || acc.displayName.toLowerCase().includes(q))
-          results.push({ username: acc.username, displayName: acc.displayName,
+        if ((uidQuery !== null && acc.uid === uidQuery) ||
+            un.includes(q) || acc.displayName.toLowerCase().includes(q))
+          results.push({ username: acc.username, uid: acc.uid ?? null,
+            displayName: acc.displayName,
             online: onlineByUsername.has(un),
             isFriend: (a.friends || []).includes(un) });
         if (results.length >= 10) break;
@@ -1456,11 +1550,154 @@ export function createGameServer({ log = console.log, busSpeed = 13, busDwellMs 
     }
   }
 
+  /* ---- 工作台合成：距离/材料服务端校验，扣料后工具耐久覆盖为 100 ---- */
+  function handleCraft(player, msg) {
+    const reject = reason => player.conn.send(
+      { type: 'craft_rejected', recipe: msg.recipe ?? null, reason });
+    const recipe = RECIPES[msg.recipe];
+    if (!recipe) return reject('unknown_recipe');
+    if (Math.hypot(player.x - WORKBENCH.x, player.z - WORKBENCH.z) > WORKBENCH.range)
+      return reject('too_far');
+    if (player.wood < recipe.wood || (player.ores.stone | 0) < recipe.stone)
+      return reject('not_enough_materials');
+    player.wood -= recipe.wood;
+    player.ores.stone -= recipe.stone;
+    player.tools[msg.recipe] = TOOL_DURABILITY; // 已有同工具：重新合成覆盖耐久，材料照扣
+    player.conn.send({ type: 'craft_result', recipe: msg.recipe,
+      tools: sanitizeTools(player.tools) });
+    player.conn.send({ type: 'inventory', ...publicInventory(player) });
+    persistPlayer(player); // 账号落盘；访客无账号只记账
+    broadcast({ type: 'player_tools', id: player.id, tools: toolsSummary(player) });
+  }
+
+  /* ---- GM 后台（名单只认环境变量 MAODOU_GM_USERS，访客/非GM一律 not_gm） ----
+     审计落盘 data.gmAudit（封顶 500）；封禁复用现有 bannedUntil 机制；
+     MAODOU_ADMIN_TOKEN 接口（handleAdmin）保留不变。 */
+  function gmStateMsg() {
+    return { type: 'gm_state',
+      online: [...world.players.values()].map(pl => ({
+        playerId: pl.id, uid: pl.uid ?? null, username: pl.username || null,
+        name: pl.name, x: Math.round(pl.x * 10) / 10, z: Math.round(pl.z * 10) / 10,
+        isGuest: !pl.usernameLower })),
+      reports: world.reports.slice(-100) };
+  }
+  function auditGM(player, action, target, detail) {
+    world.gmAudit.push({ ts: Date.now(), gm: player.username, action,
+      target: target ?? null, detail: detail ?? null });
+    if (world.gmAudit.length > 500)
+      world.gmAudit.splice(0, world.gmAudit.length - 500);
+    saveDataNow(); // 审计立即落盘
+  }
+  function handleGM(conn, player, msg) {
+    if (!player || !player.usernameLower || !isGMUsername(player.usernameLower))
+      return conn.send({ type: 'gm_rejected', action: msg.type, reason: 'not_gm' });
+    const result = (action, ok, detail, extra = {}) =>
+      conn.send({ type: 'gm_result', action, ok, detail, ...extra });
+    if (msg.type === 'gm_panel' || msg.type === 'gm_reports')
+      return conn.send(gmStateMsg());
+    if (msg.type === 'gm_kick') {
+      const target = msg.playerId ? world.players.get(String(msg.playerId))
+        : msg.username ? onlineByUsername.get(String(msg.username).toLowerCase()) : null;
+      if (!target) return result('kick', false, 'not_online');
+      if (target === player) return result('kick', false, 'cannot_kick_self');
+      const label = target.username || target.name;
+      auditGM(player, 'kick', label, `playerId=${target.id} uid=${target.uid ?? 'guest'}`);
+      result('kick', true, `kicked ${label}`,
+        { username: target.username || null, playerId: target.id, uid: target.uid ?? null });
+      target.conn.send({ type: 'kicked', reason: 'gm' });
+      target.conn.close(4004);
+      log(`[maodou] GM ${player.username} 踢出 ${label}`);
+      return;
+    }
+    if (msg.type === 'gm_ban' || msg.type === 'gm_unban') {
+      const toUn = String(msg.username || '').toLowerCase();
+      const target = world.accounts.get(toUn);
+      if (!target) return result(msg.type === 'gm_ban' ? 'ban' : 'unban', false, 'no_such_user');
+      if (msg.type === 'gm_ban') {
+        const minutes = Math.min(Math.max(Number(msg.minutes) || 60, 1), 60 * 24 * 30);
+        target.bannedUntil = Date.now() + minutes * 60000;
+        auditGM(player, 'ban', target.username, `minutes=${minutes}`);
+        result('ban', true, `banned ${target.username} ${minutes} minutes`,
+          { username: target.username, uid: target.uid ?? null, bannedUntil: target.bannedUntil });
+        const on = onlineByUsername.get(toUn);
+        if (on) { on.conn.send({ type: 'banned', bannedUntil: target.bannedUntil }); on.conn.close(4003); }
+        log(`[maodou] GM ${player.username} 封禁账号 ${toUn} ${minutes} 分钟`);
+      } else {
+        target.bannedUntil = 0;
+        auditGM(player, 'unban', target.username, 'unbanned');
+        result('unban', true, `unbanned ${target.username}`,
+          { username: target.username, uid: target.uid ?? null });
+      }
+      return;
+    }
+    if (msg.type === 'gm_grant') {
+      const toUn = String(msg.username || '').toLowerCase();
+      const target = world.accounts.get(toUn);
+      if (!target) return result('grant', false, 'no_such_user');
+      const hasCoins = msg.coins !== undefined && msg.coins !== null;
+      const hasItem = msg.item !== undefined && msg.item !== null && msg.item !== '';
+      if (!hasCoins && !hasItem) return result('grant', false, 'nothing_to_grant');
+      if (hasCoins && (!Number.isInteger(msg.coins) || Math.abs(msg.coins) > COIN_MAX))
+        return result('grant', false, 'bad_coins');
+      const item = hasItem ? String(msg.item) : null;
+      const isTool = hasItem && TOOL_IDS.includes(item); // GM 也可直接发工具（耐久 100）
+      if (hasItem && !ITEM_IDS.includes(item) && !isTool)
+        return result('grant', false, 'unknown_item');
+      const qty = msg.qty === undefined ? 1 : msg.qty;
+      if (hasItem && !validQty(qty)) return result('grant', false, 'bad_qty');
+      const view = accountInvView(toUn); // 在线改 player，离线改账号背包
+      if (!view.inv.fish) view.inv.fish = {};
+      if (!view.inv.ores) view.inv.ores = {};
+      for (const f of FISH_SPECIES) if (!Number.isInteger(view.inv.fish[f.id])) view.inv.fish[f.id] = 0;
+      for (const k of Object.keys(ORE_HP)) if (!Number.isInteger(view.inv.ores[k])) view.inv.ores[k] = 0;
+      const parts = [];
+      let grantedQty = 0;
+      if (hasCoins) {
+        const cur = view.coinsObj.coins | 0;
+        view.coinsObj.coins = clamp(cur + msg.coins, 0, COIN_MAX); // 余额不为负
+        parts.push(`coins ${msg.coins >= 0 ? '+' : ''}${msg.coins} -> ${view.coinsObj.coins}`);
+      }
+      if (hasItem && isTool) {
+        grantedQty = 1;
+        if (view.online) view.online.tools[item] = TOOL_DURABILITY;
+        else {
+          target.inventory.tools = sanitizeTools(target.inventory.tools);
+          target.inventory.tools[item] = TOOL_DURABILITY;
+        }
+        parts.push(`${item} durability=${TOOL_DURABILITY}`);
+      } else if (hasItem) {
+        grantedQty = Math.max(0, Math.min(qty, ITEM_MAX - itemCount(view.inv, item)));
+        addItemTo(view.inv, item, grantedQty);
+        parts.push(`${item} +${grantedQty}`);
+      }
+      if (view.online) {
+        pushInventory(view.online);
+        if (isTool) broadcast({ type: 'player_tools', id: view.online.id,
+          tools: toolsSummary(view.online) });
+      }
+      const detail = parts.join(', ');
+      auditGM(player, 'grant', target.username, detail);
+      return result('grant', true, detail,
+        { username: target.username, uid: target.uid ?? null,
+          coins: view.coinsObj.coins | 0, item, qty: grantedQty });
+    }
+    if (msg.type === 'gm_announce') {
+      const text = filterChat(String(msg.text || '').replace(/\s+/g, ' ').trim().slice(0, 200));
+      if (!text) return result('announce', false, 'empty');
+      auditGM(player, 'announce', null, text);
+      broadcast({ type: 'announcement', text, from: player.username,
+        fromName: player.name, uid: player.uid ?? null, ts: Date.now() }); // 全房间含访客
+      return result('announce', true, text);
+    }
+    return conn.send({ type: 'gm_rejected', action: msg.type, reason: 'unknown_action' });
+  }
+
   function onMessage(conn, msg) {
     if (msg.type === 'hello') return handleHello(conn, msg);
     if (msg.type === 'auth_register' || msg.type === 'auth_login' || msg.type === 'auth_token')
       return void handleAuth(conn, msg);
     if (msg.type.startsWith('admin_')) return handleAdmin(conn, msg);
+    if (msg.type.startsWith('gm_')) return handleGM(conn, conn.player || null, msg);
     const player = conn.player;
     if (!player) return; // 未 hello 的消息一律忽略
     switch (msg.type) {
@@ -1470,6 +1707,7 @@ export function createGameServer({ log = console.log, busSpeed = 13, busDwellMs 
       case 'fish_reel': handleFishReel(player); break;
       case 'fish_cancel': player.fishing = null; break;
       case 'mine': handleMine(player, msg); break;
+      case 'craft': handleCraft(player, msg); break;
       case 'bike_mount': handleBikeMount(player, msg); break;
       case 'bus_board': handleBusBoard(player, msg); break;
       case 'bus_alight': handleBusAlight(player); break;
@@ -1558,7 +1796,8 @@ export function createGameServer({ log = console.log, busSpeed = 13, busDwellMs 
       for (const p of world.players.values()) {
         if (p.busId !== bus.id) continue;
         p.x = st.x; p.z = st.z; p.lastMoveAt = now0;
-        dirtyMoves.set(p.id, { type: 'player_move', id: p.id, x: p.x, z: p.z,
+        dirtyMoves.set(p.id, { type: 'player_move', id: p.id, uid: p.uid ?? null,
+          x: p.x, z: p.z, tools: toolsSummary(p),
           heading: p.heading, bikeId: null, busId: bus.id, group: p.group });
       }
     }
