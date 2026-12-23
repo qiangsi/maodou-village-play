@@ -59,6 +59,7 @@
   <div class="row"><b id="hudName"></b> · <span id="hudPlace">乔村</span></div>
   <div class="row">🪵 <span id="t-wood">木材</span> × <b id="woodCount">0</b> · <span id="mapBtn">🗺 <span id="t-map">大地图 (M)</span></span></div>
   <div class="row" id="hudKeys" style="opacity:.85;font-size:13px"></div>
+  <div class="row" id="netState" style="font-size:12px;opacity:.9"></div>
   <div class="row" style="font-size:12px;opacity:.85"><span id="saveState"></span> · <a href="#" id="resetSave" style="color:inherit"></a></div>
 </div>
 <div id="hint" class="panel"></div>
@@ -84,16 +85,16 @@ import * as THREE from 'three';
 const I18N = {
   'zh-CN':{title:'毛豆村',sub:'山西侯马 · 乔村（1:1 现实地图原型）',nick:'昵称',enter:'进入村子',wood:'木材',
     keys:'WASD 移动 · 点击画面鼠标转视角(ESC释放) · Shift 奔跑 · M 大地图',chop:'按 F 砍树',bikeOn:'按 E 骑共享单车',bikeOff:'按 E 下车',
-    gotWood:'木材 +1',treeDown:'树倒了！',place:'乔村',speed:'速度',guest:'村民',saved:'已存档',restored:'已恢复上次进度',reset:'重置存档',continueHint:'检测到存档，进入后恢复上次位置与物资',map:'大地图 (M)',markers:'我的标注',mapHint:'点击地图任意位置添加标注并写备注；M 或点地图外关闭',markerDefault:'标记',del:'删',clickLook:'点击画面锁定鼠标转视角，ESC 释放'},
+    gotWood:'木材 +1',treeDown:'树倒了！',place:'乔村',speed:'速度',guest:'村民',saved:'已存档',restored:'已恢复上次进度',reset:'重置存档',continueHint:'检测到存档，进入后恢复上次位置与物资',map:'大地图 (M)',markers:'我的标注',mapHint:'点击地图任意位置添加标注并写备注；M 或点地图外关闭',markerDefault:'标记',del:'删',clickLook:'点击画面锁定鼠标转视角，ESC 释放',netSolo:'单机模式',netConnecting:'联机连接中…',netOnline:'联机中 · 在线 {n} 人',netDropped:'联机已断开，已回退单机',netFail:'联机连接失败，已回退单机',bikeTaken:'这辆车被别人骑走了'},
   'zh-TW':{title:'毛豆村',sub:'山西侯馬 · 喬村（1:1 現實地圖原型）',nick:'暱稱',enter:'進入村子',wood:'木材',
     keys:'WASD 移動 · 滑鼠拖動視角 · Shift 奔跑',chop:'按 F 砍樹',bikeOn:'按 E 騎共享單車',bikeOff:'按 E 下車',
-    gotWood:'木材 +1',treeDown:'樹倒了！',place:'喬村',speed:'速度',guest:'村民',saved:'已存檔',restored:'已恢復上次進度',reset:'重置存檔',continueHint:'偵測到存檔，進入後恢復上次位置與物資',map:'大地圖 (M)',markers:'我的標註',mapHint:'點擊地圖任意位置新增標註並寫備註；M 或點地圖外關閉',markerDefault:'標記',del:'刪',clickLook:'點擊畫面鎖定滑鼠轉視角，ESC 釋放'},
+    gotWood:'木材 +1',treeDown:'樹倒了！',place:'喬村',speed:'速度',guest:'村民',saved:'已存檔',restored:'已恢復上次進度',reset:'重置存檔',continueHint:'偵測到存檔，進入後恢復上次位置與物資',map:'大地圖 (M)',markers:'我的標註',mapHint:'點擊地圖任意位置新增標註並寫備註；M 或點地圖外關閉',markerDefault:'標記',del:'刪',clickLook:'點擊畫面鎖定滑鼠轉視角，ESC 釋放',netSolo:'單機模式',netConnecting:'聯機連接中…',netOnline:'聯機中 · 在線 {n} 人',netDropped:'聯機已斷開，已回退單機',netFail:'聯機連接失敗，已回退單機',bikeTaken:'這輛車被別人騎走了'},
   'en':{title:'Maodou Village',sub:'Qiaocun, Houma, Shanxi (1:1 real-map prototype)',nick:'Nickname',enter:'Enter village',wood:'Wood',
     keys:'WASD move · drag mouse to look · Shift run',chop:'Press F to chop',bikeOn:'Press E to ride a shared bike',bikeOff:'Press E to get off',
-    gotWood:'Wood +1',treeDown:'Timber!',place:'Qiaocun',speed:'Speed',guest:'Villager',saved:'Saved',restored:'Progress restored',reset:'Reset save',continueHint:'Save found — your position and items will be restored',map:'Map (M)',markers:'My markers',mapHint:'Click anywhere on the map to add a marker with a note; M or click outside to close',markerDefault:'Marker',del:'Del',clickLook:'Click the view to lock mouse look, ESC to release'},
+    gotWood:'Wood +1',treeDown:'Timber!',place:'Qiaocun',speed:'Speed',guest:'Villager',saved:'Saved',restored:'Progress restored',reset:'Reset save',continueHint:'Save found — your position and items will be restored',map:'Map (M)',markers:'My markers',mapHint:'Click anywhere on the map to add a marker with a note; M or click outside to close',markerDefault:'Marker',del:'Del',clickLook:'Click the view to lock mouse look, ESC to release',netSolo:'Solo mode',netConnecting:'Connecting…',netOnline:'Online · {n} player(s)',netDropped:'Disconnected — back to solo',netFail:'Connection failed — solo mode',bikeTaken:'That bike was taken'},
   'ja':{title:'毛豆村',sub:'山西省侯馬市・喬村（1:1 実地図プロトタイプ）',nick:'ニックネーム',enter:'村に入る',wood:'木材',
     keys:'WASD 移動 · マウスドラッグで視点 · Shift ダッシュ',chop:'Fキーで木を切る',bikeOn:'Eキーでシェア自転車に乗る',bikeOff:'Eキーで降りる',
-    gotWood:'木材 +1',treeDown:'木が倒れた！',place:'喬村',speed:'速度',guest:'村人',saved:'保存済み',restored:'前回の進捗を復元',reset:'セーブをリセット',continueHint:'セーブが見つかりました。位置とアイテムを復元します',map:'地図 (M)',markers:'マイマーカー',mapHint:'地図をクリックしてメモ付きマーカーを追加。Mキーか外側クリックで閉じる',markerDefault:'マーカー',del:'削除',clickLook:'画面をクリックでマウス視点、ESCで解除'}
+    gotWood:'木材 +1',treeDown:'木が倒れた！',place:'喬村',speed:'速度',guest:'村人',saved:'保存済み',restored:'前回の進捗を復元',reset:'セーブをリセット',continueHint:'セーブが見つかりました。位置とアイテムを復元します',map:'地図 (M)',markers:'マイマーカー',mapHint:'地図をクリックしてメモ付きマーカーを追加。Mキーか外側クリックで閉じる',markerDefault:'マーカー',del:'削除',clickLook:'画面をクリックでマウス視点、ESCで解除',netSolo:'ソロモード',netConnecting:'接続中…',netOnline:'オンライン · {n} 人',netDropped:'切断されました。ソロに戻ります',netFail:'接続失敗。ソロモードです',bikeTaken:'その自転車は使用中です'}
 };
 const SAVE_KEY='maodou-village-save-v1';
 let SAVE=null; try{ SAVE=JSON.parse(localStorage.getItem(SAVE_KEY)||'null'); }catch(e){}
@@ -104,7 +105,7 @@ function applyLang(){
   $('t-title').textContent=t.title; $('t-sub').textContent=t.sub;
   $('nick').placeholder=t.nick; $('enter').textContent=t.enter;
   $('t-wood').textContent=t.wood; $('hudPlace').textContent=t.place; $('hudKeys').textContent=t.keys;
-  $('resetSave').textContent=t.reset; $('t-map').textContent=t.map; $('t-markers').textContent=t.markers; $('t-mapHint').textContent=t.mapHint; if(SAVE) $('saveHint').textContent=t.continueHint; if(typeof renderMarkerList==='function') renderMarkerList();
+  $('resetSave').textContent=t.reset; $('t-map').textContent=t.map; $('t-markers').textContent=t.markers; $('t-mapHint').textContent=t.mapHint; if(SAVE) $('saveHint').textContent=t.continueHint; if(typeof renderMarkerList==='function') renderMarkerList(); if(typeof updateNetHud==='function') updateNetHud();
   document.title=t.title+' Maodou Village';
   document.querySelectorAll('.langbar button').forEach(b=>b.classList.toggle('on',b.dataset.lang===lang));
 }
@@ -141,10 +142,11 @@ const tileId=(x,z)=>Math.floor(x/512)+','+Math.floor(z/512); // 512m分块（规
 const inventory = { items:{ wood:{item_id:'wood',name:'木材',count:0} } };
 function addItem(id,n){ inventory.items[id].count+=n; $('woodCount').textContent=inventory.items.wood.count; }
 
-/* ============ 联机接口预留（一期原型本地运行，服务端权威结算后接） ============
-   约定：客户端只发请求 {type:'chop',resource_id} / {type:'move',x,z,heading}，
-   服务器回 {type:'resource',id,remaining,respawn_at} 与玩家位置广播。 */
-const Net = { connected:false, send(msg){ /* TODO 接 WebSocket */ }, onMessage:null };
+/* ============ 联机（默认单机；URL 带 ?server=ws://host:port 时连服务端） ============
+   协议见 server/README.md：客户端只发请求（hello/move/chop/bike_mount/bike_dismount），
+   树木/单车/木材状态以服务端广播为准。实现注入在共享单车定义之后。 */
+const Net = { connected:false, myId:null, remotes:new Map(),
+  send(){}, maybeConnect(){}, tick(){} };
 
 /* ============ 场景 ============ */
 const renderer = new THREE.WebGLRenderer({antialias:true});
@@ -414,21 +416,23 @@ function makeNameSprite(name){
   const sp=new THREE.Sprite(new THREE.SpriteMaterial({map:new THREE.CanvasTexture(c),depthTest:false}));
   sp.scale.set(2.6,0.65,1); sp.position.y=2.35; return sp;
 }
-const player=new THREE.Group();
-{
+function makeAvatar(bodyColor,capColor){
+  const g=new THREE.Group();
   const body=new THREE.Mesh(new THREE.CapsuleGeometry(0.34,0.75,4,10),
-    new THREE.MeshLambertMaterial({color:0xe8a33d}));
-  body.position.y=0.95; body.castShadow=true; player.add(body);
+    new THREE.MeshLambertMaterial({color:bodyColor}));
+  body.position.y=0.95; body.castShadow=true; g.add(body);
   const head=new THREE.Mesh(new THREE.SphereGeometry(0.27,14,12),
     new THREE.MeshLambertMaterial({color:0xf2c9a0}));
-  head.position.y=1.72; head.castShadow=true; player.add(head);
+  head.position.y=1.72; head.castShadow=true; g.add(head);
   const cap=new THREE.Mesh(new THREE.CylinderGeometry(0.29,0.3,0.14,12),
-    new THREE.MeshLambertMaterial({color:0x3a7d44}));
-  cap.position.y=1.95; player.add(cap);
+    new THREE.MeshLambertMaterial({color:capColor}));
+  cap.position.y=1.95; g.add(cap);
   const brim=new THREE.Mesh(new THREE.BoxGeometry(0.34,0.04,0.3),
-    new THREE.MeshLambertMaterial({color:0x3a7d44}));
-  brim.position.set(0,1.9,0.36); player.add(brim);
+    new THREE.MeshLambertMaterial({color:capColor}));
+  brim.position.set(0,1.9,0.36); g.add(brim);
+  return g;
 }
+const player=makeAvatar(0xe8a33d,0x3a7d44);
 player.position.set(0,0,0); scene.add(player);
 const P={x:0,z:0,heading:Math.PI,yaw:Math.PI,pitch:0.32,camDist:11,speed:0,riding:false};
 
@@ -490,8 +494,143 @@ const bikes=[]; let B=null; // B=当前骑的车
 }
 function nearestBike(){
   let best=null,bd=3.2*3.2;
-  for(const b of bikes){ const d=dist2(P.x,P.z,b.x,b.z); if(d<bd){bd=d;best=b;} }
+  for(const b of bikes){ if(b.riderId&&b.riderId!==Net.myId) continue;
+    const d=dist2(P.x,P.z,b.x,b.z); if(d<bd){bd=d;best=b;} }
   return best;
+}
+
+/* ============ 联机实现（?server=ws://host:port 才启用，否则纯单机） ============ */
+const resourceIndex=new Map(resources.map((r,i)=>[r.id,i]));
+function updateNetHud(){
+  const el=$('netState'); if(!el) return;
+  try{
+    const t=I18N[lang];
+    el.textContent = Net.connected
+      ? '🟢 '+t.netOnline.replace('{n}',Net.remotes.size+1)
+      : (Net.connecting ? '🟡 '+t.netConnecting : '⚪ '+t.netSolo);
+  }catch(e){ /* Net 尚未初始化（applyLang 首次调用）时跳过 */ }
+}
+{
+  const AVATAR_COLORS=[[0x3a7bd5,0xc23b2e],[0x8e44ad,0xf5b301],[0x16a085,0xe8a33d],
+                       [0xd35400,0x2e5d3a],[0x2c3e50,0xe83e8c],[0x7d3c98,0x2b7cd3]];
+  let ws=null, moveTimer=0, lastSent={x:1e9,z:1e9,heading:0};
+  Net.connecting=false;
+  Net.send=function(msg){
+    if(ws&&ws.readyState===1) ws.send(JSON.stringify(msg));
+  };
+  function spawnRemote(pl){
+    if(Net.remotes.has(pl.id)) return;
+    const seq=parseInt(String(pl.id).replace(/\D/g,''),10)||0;
+    const [bc,cc]=AVATAR_COLORS[seq%AVATAR_COLORS.length];
+    const mesh=makeAvatar(bc,cc);
+    mesh.add(makeNameSprite(pl.name||'村民'));
+    mesh.position.set(pl.x,pl.bikeId?0.62:0,pl.z);
+    mesh.rotation.y=pl.heading||0;
+    scene.add(mesh);
+    Net.remotes.set(pl.id,{...pl,mesh,tx:pl.x,tz:pl.z,theading:pl.heading||0});
+    updateNetHud();
+  }
+  function removeRemote(id){
+    const r=Net.remotes.get(id); if(!r) return;
+    scene.remove(r.mesh); Net.remotes.delete(id); updateNetHud();
+  }
+  function applyTreeState(st,snapshot){
+    const i=resourceIndex.get(st.id); if(i===undefined) return;
+    const r=resources[i];
+    r.remaining=st.remaining; r.respawn_at=st.respawn_at;
+    if(st.respawned){ r.state='growing'; r.fallT=0; }
+    else if(st.felled){ r.state='falling'; r.fallT=0; r.shakeT=0;
+      if(st.by===Net.myId) toast(I18N[lang].treeDown+' '+I18N[lang].gotWood); }
+    else if(snapshot){ r.state=st.respawn_at?'gone':'alive'; r.fallT=0; }
+    else r.shakeT=0.35; // 别人/自己砍了一斧的摇晃反馈
+    updateTreeMatrix(i);
+    trunks.instanceMatrix.needsUpdate=canopies.instanceMatrix.needsUpdate=true;
+  }
+  function applyBikeState(st){
+    const b=bikes.find(b=>b.id===st.id); if(!b) return;
+    const wasMine=b.riderId===Net.myId;
+    b.x=st.x; b.z=st.z; b.heading=st.heading; b.riderId=st.riderId;
+    if(st.riderId===Net.myId&&!P.riding){ B=b; P.riding=true; B.speed=0; } // 服务端确认上车
+    if(wasMine&&st.riderId!==Net.myId&&P.riding&&B===b) P.riding=false;    // 被服务端释放
+  }
+  function onMessage(msg){
+    switch(msg.type){
+      case 'welcome':{
+        Net.myId=msg.playerId; Net.connected=true; Net.connecting=false;
+        inventory.items.wood.count=msg.wood|0;
+        $('woodCount').textContent=inventory.items.wood.count;
+        for(const st of msg.trees||[]) applyTreeState(st,true);
+        for(const st of msg.bikes||[]) applyBikeState(st);
+        for(const pl of msg.players||[]) spawnRemote(pl);
+        toast(I18N[lang].netOnline.replace('{n}',Net.remotes.size+1));
+        updateNetHud(); saveGame();
+        break;
+      }
+      case 'player_join': spawnRemote(msg.player); break;
+      case 'player_leave': removeRemote(msg.id); break;
+      case 'player_move':{
+        const r=Net.remotes.get(msg.id);
+        if(r){ r.tx=msg.x; r.tz=msg.z; r.theading=msg.heading; r.bikeId=msg.bikeId;
+          if(msg.bikeId){ const b=bikes.find(b=>b.id===msg.bikeId);
+            if(b){ b.x=msg.x; b.z=msg.z; b.heading=msg.heading; b.riderId=msg.id; } } }
+        break;
+      }
+      case 'resource': applyTreeState(msg,false); break;
+      case 'chop_rejected': if(msg.id) applyTreeState(msg,true); break;
+      case 'inventory':
+        inventory.items.wood.count=msg.wood|0;
+        $('woodCount').textContent=inventory.items.wood.count; saveGame(); break;
+      case 'bike': applyBikeState(msg); break;
+      case 'bike_rejected': toast(I18N[lang].bikeTaken); break;
+      case 'teleport':
+        P.x=msg.x; P.z=msg.z; if(P.riding){ B.x=msg.x; B.z=msg.z; B.speed=0; } break;
+    }
+  }
+  function fallbackToSolo(failed){
+    const wasOnline=Net.connected;
+    Net.connected=false; Net.connecting=false; Net.myId=null; ws=null;
+    for(const id of [...Net.remotes.keys()]) removeRemote(id);
+    for(const b of bikes) if(!(P.riding&&B===b)) b.riderId=null;
+    updateNetHud();
+    if(started) toast(failed&&!wasOnline?I18N[lang].netFail:I18N[lang].netDropped);
+    saveGame();
+  }
+  Net.maybeConnect=function(){
+    const url=new URLSearchParams(location.search).get('server');
+    if(!url||!/^wss?:\/\//.test(url)) { updateNetHud(); return; }
+    Net.connecting=true; updateNetHud();
+    try{ ws=new WebSocket(url); }catch(e){ fallbackToSolo(true); return; }
+    ws.onopen=()=>{
+      Net.send({type:'hello',name:playerName,x:P.x,z:P.z,heading:P.heading,
+        wood:inventory.items.wood.count,
+        resources:resources.map(r=>({id:r.id,x:Math.round(r.x*10)/10,z:Math.round(r.z*10)/10}))});
+    };
+    ws.onmessage=e=>{ try{ onMessage(JSON.parse(e.data)); }catch(err){} };
+    ws.onerror=()=>{ /* onclose 统一回退 */ };
+    ws.onclose=()=>fallbackToSolo(true);
+  };
+  Net.tick=function(dt){
+    // 远程玩家插值
+    for(const r of Net.remotes.values()){
+      const k=Math.min(1,dt*10);
+      r.x+=(r.tx-r.x)*k; r.z+=(r.tz-r.z)*k;
+      let dh=r.theading-r.heading;
+      while(dh>Math.PI)dh-=Math.PI*2; while(dh<-Math.PI)dh+=Math.PI*2;
+      r.heading+=dh*k;
+      r.mesh.position.set(r.x,r.bikeId?0.62:0,r.z);
+      r.mesh.rotation.y=r.heading;
+    }
+    // 位置上报节流 10Hz（静止时降到心跳式，避免刷屏）
+    if(!Net.connected||!started) return;
+    moveTimer+=dt;
+    const moved=Math.hypot(P.x-lastSent.x,P.z-lastSent.z)>0.05
+      || Math.abs(P.heading-lastSent.heading)>0.05;
+    if(moveTimer>=0.1&&(moved||moveTimer>=1)){
+      moveTimer=0; lastSent={x:P.x,z:P.z,heading:P.heading};
+      Net.send({type:'move',x:Math.round(P.x*100)/100,z:Math.round(P.z*100)/100,
+        heading:Math.round(P.heading*1000)/1000,bikeId:P.riding?B.id:null});
+    }
+  };
 }
 
 /* ============ 碰撞（OBB推出） ============ */
@@ -575,9 +714,9 @@ function tryChop(){
   const i=nearestTree(); if(i===null) return;
   chopCooldown=0.45;
   const r=resources[i];
-  r.remaining--; r.shakeT=0.35;
   P.heading=Math.atan2(r.x-P.x,r.z-P.z);
-  Net.send({type:'chop',resource_id:r.id}); // 一期本地结算，联机后以服务器回包为准
+  if(Net.connected){ Net.send({type:'chop',resource_id:r.id}); return; } // 联机：服务端结算后广播
+  r.remaining--; r.shakeT=0.35;
   if(r.remaining<=0){
     r.state='falling'; r.fallT=0;
     r.respawn_at=Date.now()+60000;
@@ -589,11 +728,16 @@ function toggleBike(){
   if(!started) return;
   if(P.riding){
     P.riding=false;
+    if(Net.connected) Net.send({type:'bike_dismount',bike_id:B.id,
+      x:Math.round(B.x*100)/100,z:Math.round(B.z*100)/100,heading:B.heading});
+    B.riderId=null;
     P.x=B.x+Math.cos(B.heading)*1.1; P.z=B.z-Math.sin(B.heading)*1.1;
     const c=collide(P.x,P.z,0.45); P.x=c.x; P.z=c.z; saveGame();
   }else{
     const b=nearestBike();
-    if(b){ B=b; P.riding=true; B.speed=0; }
+    if(!b) return;
+    if(Net.connected) Net.send({type:'bike_mount',bike_id:b.id}); // 等服务端 bike 广播确认
+    else { B=b; P.riding=true; B.speed=0; }
   }
 }
 
@@ -623,6 +767,9 @@ function drawMinimap(){
   mm.drawImage(mmBase,0,0);
   mm.fillStyle='#e83e8c';
   for(const m of markers){ mm.beginPath(); mm.arc((m.x+1000)*180/2000,(m.z+1000)*180/2000,3,0,7); mm.fill(); }
+  mm.fillStyle='#2b7cd3';
+  for(const r of Net.remotes.values()){ mm.beginPath();
+    mm.arc((r.x+1000)*180/2000,(r.z+1000)*180/2000,3.5,0,7); mm.fill(); }
   const S=180/2000,x=(P.x+1000)*S,z=(P.z+1000)*S;
   mm.save(); mm.translate(x,z); mm.rotate(Math.PI-P.heading);
   mm.fillStyle='#fff'; mm.strokeStyle='#333'; mm.beginPath();
@@ -742,6 +889,7 @@ function start(){
     toast(I18N[lang].restored);
   }
   saveGame();
+  Net.maybeConnect();
   setTimeout(()=>toast(I18N[lang].clickLook),600);
 }
 
@@ -793,6 +941,11 @@ function animate(){
     }
   }
 
+  Net.tick(dt);
+  for(const b of bikes) if(!(P.riding&&B===b)){
+    b.mesh.position.set(b.x,0,b.z); b.mesh.rotation.set(0,b.heading,0);
+  }
+
   /* 树木状态推进：摇晃/倒伏/消失/60秒重生 */
   let treesDirty=false;
   resources.forEach((r,i)=>{
@@ -831,7 +984,7 @@ function animate(){
 animate();
 
 /* 调试/自检钩子 */
-window.__maodou={resources,houses,colliders,inventory,player:P,bikes,get bike(){return B;},MAP_DATA};
+window.__maodou={resources,houses,colliders,inventory,player:P,bikes,get bike(){return B;},Net,MAP_DATA};
 console.log('[毛豆村] 骨架要素',features.length,'道路',roads.length,'民房生成',houses.length,'树木资源点',resources.length);
 </script>
 </body>
