@@ -1,0 +1,838 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>毛豆村 Maodou Village</title>
+<style>
+  html,body{margin:0;padding:0;overflow:hidden;background:#87b5d6;font-family:"PingFang SC","Microsoft YaHei",sans-serif}
+  #app{position:fixed;inset:0}
+  canvas{display:block}
+  .panel{background:rgba(20,32,24,.78);color:#f2f5ee;border-radius:12px;padding:12px 16px;backdrop-filter:blur(4px)}
+  #login{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;background:linear-gradient(180deg,rgba(70,120,160,.55),rgba(40,80,50,.55));z-index:10}
+  #login .card{text-align:center;min-width:300px}
+  #login h1{margin:0 0 4px;font-size:34px;letter-spacing:2px}
+  #login p{margin:4px 0 14px;opacity:.85;font-size:14px}
+  #nick{width:220px;padding:9px 12px;border-radius:8px;border:none;font-size:16px;text-align:center}
+  #enter{display:block;margin:14px auto 4px;padding:10px 42px;border:none;border-radius:8px;background:#e8a33d;color:#fff;font-size:17px;cursor:pointer}
+  #enter:hover{background:#f2b354}
+  .langbar{margin-top:12px;font-size:13px}
+  .langbar button{background:transparent;border:1px solid rgba(255,255,255,.5);color:#fff;border-radius:6px;padding:3px 10px;margin:0 2px;cursor:pointer}
+  .langbar button.on{background:#e8a33d;border-color:#e8a33d}
+  #hud{position:fixed;left:14px;top:14px;z-index:5;display:none}
+  #hud .row{font-size:15px;line-height:1.7}
+  #hint{position:fixed;left:50%;bottom:22px;transform:translateX(-50%);z-index:5;display:none;font-size:15px;text-align:center}
+  #toast{position:fixed;left:50%;top:18%;transform:translateX(-50%);z-index:6;display:none;font-size:20px;font-weight:bold;color:#ffe9a8;text-shadow:0 1px 4px rgba(0,0,0,.6)}
+  #minimapWrap{position:fixed;right:14px;top:14px;z-index:5;display:none;text-align:center}
+  #minimap{border-radius:10px;border:2px solid rgba(255,255,255,.65)}
+  #compass{color:#fff;font-size:14px;text-shadow:0 1px 3px rgba(0,0,0,.7);margin-top:4px}
+  #credit{position:fixed;right:12px;bottom:8px;z-index:5;color:rgba(255,255,255,.85);font-size:12px;text-shadow:0 1px 2px rgba(0,0,0,.6)}
+  #langHud{position:fixed;left:14px;bottom:14px;z-index:5;display:none}
+  #bigmap{position:fixed;inset:0;z-index:8;display:none;align-items:center;justify-content:center;background:rgba(10,18,12,.72)}
+  #bigmap .box{display:flex;gap:14px;max-width:96vw;max-height:94vh}
+  #bigmapCanvas{border-radius:12px;border:2px solid rgba(255,255,255,.7);cursor:crosshair;background:#a8bf82}
+  #markerPanel{min-width:200px;max-width:260px;overflow:auto}
+  #markerPanel h3{margin:0 0 8px;font-size:16px}
+  #markerPanel .mk{font-size:13px;line-height:1.5;padding:6px 0;border-bottom:1px solid rgba(255,255,255,.18)}
+  #markerPanel button{background:#c23b2e;color:#fff;border:none;border-radius:5px;padding:1px 8px;cursor:pointer;float:right}
+  #mapBtn{cursor:pointer;text-decoration:underline}
+</style>
+<script type="importmap">
+{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js"}}
+</script>
+</head>
+<body>
+<div id="app"></div>
+
+<div id="login">
+  <div class="card panel">
+    <h1 id="t-title">毛豆村</h1>
+    <p id="t-sub">山西侯马 · 乔村（1:1 现实地图原型）</p>
+    <input id="nick" maxlength="12" placeholder="昵称">
+    <button id="enter">进入村子</button>
+    <p id="saveHint" style="display:none;opacity:.85;font-size:13px"></p>
+    <div class="langbar" id="langLogin"></div>
+  </div>
+</div>
+
+<div id="hud" class="panel">
+  <div class="row"><b id="hudName"></b> · <span id="hudPlace">乔村</span></div>
+  <div class="row">🪵 <span id="t-wood">木材</span> × <b id="woodCount">0</b> · <span id="mapBtn">🗺 <span id="t-map">大地图 (M)</span></span></div>
+  <div class="row" id="hudKeys" style="opacity:.85;font-size:13px"></div>
+  <div class="row" style="font-size:12px;opacity:.85"><span id="saveState"></span> · <a href="#" id="resetSave" style="color:inherit"></a></div>
+</div>
+<div id="hint" class="panel"></div>
+<div id="toast"></div>
+<div id="minimapWrap"><canvas id="minimap" width="180" height="180"></canvas><div id="compass">N ↑</div></div>
+<div id="langHud" class="langbar"></div>
+<div id="bigmap"><div class="box">
+  <canvas id="bigmapCanvas" width="860" height="860"></canvas>
+  <div id="markerPanel" class="panel"><h3 id="t-markers">我的标注</h3><p id="t-mapHint" style="font-size:13px;opacity:.85"></p><div id="markerList"></div></div>
+</div></div>
+<div id="credit">地图数据 © OpenStreetMap contributors (ODbL) · 毛豆村一期原型</div>
+
+<script>
+/* 真实骨架数据（map-pipeline/data/qiaocun-core.json 整份内嵌，本地米制坐标）
+   原点=乔村出生点 35.6131888,111.40479；x东 z南；1单位=1米。见 docs/坐标与分块规范.md */
+const MAP_DATA = {"meta":{"source":"OpenStreetMap (ODbL) © OpenStreetMap contributors","origin":{"name":"乔村出生点","lat":35.6131888,"lon":111.40479},"axes":"x east (m), z south (m), y up; 1 unit = 1 m","tile_size_m":512,"bbox_latlon":"35.604,111.394,35.622,111.416","bounds_local_m":{"x":[-1000.0,1000.0],"z":[-1000.0,1000.0]},"feature_count":104},"features":[{"osm_id":9655953894,"osm_type":"node","kind":"place","subtype":"village","name":"乔村","paths":[[[0.0,0.0]]],"tiles":["0,0"],"closed":false},{"osm_id":13358269130,"osm_type":"node","kind":"place","subtype":"quarter","name":"乔村北社区","paths":[[[-336.07,-635.48]]],"tiles":["-1,-2"],"closed":false},{"osm_id":206316447,"osm_type":"way","kind":"highway","subtype":"primary","name":"新田路","paths":[[[-1000.0,-869.88],[-990.65,-872.05],[-979.13,-874.72],[-975.7,-875.51],[-772.65,-925.56],[-620.29,-969.13],[-602.01,-978.76],[-576.34,-992.27],[-551.49,-1000.0]]],"tiles":["-2,-2"],"closed":false},{"osm_id":356032109,"osm_type":"way","kind":"water","subtype":"water","name":"浍河二水库","paths":[[[1000.0,993.68],[992.44,987.65],[976.96,1000.0]]],"tiles":["1,1"],"closed":true},{"osm_id":356032110,"osm_type":"way","kind":"highway","subtype":"tertiary","name":"","paths":[[[389.8,-274.13],[400.43,-274.44],[614.78,-273.96],[718.36,-273.72],[996.54,-275.74],[1000.0,-275.74]]],"tiles":["0,-1","1,-1"],"closed":false},{"osm_id":356032111,"osm_type":"way","kind":"highway","subtype":"residential","name":"","paths":[[[376.24,-958.39],[387.96,-958.65],[727.75,-960.5],[995.3,-961.92],[1000.0,-961.96]]],"tiles":["0,-2","1,-2"],"closed":false},{"osm_id":356032112,"osm_type":"way","kind":"highway","subtype":"residential","name":"","paths":[[[727.75,-960.5],[719.31,-593.52],[719.28,-583.33],[718.36,-273.72],[717.62,-25.53],[726.07,324.42],[994.08,376.4],[1000.0,377.54]]],"tiles":["1,-1","1,-2","1,0"],"closed":false},{"osm_id":356032113,"osm_type":"way","kind":"highway","subtype":"tertiary","name":"","paths":[[[87.58,-1000.0],[85.97,-960.49],[79.18,-793.3],[73.92,-664.16],[57.46,-346.15]]],"tiles":["0,-1","0,-2"],"closed":false},{"osm_id":356032114,"osm_type":"way","kind":"highway","subtype":"primary","name":"程王西路","paths":[[[-1000.0,-988.74],[-995.94,-988.79],[-979.61,-988.97],[-976.22,-989.01],[-914.31,-989.07],[-731.65,-990.96],[-720.52,-982.44],[-719.91,-973.58],[-720.16,-965.58],[-723.35,-956.8],[-728.57,-949.67]]],"tiles":["-2,-2"],"closed":false},{"osm_id":356032138,"osm_type":"way","kind":"highway","subtype":"primary","name":"侯后线","paths":[[[214.39,624.02],[249.37,485.66]]],"tiles":["0,0","0,1"],"closed":false},{"osm_id":356032139,"osm_type":"way","kind":"highway","subtype":"primary","name":"侯后线","paths":[[[249.37,485.66],[257.51,449.7],[395.23,-158.73]]],"tiles":["0,-1","0,0"],"closed":false},{"osm_id":357219354,"osm_type":"way","kind":"highway","subtype":"residential","name":"","paths":[[[994.62,-1000.0],[995.3,-961.92],[995.98,-584.29],[996.54,-275.74],[994.08,376.4]]],"tiles":["1,-1","1,-2","1,0"],"closed":false},{"osm_id":358485858,"osm_type":"way","kind":"highway","subtype":"primary","name":"新田路","paths":[[[-586.55,-1000.0],[-604.13,-992.01],[-624.03,-980.5],[-678.47,-964.44],[-728.57,-949.67],[-773.67,-937.07],[-977.26,-885.29],[-980.49,-884.54],[-991.78,-881.88],[-1000.0,-879.94]]],"tiles":["-2,-2"],"closed":false},{"osm_id":454517575,"osm_type":"way","kind":"waterway","subtype":"river","name":"浍河","paths":[[[517.48,1000.0],[531.18,919.99],[672.94,712.19],[591.91,613.86],[520.92,549.54],[448.21,545.89],[-76.11,677.95],[-901.42,891.58],[-1000.0,904.85]]],"tiles":["-1,1","-2,1","0,1","1,1"],"closed":false},{"osm_id":454517595,"osm_type":"way","kind":"building","subtype":"dam","name":"","paths":[[[842.6,1000.0],[903.15,946.03],[963.22,930.65],[1000.0,904.68],[1000.0,969.08],[992.44,987.65],[976.96,1000.0]]],"tiles":["1,1"],"closed":true},{"osm_id":520813305,"osm_type":"way","kind":"highway","subtype":"primary","name":"侯后线","paths":[[[129.82,1000.0],[214.39,624.02]]],"tiles":["0,1"],"closed":false},{"osm_id":746420970,"osm_type":"way","kind":"highway","subtype":"primary","name":"侯后线","paths":[[[376.73,-1000.0],[376.24,-958.39],[384.98,-582.16],[389.93,-368.85],[389.8,-274.13],[389.8,-272.27],[389.84,-186.0],[392.72,-171.41],[395.23,-158.73]]],"tiles":["0,-1","0,-2"],"closed":false},{"osm_id":746420972,"osm_type":"way","kind":"highway","subtype":"primary","name":"侯后线","paths":[[[395.23,-158.73],[401.46,-184.15],[400.43,-274.44],[401.64,-369.38],[396.7,-582.2],[387.96,-958.65],[388.3,-1000.0]]],"tiles":["0,-1","0,-2"],"closed":false},{"osm_id":1084227922,"osm_type":"way","kind":"highway","subtype":"unclassified","name":"","paths":[[[927.84,1000.0],[1000.0,940.42]]],"tiles":["1,1"],"closed":false},{"osm_id":1084227924,"osm_type":"way","kind":"building","subtype":"yes","name":"","paths":[[[-478.08,-36.16],[-459.89,-35.73],[-460.12,-26.06],[-478.31,-26.48],[-478.08,-36.16]]],"tiles":["-1,-1"],"closed":true},{"osm_id":1084227925,"osm_type":"way","kind":"building","subtype":"yes","name":"","paths":[[[-478.71,-72.89],[-458.44,-72.28],[-458.85,-58.68],[-479.11,-59.29],[-478.71,-72.89]]],"tiles":["-1,-1"],"closed":true},{"osm_id":1084227926,"osm_type":"way","kind":"building","subtype":"yes","name":"","paths":[[[-581.88,-14.39],[-538.66,-13.06],[-539.01,-1.96],[-582.22,-3.3],[-581.88,-14.39]]],"tiles":["-2,-1"],"closed":true},{"osm_id":1084227927,"osm_type":"way","kind":"highway","subtype":"residential","name":"","paths":[[[-454.31,7.53],[-216.93,12.92]]],"tiles":["-1,0"],"closed":false},{"osm_id":1084227932,"osm_type":"way","kind":"building","subtype":"yes","name":"","paths":[[[790.69,-60.02],[815.33,-59.53],[814.98,-41.89],[790.34,-42.38],[790.69,-60.02]]],"tiles":["1,-1"],"closed":true},{"osm_id":1084227933,"osm_type":"way","kind":"building","subtype":"yes","name":"","paths":[[[787.54,-60.15],[787.54,-49.58],[763.26,-49.58],[763.26,-60.15],[787.54,-60.15]]],"tiles":["1,-1"],"closed":true},{"osm_id":1084227934,"osm_type":"way","kind":"building","subtype":"yes","name":"","paths":[[[697.12,97.52],[635.67,98.41],[634.46,14.91],[695.9,14.02],[697.12,97.52]]],"tiles":["1,0"],"closed":true},{"osm_id":1084227935,"osm_type":"way","kind":"building","subtype":"yes","name":"","paths":[[[615.88,-333.69],[616.18,-310.61],[538.43,-309.58],[538.13,-332.67],[615.88,-333.69]]],"tiles":["1,-1"],"closed":true},{"osm_id":1084227936,"osm_type":"way","kind":"building","subtype":"yes","name":"","paths":[[[540.01,-371.29],[615.36,-371.63],[615.47,-349.5],[540.11,-349.16],[540.01,-371.29]]],"tiles":["1,-1"],"closed":true},{"osm_id":1084227937,"osm_type":"way","kind":"building","subtype":"yes","name":"","paths":[[[703.59,-352.06],[629.61,-350.69],[629.22,-372.1],[703.19,-373.48],[703.59,-352.06]]],"tiles":["1,-1"],"closed":true},{"osm_id":1084227938,"osm_type":"way","kind":"building","subtype":"yes","name":"","paths":[[[630.98,-332.84],[710.46,-333.53],[710.63,-313.15],[631.16,-312.46],[630.98,-332.84]]],"tiles":["1,-1"],"closed":true},{"osm_id":1084227939,"osm_type":"way","kind":"building","subtype":"yes","name":"","paths":[[[610.7,-442.45],[611.18,-413.03],[536.17,-411.82],[535.69,-441.24],[610.7,-442.45]]],"tiles":["1,-1"],"closed":true},{"osm_id":1084227940,"osm_type":"way","kind":"building","subtype":"yes","name":"","paths":[[[661.36,-498.29],[662.37,-477.77],[641.25,-476.74],[640.25,-497.27],[661.36,-498.29]]],"tiles":["1,-1"],"closed":true},{"osm_id":1084227941,"osm_type":"way","kind":"building","subtype":"yes","name":"","paths":[[[626.17,-538.8],[707.19,-539.15],[707.29,-516.02],[626.27,-515.68],[626.17,-538.8]]],"tiles":["1,-2"],"closed":true},{"osm_id":1084227942,"osm_type":"way","kind":"building","subtype":"yes","name":"","paths":[[[673.04,-468.6],[672.86,-505.5],[698.42,-505.62],[698.59,-468.71],[673.04,-468.6]]],"tiles":["1,-1"],"closed":true},{"osm_id":1084228019,"osm_type":"way","kind":"building","subtype":"yes","name":"","paths":[[[838.39,-856.16],[838.62,-777.23],[755.61,-776.99],[755.37,-855.93],[838.39,-856.16]]],"tiles":["1,-2"],"closed":true},{"osm_id":1084228020,"osm_type":"way","kind":"building","subtype":"yes","name":"","paths":[[[709.94,-871.41],[710.06,-835.32],[608.96,-834.98],[608.84,-871.07],[709.94,-871.41]]],"tiles":["1,-2"],"closed":true},{"osm_id":1084228021,"osm_type":"way","kind":"building","subtype":"yes","name":"","paths":[[[663.25,-941.61],[663.48,-900.07],[601.18,-899.72],[600.94,-941.27],[663.25,-941.61]]],"tiles":["1,-2"],"closed":true},{"osm_id":1084228022,"osm_type":"way","kind":"building","subtype":"yes","name":"","paths":[[[574.0,-916.9],[574.34,-891.26],[495.72,-890.24],[495.38,-915.86],[574.0,-916.9]]],"tiles":["0,-2","1,-2"],"closed":true},{"osm_id":1084228023,"osm_type":"way","kind":"building","subtype":"yes","name":"","paths":[[[506.89,-866.44],[574.51,-867.29],[574.82,-843.07],[507.2,-842.21],[506.89,-866.44]]],"tiles":["0,-2","1,-2"],"closed":true},{"osm_id":1084228024,"osm_type":"way","kind":"building","subtype":"yes","name":"","paths":[[[448.87,-865.92],[489.55,-866.95],[490.21,-840.99],[449.53,-839.97],[448.87,-865.92]]],"tiles":["0,-2"],"closed":true},{"osm_id":1084228025,"osm_type":"way","kind":"building","subtype":"yes","name":"","paths":[[[707.71,-814.61],[707.71,-776.5],[600.94,-776.5],[600.94,-814.61],[707.71,-814.61]]],"tiles":["1,-2"],"closed":true},{"osm_id":1084228026,"osm_type":"way","kind":"building","subtype":"yes","name":"","paths":[[[565.24,-805.33],[565.24,-687.26],[524.39,-687.26],[524.39,-805.33],[565.24,-805.33]]],"tiles":["1,-2"],"closed":true},{"osm_id":1084228027,"osm_type":"way","kind":"building","subtype":"yes","name":"","paths":[[[757.82,-759.34],[835.07,-760.72],[836.39,-686.62],[759.15,-685.25],[757.82,-759.34]]],"tiles":["1,-2"],"closed":true},{"osm_id":1084228028,"osm_type":"way","kind":"building","subtype":"yes","name":"","paths":[[[753.71,-672.15],[872.14,-673.01],[872.6,-609.41],[754.17,-608.55],[753.71,-672.15]]],"tiles":["1,-2"],"closed":true},{"osm_id":1084228029,"osm_type":"way","kind":"building","subtype":"yes","name":"","paths":[[[939.25,-532.79],[921.57,-532.42],[920.88,-565.55],[938.57,-565.92],[939.25,-532.79]]],"tiles":["1,-2"],"closed":true},{"osm_id":1084228030,"osm_type":"way","kind":"building","subtype":"yes","name":"","paths":[[[795.25,-412.99],[773.42,-412.69],[771.88,-524.76],[793.7,-525.06],[795.25,-412.99]]],"tiles":["1,-1","1,-2"],"closed":true},{"osm_id":1084228031,"osm_type":"way","kind":"building","subtype":"yes","name":"","paths":[[[911.28,-434.96],[911.62,-405.02],[806.4,-403.81],[806.06,-433.76],[911.28,-434.96]]],"tiles":["1,-1"],"closed":true},{"osm_id":1084228032,"osm_type":"way","kind":"building","subtype":"yes","name":"","paths":[[[804.0,-491.6],[803.67,-521.17],[911.28,-522.37],[911.62,-492.8],[804.0,-491.6]]],"tiles":["1,-1","1,-2"],"closed":true},{"osm_id":1084228033,"osm_type":"way","kind":"building","subtype":"yes","name":"","paths":[[[804.68,-478.04],[912.31,-478.39],[912.4,-448.88],[804.78,-448.53],[804.68,-478.04]]],"tiles":["1,-1"],"closed":true},{"osm_id":1084228035,"osm_type":"way","kind":"building","subtype":"yes","name":"","paths":[[[956.42,-205.82],[957.76,-141.48],[751.62,-137.19],[750.28,-201.53],[956.42,-205.82]]],"tiles":["1,-1"],"closed":true},{"osm_id":1084228036,"osm_type":"way","kind":"building","subtype":"warehouse","name":"","paths":[[[456.79,-182.13],[601.6,-182.87],[602.11,-83.23],[457.29,-82.48],[456.79,-182.13]]],"tiles":["0,-1","1,-1"],"closed":true},{"osm_id":1084228037,"osm_type":"way","kind":"building","subtype":"yes","name":"","paths":[[[572.99,-227.62],[572.95,-212.44],[481.77,-212.65],[481.75,-201.77],[458.87,-201.82],[458.92,-227.85],[572.99,-227.62]]],"tiles":["0,-1","1,-1"],"closed":true},{"osm_id":1084228038,"osm_type":"way","kind":"building","subtype":"yes","name":"","paths":[[[-789.35,-278.77],[-789.17,-208.91],[-920.99,-208.57],[-921.18,-278.42],[-789.35,-278.77]]],"tiles":["-2,-1"],"closed":true},{"osm_id":1084228039,"osm_type":"way","kind":"highway","subtype":"residential","name":"","paths":[[[40.33,-138.38],[145.61,-151.3],[264.31,-160.76],[392.72,-171.41]]],"tiles":["0,-1"],"closed":false},{"osm_id":1084228040,"osm_type":"way","kind":"highway","subtype":"residential","name":"","paths":[[[-207.95,-132.89],[38.85,-120.43]]],"tiles":["-1,-1","0,-1"],"closed":false},{"osm_id":1084228041,"osm_type":"way","kind":"highway","subtype":"residential","name":"","paths":[[[-224.31,132.83],[-216.93,12.92],[-207.95,-132.89],[-201.02,-245.47],[47.92,-230.4]]],"tiles":["-1,-1","-1,0","0,-1"],"closed":false},{"osm_id":1084228042,"osm_type":"way","kind":"highway","subtype":"residential","name":"","paths":[[[15.3,191.18],[15.3,99.87],[2.94,58.68],[-1.86,23.66],[3.63,3.06],[16.68,-14.79],[31.78,-34.7],[38.85,-120.43],[40.33,-138.38],[47.92,-230.4],[57.46,-346.15]]],"tiles":["-1,0","0,-1","0,0"],"closed":false},{"osm_id":1084228043,"osm_type":"way","kind":"building","subtype":"yes","name":"","paths":[[[-648.78,127.67],[-643.12,36.19],[-622.21,37.48],[-627.88,128.96],[-648.78,127.67]]],"tiles":["-2,0"],"closed":true},{"osm_id":1084228044,"osm_type":"way","kind":"building","subtype":"yes","name":"","paths":[[[-652.56,37.21],[-660.11,124.76],[-679.95,123.04],[-672.4,35.51],[-652.56,37.21]]],"tiles":["-2,0"],"closed":true},{"osm_id":1084228045,"osm_type":"way","kind":"building","subtype":"yes","name":"","paths":[[[-813.04,183.29],[-816.82,238.9],[-838.62,237.42],[-834.85,181.81],[-813.04,183.29]]],"tiles":["-2,0"],"closed":true},{"osm_id":1084228046,"osm_type":"way","kind":"building","subtype":"yes","name":"","paths":[[[-786.61,240.11],[-811.62,237.99],[-806.98,183.07],[-781.97,185.17],[-786.61,240.11]]],"tiles":["-2,0"],"closed":true},{"osm_id":1084228061,"osm_type":"way","kind":"building","subtype":"yes","name":"","paths":[[[-816.36,-612.47],[-747.18,-628.01],[-733.83,-568.6],[-803.01,-553.06],[-816.36,-612.47]]],"tiles":["-2,-2"],"closed":true},{"osm_id":1084228070,"osm_type":"way","kind":"building","subtype":"yes","name":"","paths":[[[103.69,733.09],[116.92,687.77],[132.36,692.28],[119.14,737.58],[103.69,733.09]]],"tiles":["0,1"],"closed":true},{"osm_id":1084228071,"osm_type":"way","kind":"highway","subtype":"unclassified","name":"","paths":[[[257.51,449.7],[204.79,454.49],[-212.66,396.33]]],"tiles":["-1,0","0,0"],"closed":false},{"osm_id":1152695933,"osm_type":"way","kind":"highway","subtype":"residential","name":"","paths":[[[-201.02,-245.47],[-191.21,-501.12],[-289.38,-1000.0]]],"tiles":["-1,-1","-1,-2"],"closed":false},{"osm_id":1152795240,"osm_type":"way","kind":"highway","subtype":"service","name":"","paths":[[[-914.31,-989.07],[-914.36,-983.85],[-914.54,-966.58],[-914.53,-947.61],[-914.52,-929.89]]],"tiles":["-2,-2"],"closed":false},{"osm_id":1152795241,"osm_type":"way","kind":"highway","subtype":"service","name":"","paths":[[[-953.55,-967.19],[-914.54,-966.58],[-835.26,-965.36]]],"tiles":["-2,-2"],"closed":false},{"osm_id":1152795242,"osm_type":"way","kind":"highway","subtype":"service","name":"","paths":[[[-968.26,-948.42],[-914.53,-947.61],[-835.17,-946.41]]],"tiles":["-2,-2"],"closed":false},{"osm_id":1152795243,"osm_type":"way","kind":"highway","subtype":"service","name":"","paths":[[[-970.29,-930.59],[-914.52,-929.89],[-894.22,-929.64]]],"tiles":["-2,-2"],"closed":false},{"osm_id":1152795245,"osm_type":"way","kind":"highway","subtype":"footway","name":"","paths":[[[-963.99,-902.35],[-735.21,-959.62],[-731.2,-965.46],[-729.99,-971.52],[-730.36,-976.87],[-736.06,-983.66],[-914.36,-983.85],[-968.84,-983.9],[-973.21,-981.72],[-979.52,-976.62],[-981.71,-971.52],[-978.19,-912.06],[-974.67,-905.87],[-970.18,-903.32],[-963.99,-902.35]]],"tiles":["-2,-2"],"closed":true},{"osm_id":1152795249,"osm_type":"way","kind":"highway","subtype":"footway","name":"","paths":[[[-970.18,-903.32],[-982.63,-899.97],[-993.54,-897.03],[-1000.0,-895.28]]],"tiles":["-2,-2"],"closed":false},{"osm_id":1152795251,"osm_type":"way","kind":"building","subtype":"yes","name":"","paths":[[[-969.37,-923.89],[-969.43,-913.28],[-953.77,-913.19],[-953.71,-923.8],[-969.37,-923.89]]],"tiles":["-2,-2"],"closed":true},{"osm_id":1152795252,"osm_type":"way","kind":"highway","subtype":"service","name":"","paths":[[[-604.13,-992.01],[-602.01,-978.76],[-592.13,-916.85],[-555.15,-744.86]]],"tiles":["-2,-2"],"closed":false},{"osm_id":1152795253,"osm_type":"way","kind":"highway","subtype":"service","name":"","paths":[[[79.18,-793.3],[-93.64,-796.63],[-127.52,-943.08],[-127.76,-965.63],[-128.12,-1000.0]]],"tiles":["-1,-2","0,-2"],"closed":false},{"osm_id":1152953416,"osm_type":"way","kind":"building","subtype":"yes","name":"","paths":[[[865.89,-856.77],[864.91,-686.55],[943.87,-686.11],[944.86,-856.31],[865.89,-856.77]]],"tiles":["1,-2"],"closed":true},{"osm_id":1152953417,"osm_type":"way","kind":"highway","subtype":"service","name":"","paths":[[[614.78,-273.96],[613.65,-214.21],[611.83,-209.7],[607.56,-207.5],[589.09,-206.25],[587.35,-205.72],[581.91,-204.05],[580.67,-196.6],[580.4,-192.74],[446.65,-190.4],[445.91,-58.65],[445.75,-29.03],[445.42,27.97],[444.99,103.22],[611.36,102.1],[610.51,26.69],[609.5,-59.0],[608.0,-187.85],[594.48,-192.82],[580.4,-192.74]]],"tiles":["0,-1","0,0","1,-1","1,0"],"closed":false},{"osm_id":1152990828,"osm_type":"way","kind":"building","subtype":"roof","name":"","paths":[[[-879.62,-883.01],[-876.48,-868.71],[-849.93,-874.52],[-853.06,-888.82],[-879.62,-883.01]]],"tiles":["-2,-2"],"closed":true},{"osm_id":1152990829,"osm_type":"way","kind":"landuse","subtype":"retail","name":"","paths":[[[-883.22,-854.37],[-840.12,-863.91],[-847.54,-897.45],[-890.64,-887.92],[-883.22,-854.37]]],"tiles":["-2,-2"],"closed":true},{"osm_id":1152990830,"osm_type":"way","kind":"highway","subtype":"residential","name":"","paths":[[[-544.19,-1000.0],[-477.13,-704.25],[-448.18,-576.55],[-433.13,-501.26]]],"tiles":["-1,-1","-1,-2","-2,-2"],"closed":false},{"osm_id":1152990831,"osm_type":"way","kind":"highway","subtype":"residential","name":"","paths":[[[-93.64,-796.63],[-159.7,-781.88]]],"tiles":["-1,-2"],"closed":false},{"osm_id":1152990832,"osm_type":"way","kind":"highway","subtype":"residential","name":"","paths":[[[-127.76,-965.63],[85.97,-960.49]]],"tiles":["-1,-2","0,-2"],"closed":false},{"osm_id":1153012198,"osm_type":"way","kind":"landuse","subtype":"residential","name":"","paths":[[[-487.67,-73.43],[-486.93,116.42],[-206.57,209.87],[165.03,173.08],[201.09,59.02],[268.78,38.42],[343.84,-133.04],[351.93,-331.71],[66.43,-307.42],[64.22,-218.39],[-191.12,-232.37],[-199.22,-57.24],[-487.67,-73.43]]],"tiles":["-1,-1","-1,0","0,-1","0,0"],"closed":true},{"osm_id":1153433520,"osm_type":"way","kind":"highway","subtype":"service","name":"","paths":[[[-844.11,-620.28],[-530.57,-692.03],[-477.13,-704.25]]],"tiles":["-1,-2","-2,-2"],"closed":false},{"osm_id":1153433521,"osm_type":"way","kind":"highway","subtype":"service","name":"","paths":[[[-539.39,-731.42],[-530.57,-692.03],[-469.86,-420.8]]],"tiles":["-1,-1","-2,-2"],"closed":false},{"osm_id":1153837016,"osm_type":"way","kind":"landuse","subtype":"industrial","name":"","paths":[[[430.78,-293.46],[964.56,-293.46],[976.4,-308.26],[978.45,-1000.0],[436.41,-1000.0],[431.63,-675.5],[430.78,-293.46]]],"tiles":["0,-1","0,-2","1,-1","1,-2"],"closed":true},{"osm_id":1153837017,"osm_type":"way","kind":"highway","subtype":"service","name":"","paths":[[[384.98,-582.16],[396.7,-582.2],[719.28,-583.33],[995.98,-584.29],[1000.0,-584.3]]],"tiles":["0,-2","1,-2"],"closed":false},{"osm_id":1162030553,"osm_type":"way","kind":"landuse","subtype":"residential","name":"","paths":[[[-518.41,-682.93],[-489.07,-545.69],[-451.18,-553.79],[-480.54,-691.02],[-518.41,-682.93]]],"tiles":["-1,-2","-2,-2"],"closed":true},{"osm_id":1162030554,"osm_type":"way","kind":"landuse","subtype":"residential","name":"","paths":[[[-405.56,-700.94],[-373.88,-554.81],[-428.41,-542.99],[-415.06,-481.45],[-323.72,-501.27],[-318.62,-477.8],[-197.98,-503.95],[-248.09,-735.08],[-405.56,-700.94]]],"tiles":["-1,-1","-1,-2"],"closed":true},{"osm_id":1162030555,"osm_type":"way","kind":"landuse","subtype":"residential","name":"","paths":[[[-468.71,-998.65],[-450.77,-892.32],[-407.21,-899.37],[-387.36,-835.31],[-268.85,-855.82],[-295.95,-1000.0],[-363.04,-1000.0],[-402.73,-983.28],[-407.68,-1000.0],[-464.8,-1000.0],[-468.71,-998.65]]],"tiles":["-1,-2"],"closed":true},{"osm_id":1162030556,"osm_type":"way","kind":"landuse","subtype":"residential","name":"","paths":[[[-218.06,-1000.0],[-201.56,-939.72],[-264.98,-929.48],[-183.62,-509.28],[-92.02,-517.6],[-88.82,-552.2],[-26.68,-582.3],[50.19,-590.63],[59.16,-789.2],[-90.74,-786.0],[-141.35,-958.93],[-158.65,-957.02],[-165.43,-1000.0]]],"tiles":["-1,-1","-1,-2","0,-2"],"closed":true},{"osm_id":1458411854,"osm_type":"way","kind":"highway","subtype":"primary_link","name":"","paths":[[[-678.47,-964.44],[-693.72,-966.58],[-702.92,-972.38],[-709.63,-981.49],[-719.38,-992.61],[-735.46,-1000.0]]],"tiles":["-2,-2"],"closed":false},{"osm_id":1563818837,"osm_type":"way","kind":"landuse","subtype":"farmland","name":"","paths":[[[269.13,633.49],[488.67,579.34],[515.75,585.24],[608.78,680.25],[586.14,687.65],[577.77,723.58],[603.86,731.46],[558.07,783.15],[541.34,827.45],[495.56,806.29],[375.46,742.78],[343.94,735.89],[311.95,726.04],[284.87,715.21],[270.1,703.89],[269.13,633.49]]],"tiles":["0,1","1,1"],"closed":true},{"osm_id":1563818854,"osm_type":"way","kind":"building","subtype":"warehouse","name":"","paths":[[[453.44,-34.87],[601.77,-35.18],[601.87,12.35],[453.54,12.68],[453.44,-34.87]]],"tiles":["0,-1","0,0","1,-1","1,0"],"closed":true},{"osm_id":1563818855,"osm_type":"way","kind":"building","subtype":"warehouse","name":"","paths":[[[452.96,45.16],[601.29,44.86],[601.39,92.37],[453.06,92.71],[452.96,45.16]]],"tiles":["0,0","1,0"],"closed":true},{"osm_id":1563818856,"osm_type":"way","kind":"building","subtype":"warehouse","name":"","paths":[[[408.19,-20.15],[434.38,-20.07],[433.98,98.36],[394.06,98.22],[394.24,45.76],[407.98,45.81],[408.19,-20.15]]],"tiles":["0,-1","0,0"],"closed":true},{"osm_id":1563818857,"osm_type":"way","kind":"building","subtype":"roof","name":"","paths":[[[594.17,-220.2],[600.15,-220.21],[600.2,-199.83],[594.23,-199.81],[594.17,-220.2]]],"tiles":["1,-1"],"closed":true},{"osm_id":1563818858,"osm_type":"way","kind":"highway","subtype":"service","name":"","paths":[[[445.75,-29.03],[404.14,-26.13],[381.92,78.22],[385.78,97.55],[392.22,102.7],[444.99,103.22]]],"tiles":["0,-1","0,0"],"closed":false},{"osm_id":1563818859,"osm_type":"way","kind":"highway","subtype":"service","name":"","paths":[[[445.91,-58.65],[609.5,-59.0]]],"tiles":["0,-1","1,-1"],"closed":false},{"osm_id":1563818860,"osm_type":"way","kind":"highway","subtype":"service","name":"","paths":[[[445.42,27.97],[610.51,26.69]]],"tiles":["0,0","1,0"],"closed":false},{"osm_id":1563818861,"osm_type":"way","kind":"highway","subtype":"service","name":"","paths":[[[479.43,-233.86],[582.11,-233.14],[586.24,-233.38],[587.35,-205.72]]],"tiles":["0,-1","1,-1"],"closed":false},{"osm_id":1563818862,"osm_type":"way","kind":"building","subtype":"shed","name":"","paths":[[[406.16,-78.61],[414.9,-78.59],[414.85,-59.3],[406.11,-59.32],[406.16,-78.61]]],"tiles":["0,-1"],"closed":true},{"osm_id":1563818863,"osm_type":"way","kind":"landuse","subtype":"industrial","name":"","paths":[[[680.6,198.85],[708.96,198.35],[710.02,259.36],[681.67,259.85],[680.6,198.85]]],"tiles":["1,0"],"closed":true},{"osm_id":1563818864,"osm_type":"way","kind":"landuse","subtype":"farmland","name":"","paths":[[[335.69,191.86],[381.56,198.9],[389.57,204.24],[411.66,209.34],[420.65,209.09],[420.16,225.11],[422.53,229.52],[434.09,229.73],[435.7,226.09],[436.54,211.1],[529.64,217.35],[552.45,254.0],[559.98,279.25],[558.76,336.53],[572.84,346.49],[567.99,396.5],[499.78,393.58],[504.39,468.35],[497.84,483.4],[498.08,494.81],[368.7,495.79],[289.82,482.43],[274.52,478.06],[285.44,403.05],[302.43,381.68],[303.41,322.94],[335.69,191.86]]],"tiles":["0,0","1,0"],"closed":true},{"osm_id":1563818865,"osm_type":"way","kind":"landuse","subtype":"farmland","name":"","paths":[[[681.8,747.59],[697.91,734.39],[708.21,736.65],[736.24,760.48],[734.63,771.44],[732.69,779.81],[745.58,786.58],[754.59,783.35],[774.57,799.13],[761.68,843.58],[714.34,913.16],[654.75,886.74],[637.36,886.11],[620.93,875.8],[608.05,867.74],[600.96,856.79],[606.44,829.73],[639.29,782.38],[653.14,778.84],[681.8,747.59]]],"tiles":["1,1"],"closed":true}]};
+</script>
+
+<script type="module">
+import * as THREE from 'three';
+
+/* ============ 四语 UI ============ */
+const I18N = {
+  'zh-CN':{title:'毛豆村',sub:'山西侯马 · 乔村（1:1 现实地图原型）',nick:'昵称',enter:'进入村子',wood:'木材',
+    keys:'WASD 移动 · 点击画面鼠标转视角(ESC释放) · Shift 奔跑 · M 大地图',chop:'按 F 砍树',bikeOn:'按 E 骑共享单车',bikeOff:'按 E 下车',
+    gotWood:'木材 +1',treeDown:'树倒了！',place:'乔村',speed:'速度',guest:'村民',saved:'已存档',restored:'已恢复上次进度',reset:'重置存档',continueHint:'检测到存档，进入后恢复上次位置与物资',map:'大地图 (M)',markers:'我的标注',mapHint:'点击地图任意位置添加标注并写备注；M 或点地图外关闭',markerDefault:'标记',del:'删',clickLook:'点击画面锁定鼠标转视角，ESC 释放'},
+  'zh-TW':{title:'毛豆村',sub:'山西侯馬 · 喬村（1:1 現實地圖原型）',nick:'暱稱',enter:'進入村子',wood:'木材',
+    keys:'WASD 移動 · 滑鼠拖動視角 · Shift 奔跑',chop:'按 F 砍樹',bikeOn:'按 E 騎共享單車',bikeOff:'按 E 下車',
+    gotWood:'木材 +1',treeDown:'樹倒了！',place:'喬村',speed:'速度',guest:'村民',saved:'已存檔',restored:'已恢復上次進度',reset:'重置存檔',continueHint:'偵測到存檔，進入後恢復上次位置與物資',map:'大地圖 (M)',markers:'我的標註',mapHint:'點擊地圖任意位置新增標註並寫備註；M 或點地圖外關閉',markerDefault:'標記',del:'刪',clickLook:'點擊畫面鎖定滑鼠轉視角，ESC 釋放'},
+  'en':{title:'Maodou Village',sub:'Qiaocun, Houma, Shanxi (1:1 real-map prototype)',nick:'Nickname',enter:'Enter village',wood:'Wood',
+    keys:'WASD move · drag mouse to look · Shift run',chop:'Press F to chop',bikeOn:'Press E to ride a shared bike',bikeOff:'Press E to get off',
+    gotWood:'Wood +1',treeDown:'Timber!',place:'Qiaocun',speed:'Speed',guest:'Villager',saved:'Saved',restored:'Progress restored',reset:'Reset save',continueHint:'Save found — your position and items will be restored',map:'Map (M)',markers:'My markers',mapHint:'Click anywhere on the map to add a marker with a note; M or click outside to close',markerDefault:'Marker',del:'Del',clickLook:'Click the view to lock mouse look, ESC to release'},
+  'ja':{title:'毛豆村',sub:'山西省侯馬市・喬村（1:1 実地図プロトタイプ）',nick:'ニックネーム',enter:'村に入る',wood:'木材',
+    keys:'WASD 移動 · マウスドラッグで視点 · Shift ダッシュ',chop:'Fキーで木を切る',bikeOn:'Eキーでシェア自転車に乗る',bikeOff:'Eキーで降りる',
+    gotWood:'木材 +1',treeDown:'木が倒れた！',place:'喬村',speed:'速度',guest:'村人',saved:'保存済み',restored:'前回の進捗を復元',reset:'セーブをリセット',continueHint:'セーブが見つかりました。位置とアイテムを復元します',map:'地図 (M)',markers:'マイマーカー',mapHint:'地図をクリックしてメモ付きマーカーを追加。Mキーか外側クリックで閉じる',markerDefault:'マーカー',del:'削除',clickLook:'画面をクリックでマウス視点、ESCで解除'}
+};
+const SAVE_KEY='maodou-village-save-v1';
+let SAVE=null; try{ SAVE=JSON.parse(localStorage.getItem(SAVE_KEY)||'null'); }catch(e){}
+let lang = (SAVE&&I18N[SAVE.lang]) ? SAVE.lang : 'zh-CN';
+const $ = id => document.getElementById(id);
+function applyLang(){
+  const t = I18N[lang];
+  $('t-title').textContent=t.title; $('t-sub').textContent=t.sub;
+  $('nick').placeholder=t.nick; $('enter').textContent=t.enter;
+  $('t-wood').textContent=t.wood; $('hudPlace').textContent=t.place; $('hudKeys').textContent=t.keys;
+  $('resetSave').textContent=t.reset; $('t-map').textContent=t.map; $('t-markers').textContent=t.markers; $('t-mapHint').textContent=t.mapHint; if(SAVE) $('saveHint').textContent=t.continueHint; if(typeof renderMarkerList==='function') renderMarkerList();
+  document.title=t.title+' Maodou Village';
+  document.querySelectorAll('.langbar button').forEach(b=>b.classList.toggle('on',b.dataset.lang===lang));
+}
+for(const bar of [$('langLogin'),$('langHud')]){
+  for(const [code,label] of [['zh-CN','简体'],['zh-TW','繁體'],['en','EN'],['ja','日本語']]){
+    const b=document.createElement('button'); b.textContent=label; b.dataset.lang=code;
+    b.onclick=()=>{lang=code;applyLang();}; bar.appendChild(b);
+  }
+}
+applyLang();
+if(SAVE){ if(SAVE.name) $('nick').value=SAVE.name; $('saveHint').style.display='block'; }
+
+/* ============ 工具：确定性随机（同种子同村子） ============ */
+let seed = 20261223;
+function rand(){ seed|=0; seed=seed+0x6D2B79F5|0; let t=Math.imul(seed^seed>>>15,1|seed); t=t+Math.imul(t^t>>>7,61|t)^t; return ((t^t>>>14)>>>0)/4294967296; }
+const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+const dist2=(ax,az,bx,bz)=>{const dx=ax-bx,dz=az-bz;return dx*dx+dz*dz;};
+function distToSeg(px,pz,a,b){
+  const dx=b[0]-a[0],dz=b[1]-a[1],L=dx*dx+dz*dz||1e-9;
+  const t=clamp(((px-a[0])*dx+(pz-a[1])*dz)/L,0,1);
+  return Math.hypot(px-(a[0]+dx*t),pz-(a[1]+dz*t));
+}
+function pointInPoly(x,z,poly){
+  let inside=false;
+  for(let i=0,j=poly.length-1;i<poly.length;j=i++){
+    const xi=poly[i][0],zi=poly[i][1],xj=poly[j][0],zj=poly[j][1];
+    if(((zi>z)!==(zj>z)) && (x<(xj-xi)*(z-zi)/(zj-zi)+xi)) inside=!inside;
+  }
+  return inside;
+}
+const tileId=(x,z)=>Math.floor(x/512)+','+Math.floor(z/512); // 512m分块（规范）
+
+/* ============ 背包（正式物资结构，四期交易行复用） ============ */
+const inventory = { items:{ wood:{item_id:'wood',name:'木材',count:0} } };
+function addItem(id,n){ inventory.items[id].count+=n; $('woodCount').textContent=inventory.items.wood.count; }
+
+/* ============ 联机接口预留（一期原型本地运行，服务端权威结算后接） ============
+   约定：客户端只发请求 {type:'chop',resource_id} / {type:'move',x,z,heading}，
+   服务器回 {type:'resource',id,remaining,respawn_at} 与玩家位置广播。 */
+const Net = { connected:false, send(msg){ /* TODO 接 WebSocket */ }, onMessage:null };
+
+/* ============ 场景 ============ */
+const renderer = new THREE.WebGLRenderer({antialias:true});
+renderer.setSize(innerWidth,innerHeight);
+renderer.setPixelRatio(Math.min(devicePixelRatio,2));
+renderer.shadowMap.enabled=true; renderer.shadowMap.type=THREE.PCFSoftShadowMap;
+$('app').appendChild(renderer.domElement);
+
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x87b5d6);
+scene.fog = new THREE.Fog(0x87b5d6, 260, 1400);
+const camera = new THREE.PerspectiveCamera(58, innerWidth/innerHeight, 0.1, 3000);
+
+scene.add(new THREE.HemisphereLight(0xcfe8ff,0x6a7a52,0.95));
+const sun = new THREE.DirectionalLight(0xfff2d8,1.6);
+sun.castShadow=true;
+sun.shadow.mapSize.set(2048,2048);
+Object.assign(sun.shadow.camera,{left:-90,right:90,top:90,bottom:-90,near:1,far:400});
+scene.add(sun); scene.add(sun.target);
+
+/* 地面 */
+const ground = new THREE.Mesh(new THREE.PlaneGeometry(2400,2400),
+  new THREE.MeshLambertMaterial({color:0x9db877}));
+ground.rotation.x=-Math.PI/2; ground.receiveShadow=true; scene.add(ground);
+
+/* ============ 真实骨架渲染 ============ */
+const features = MAP_DATA.features;
+const roads = features.filter(f=>f.kind==='highway');
+const colliders = []; // {x,z,hw,hd,cos,sin} OBB
+function addCollider(x,z,hw,hd,rot){ colliders.push({x,z,hw,hd,cos:Math.cos(rot),sin:Math.sin(rot)}); }
+
+function shapeFromPath(path){ // shape平面 (x,-z)，rotateX(-90°) 后落回世界 (x,z)
+  const s=new THREE.Shape();
+  path.forEach((p,i)=> i?s.lineTo(p[0],-p[1]):s.moveTo(p[0],-p[1]));
+  s.closePath(); return s;
+}
+/* 用地色块 */
+const landColors={residential:0xd9c9a3,farmland:0xb5c46e,industrial:0xb9b9b4,retail:0xe0c8a8};
+for(const f of features.filter(f=>f.kind==='landuse')){
+  for(const path of f.paths){
+    if(path.length<3) continue;
+    const m=new THREE.Mesh(new THREE.ShapeGeometry(shapeFromPath(path)),
+      new THREE.MeshLambertMaterial({color:landColors[f.subtype]||0xcac29a,side:THREE.DoubleSide}));
+    m.rotation.x=-Math.PI/2; m.position.y=0.02; m.receiveShadow=true; scene.add(m);
+  }
+}
+/* 水面（水库） */
+for(const f of features.filter(f=>f.kind==='water')){
+  for(const path of f.paths){
+    if(path.length<3) continue;
+    const m=new THREE.Mesh(new THREE.ShapeGeometry(shapeFromPath(path)),
+      new THREE.MeshLambertMaterial({color:0x3f7fbf,side:THREE.DoubleSide}));
+    m.rotation.x=-Math.PI/2; m.position.y=0.04; scene.add(m);
+  }
+}
+/* 折线 → 带状面（道路/河流） */
+function ribbon(paths,width,y,color){
+  const pos=[],idx=[]; let vi=0;
+  for(const path of paths){
+    for(let i=0;i<path.length-1;i++){
+      const a=path[i],b=path[i+1];
+      let dx=b[0]-a[0],dz=b[1]-a[1]; const L=Math.hypot(dx,dz)||1; dx/=L; dz/=L;
+      const nx=-dz*width/2,nz=dx*width/2;
+      pos.push(a[0]+nx,y,a[1]+nz, a[0]-nx,y,a[1]-nz, b[0]+nx,y,b[1]+nz, b[0]-nx,y,b[1]-nz);
+      idx.push(vi,vi+1,vi+2, vi+1,vi+3,vi+2); vi+=4;
+    }
+  }
+  const g=new THREE.BufferGeometry();
+  g.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));
+  g.setIndex(idx); g.computeVertexNormals();
+  const m=new THREE.Mesh(g,new THREE.MeshLambertMaterial({color,side:THREE.DoubleSide}));
+  m.receiveShadow=true; scene.add(m); return m;
+}
+const roadWidth={primary:12,primary_link:8,tertiary:8,residential:6,unclassified:5,service:4,footway:2};
+const roadColor={primary:0x4a4a4f,primary_link:0x55555c,tertiary:0x5c5c60,residential:0x8a8578,unclassified:0x8a8578,service:0x9a958a,footway:0xb0a890};
+for(const sub of Object.keys(roadWidth)){
+  const paths=roads.filter(f=>f.subtype===sub).flatMap(f=>f.paths);
+  if(paths.length) ribbon(paths,roadWidth[sub],0.06,roadColor[sub]);
+}
+/* 浍河（真实河道，出生点南约800m） */
+const river=features.find(f=>f.kind==='waterway');
+if(river) ribbon(river.paths,20,0.05,0x3f7fbf);
+
+/* 真实建筑（多为侯后线以东工业/仓储） */
+const bColors=[0xb8a898,0xa89888,0xc4b4a0,0x9aa0a4];
+features.filter(f=>f.kind==='building').forEach((f,fi)=>{
+  for(const path of f.paths){
+    if(path.length<3) continue;
+    const h=f.subtype==='warehouse'?8:f.subtype==='shed'?4:6;
+    const geo=new THREE.ExtrudeGeometry(shapeFromPath(path),{depth:h,bevelEnabled:false});
+    const m=new THREE.Mesh(geo,new THREE.MeshLambertMaterial({color:bColors[fi%bColors.length],side:THREE.DoubleSide}));
+    m.rotation.x=-Math.PI/2; m.castShadow=true; m.receiveShadow=true; scene.add(m);
+    const xs=path.map(p=>p[0]),zs=path.map(p=>p[1]);
+    addCollider((Math.min(...xs)+Math.max(...xs))/2,(Math.min(...zs)+Math.max(...zs))/2,
+      (Math.max(...xs)-Math.min(...xs))/2,(Math.max(...zs)-Math.min(...zs))/2,0);
+  }
+});
+
+/* ============ L2 民房程序化生成（住宅用地内沿村道排布） ============ */
+const roadSegs=[];
+for(const f of roads) for(const path of f.paths)
+  for(let i=0;i<path.length-1;i++) roadSegs.push([path[i],path[i+1],f.subtype]);
+function distToRoads(x,z){
+  let best=1e9,ang=0;
+  for(const [a,b] of roadSegs){
+    const d=distToSeg(x,z,a,b);
+    if(d<best){best=d;ang=Math.atan2(b[0]-a[0],b[1]-a[1]);}
+  }
+  return {d:best,ang};
+}
+const residentialPolys=features.filter(f=>f.kind==='landuse'&&f.subtype==='residential').flatMap(f=>f.paths);
+const houses=[];
+for(let tries=0;tries<6000 && houses.length<150;tries++){
+  const poly=residentialPolys[Math.floor(rand()*residentialPolys.length)];
+  const xs=poly.map(p=>p[0]),zs=poly.map(p=>p[1]);
+  const x=Math.min(...xs)+rand()*(Math.max(...xs)-Math.min(...xs));
+  const z=Math.min(...zs)+rand()*(Math.max(...zs)-Math.min(...zs));
+  if(!pointInPoly(x,z,poly)) continue;
+  if(Math.hypot(x,z)<16) continue;                       // 出生点留空地
+  const rd=distToRoads(x,z);
+  if(rd.d<9||rd.d>70) continue;                          // 沿村道但不压路
+  if(houses.some(h=>dist2(x,z,h.x,h.z)<15*15)) continue;
+  houses.push({x,z,rot:rd.ang+(rand()<0.5?0:Math.PI),w:9+rand()*3,d:6.5+rand()*1.5,h:3.1+rand()*0.7});
+}
+{
+  const wallGeo=new THREE.BoxGeometry(1,1,1); wallGeo.translate(0,0.5,0);
+  const walls=new THREE.InstancedMesh(wallGeo,new THREE.MeshLambertMaterial({color:0xffffff}),houses.length);
+  // 屋顶三棱柱（单位尺寸，实例缩放）
+  const roofShape=new THREE.Shape(); roofShape.moveTo(-0.58,0); roofShape.lineTo(0.58,0); roofShape.lineTo(0,0.42); roofShape.closePath();
+  const roofGeo=new THREE.ExtrudeGeometry(roofShape,{depth:1.06,bevelEnabled:false});
+  roofGeo.translate(0,0,-0.53);
+  const roofs=new THREE.InstancedMesh(roofGeo,new THREE.MeshLambertMaterial({color:0xffffff}),houses.length);
+  const doorGeo=new THREE.BoxGeometry(1.1,2.1,0.12); doorGeo.translate(0,1.05,0);
+  const doors=new THREE.InstancedMesh(doorGeo,new THREE.MeshLambertMaterial({color:0x5a3d28}),houses.length);
+  const wallPalette=[0xe6d7bd,0xd9c2a8,0xcbb59a,0xe0e0da,0xd4a488].map(c=>new THREE.Color(c));
+  const roofPalette=[0x8a4a3a,0x6e4a3f,0x7a7f85,0x94503c].map(c=>new THREE.Color(c));
+  const m4=new THREE.Matrix4(),q=new THREE.Quaternion(),e=new THREE.Euler(),v=new THREE.Vector3(),s=new THREE.Vector3();
+  houses.forEach((h,i)=>{
+    e.set(0,h.rot,0); q.setFromEuler(e);
+    m4.compose(v.set(h.x,0,h.z),q,s.set(h.w,h.h,h.d)); walls.setMatrixAt(i,m4);
+    walls.setColorAt(i,wallPalette[i%wallPalette.length]);
+    m4.compose(v.set(h.x,h.h,h.z),q,s.set(h.w,2.6,h.d)); roofs.setMatrixAt(i,m4);
+    roofs.setColorAt(i,roofPalette[i%roofPalette.length]);
+    const fx=Math.sin(h.rot),fz=Math.cos(h.rot);
+    m4.compose(v.set(h.x+fx*(h.d/2+0.05),0,h.z+fz*(h.d/2+0.05)),q,s.set(1,1,1)); doors.setMatrixAt(i,m4);
+    addCollider(h.x,h.z,h.w/2,h.d/2,h.rot);
+  });
+  walls.castShadow=roofs.castShadow=true; walls.receiveShadow=true;
+  scene.add(walls,roofs,doors);
+}
+
+/* ============ 树木：资源点统一模型（砍树/钓鱼/挖矿同构） ============ */
+const resources=[]; // {id,type,x,z,tile_id,remaining,respawn_at,state,scale,fallT,shakeT}
+function treeSpotOk(x,z){
+  if(Math.abs(x)>980||Math.abs(z)>980) return false;
+  if(Math.hypot(x,z)<10) return false;
+  if(distToRoads(x,z).d<5) return false;
+  if(houses.some(h=>dist2(x,z,h.x,h.z)<9*9)) return false;
+  if(resources.some(r=>dist2(x,z,r.x,r.z)<6*6)) return false;
+  return true;
+}
+function addTree(x,z){
+  resources.push({id:'tree-'+String(resources.length+1).padStart(4,'0'),type:'tree',x,z,
+    tile_id:tileId(x,z),remaining:3,respawn_at:null,state:'alive',scale:0.85+rand()*0.5,
+    rot:rand()*Math.PI*2,fallT:0,shakeT:0,fallDir:rand()*Math.PI*2});
+}
+/* 出生点周边先种一圈，保证开局走几步就能砍 */
+for(let i=0;i<14;i++){
+  const a=i/14*Math.PI*2+rand()*0.3, r=15+rand()*18;
+  const x=Math.cos(a)*r, z=Math.sin(a)*r;
+  if(treeSpotOk(x,z)) addTree(x,z);
+}
+/* 沿道路两侧 */
+for(const [a,b,sub] of roadSegs){
+  if(sub==='service'||sub==='footway') continue;
+  const L=Math.hypot(b[0]-a[0],b[1]-a[1]); if(L<20) continue;
+  const n=Math.floor(L/52);
+  for(let i=0;i<n;i++){
+    const t=(i+0.5)/n, side=rand()<0.5?1:-1;
+    const dx=(b[0]-a[0])/L,dz=(b[1]-a[1])/L;
+    const off=(roadWidth[sub]/2+3.5+rand()*2)*side;
+    const x=a[0]+(b[0]-a[0])*t-dz*off, z=a[1]+(b[1]-a[1])*t+dx*off;
+    if(treeSpotOk(x,z)) addTree(x,z);
+  }
+}
+/* 沿浍河两岸 */
+if(river) for(const path of river.paths) for(let i=0;i<path.length-1;i++){
+  const a=path[i],b=path[i+1],L=Math.hypot(b[0]-a[0],b[1]-a[1]);
+  const n=Math.floor(L/42);
+  for(let k=0;k<n;k++){
+    const t=(k+0.5)/n,side=rand()<0.5?1:-1;
+    const dx=(b[0]-a[0])/L,dz=(b[1]-a[1])/L,off=(13+rand()*5)*side;
+    const x=a[0]+(b[0]-a[0])*t-dz*off,z=a[1]+(b[1]-a[1])*t+dx*off;
+    if(treeSpotOk(x,z)) addTree(x,z);
+  }
+}
+/* 村里与田边散布补足到约220棵 */
+for(let tries=0;tries<4000&&resources.length<220;tries++){
+  const x=(rand()*2-1)*700,z=(rand()*2-1)*700;
+  if(treeSpotOk(x,z)&&distToRoads(x,z).d<90) addTree(x,z);
+}
+const trunkGeo=new THREE.CylinderGeometry(0.16,0.24,2.2,6); trunkGeo.translate(0,1.1,0);
+const canopyGeo=new THREE.IcosahedronGeometry(1.7,0); canopyGeo.translate(0,3.6,0);
+const trunks=new THREE.InstancedMesh(trunkGeo,new THREE.MeshLambertMaterial({color:0x6b4a2f}),resources.length);
+const canopies=new THREE.InstancedMesh(canopyGeo,new THREE.MeshLambertMaterial({color:0xffffff}),resources.length);
+trunks.castShadow=canopies.castShadow=true;
+{
+  const greens=[0x4e7d3a,0x5d8f42,0x42703a,0x6a9a4a].map(c=>new THREE.Color(c));
+  resources.forEach((r,i)=>canopies.setColorAt(i,greens[i%greens.length]));
+}
+scene.add(trunks,canopies);
+const _m4=new THREE.Matrix4(),_q=new THREE.Quaternion(),_e=new THREE.Euler(),_v=new THREE.Vector3(),_s=new THREE.Vector3();
+function updateTreeMatrix(i){
+  const r=resources[i];
+  let tilt=0,grow=1;
+  if(r.state==='falling') tilt=Math.min(1,r.fallT/1.1)*Math.PI/2*0.96;
+  if(r.state==='gone') grow=0.0001;
+  if(r.state==='growing') grow=Math.min(1,r.fallT/2);
+  const shake=r.shakeT>0?Math.sin(r.shakeT*40)*0.06*r.shakeT:0;
+  _e.set(Math.cos(r.fallDir)*tilt+shake,r.rot,Math.sin(r.fallDir)*tilt); _q.setFromEuler(_e);
+  const sc=r.scale*grow;
+  _m4.compose(_v.set(r.x,0,r.z),_q,_s.set(sc,sc,sc));
+  trunks.setMatrixAt(i,_m4); canopies.setMatrixAt(i,_m4);
+}
+resources.forEach((_,i)=>updateTreeMatrix(i));
+trunks.instanceMatrix.needsUpdate=canopies.instanceMatrix.needsUpdate=true;
+
+/* ============ 路名牌 ============ */
+function makeSign(text,x,z,big){
+  const c=document.createElement('canvas'); c.width=512; c.height=128;
+  const g=c.getContext('2d');
+  g.fillStyle='#2e5d3a'; g.fillRect(0,0,512,128);
+  g.strokeStyle='#fff'; g.lineWidth=6; g.strokeRect(8,8,496,112);
+  g.fillStyle='#fff'; g.font='bold 62px "PingFang SC","Microsoft YaHei",sans-serif';
+  g.textAlign='center'; g.textBaseline='middle'; g.fillText(text,256,68);
+  const sp=new THREE.Sprite(new THREE.SpriteMaterial({map:new THREE.CanvasTexture(c)}));
+  const w=big?22:15; sp.scale.set(w,w/4,1); sp.position.set(x,4.6,z); scene.add(sp);
+  const post=new THREE.Mesh(new THREE.CylinderGeometry(0.09,0.09,4,6),
+    new THREE.MeshLambertMaterial({color:0x777777}));
+  post.position.set(x,2,z); scene.add(post);
+}
+function closestOnNamedRoad(name){
+  let best=null;
+  for(const f of roads.filter(f=>f.name===name)) for(const path of f.paths)
+    for(let i=0;i<path.length-1;i++){
+      const a=path[i],b=path[i+1];
+      const dx=b[0]-a[0],dz=b[1]-a[1],L=dx*dx+dz*dz||1e-9;
+      const t=clamp(-(a[0]*dx+a[1]*dz)/L,0,1);
+      const px=a[0]+dx*t,pz=a[1]+dz*t,d=Math.hypot(px,pz);
+      if(!best||d<best.d) best={d,x:px,z:pz};
+    }
+  return best;
+}
+makeSign('乔 村',6,-6,true);
+const hh=closestOnNamedRoad('侯后线'); if(hh) makeSign('侯后线',hh.x-10,hh.z);
+const xt=closestOnNamedRoad('新田路'); if(xt) makeSign('新田路',xt.x+16,xt.z+26);
+if(river){ const rp=river.paths[0][Math.floor(river.paths[0].length/2)]; makeSign('浍 河',rp[0],rp[1]-18); }
+makeSign('乔村北社区',-336,-635);
+
+/* ============ 玩家与自行车 ============ */
+function makeNameSprite(name){
+  const c=document.createElement('canvas'); c.width=256; c.height=64;
+  const g=c.getContext('2d'); g.font='bold 34px "PingFang SC","Microsoft YaHei",sans-serif';
+  g.textAlign='center'; g.fillStyle='rgba(0,0,0,.45)';
+  const w=g.measureText(name).width+24; g.fillRect(128-w/2,8,w,46);
+  g.fillStyle='#fff'; g.fillText(name,128,44);
+  const sp=new THREE.Sprite(new THREE.SpriteMaterial({map:new THREE.CanvasTexture(c),depthTest:false}));
+  sp.scale.set(2.6,0.65,1); sp.position.y=2.35; return sp;
+}
+const player=new THREE.Group();
+{
+  const body=new THREE.Mesh(new THREE.CapsuleGeometry(0.34,0.75,4,10),
+    new THREE.MeshLambertMaterial({color:0xe8a33d}));
+  body.position.y=0.95; body.castShadow=true; player.add(body);
+  const head=new THREE.Mesh(new THREE.SphereGeometry(0.27,14,12),
+    new THREE.MeshLambertMaterial({color:0xf2c9a0}));
+  head.position.y=1.72; head.castShadow=true; player.add(head);
+  const cap=new THREE.Mesh(new THREE.CylinderGeometry(0.29,0.3,0.14,12),
+    new THREE.MeshLambertMaterial({color:0x3a7d44}));
+  cap.position.y=1.95; player.add(cap);
+  const brim=new THREE.Mesh(new THREE.BoxGeometry(0.34,0.04,0.3),
+    new THREE.MeshLambertMaterial({color:0x3a7d44}));
+  brim.position.set(0,1.9,0.36); player.add(brim);
+}
+player.position.set(0,0,0); scene.add(player);
+const P={x:0,z:0,heading:Math.PI,yaw:Math.PI,pitch:0.32,camDist:11,speed:0,riding:false};
+
+/* 共享单车：多站点停放，骑走后停在哪算哪，任意一辆按 E 都能骑 */
+function makeBike(color){
+  const bike=new THREE.Group();
+  const frameMat=new THREE.MeshLambertMaterial({color});
+  const dark=new THREE.MeshLambertMaterial({color:0x222222});
+  const wheels=[];
+  for(const wz of [0.55,-0.55]){
+    const wheel=new THREE.Group(); wheel.position.set(0,0.34,wz);
+    const tire=new THREE.Mesh(new THREE.TorusGeometry(0.34,0.035,8,20),dark);
+    tire.rotation.y=Math.PI/2; // 轮面转到 YZ 平面（车身前进方向），绕 X 轴滚动
+    wheel.add(tire);
+    for(let i=0;i<3;i++){ // 辐条，让转动看得见
+      const spoke=new THREE.Mesh(new THREE.BoxGeometry(0.02,0.64,0.02),dark);
+      spoke.rotation.x=i*Math.PI/3; wheel.add(spoke);
+    }
+    bike.add(wheel); wheels.push(wheel);
+  }
+  bike.userData.wheels=wheels;
+  function tube(x1,y1,z1,x2,y2,z2){
+    const a=new THREE.Vector3(x1,y1,z1),b=new THREE.Vector3(x2,y2,z2);
+    const len=a.distanceTo(b);
+    const t=new THREE.Mesh(new THREE.CylinderGeometry(0.03,0.03,len,6),frameMat);
+    t.position.copy(a).add(b).multiplyScalar(0.5);
+    t.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),b.sub(a).normalize());
+    t.castShadow=true; bike.add(t);
+  }
+  tube(0,0.34,-0.55,0,0.95,-0.42); tube(0,0.95,-0.42,0,0.5,0.05);
+  tube(0,0.5,0.05,0,0.34,0.55);   tube(0,0.34,-0.55,0,0.5,0.05);
+  tube(0,0.5,0.05,0,0.92,0.42);   tube(0,0.92,0.42,0,0.34,0.55);
+  const bar=new THREE.Mesh(new THREE.CylinderGeometry(0.025,0.025,0.56,6),dark);
+  bar.rotation.z=Math.PI/2; bar.position.set(0,0.98,0.44); bike.add(bar);
+  const seat=new THREE.Mesh(new THREE.BoxGeometry(0.24,0.06,0.3),dark);
+  seat.position.set(0,0.98,-0.42); bike.add(seat);
+  return bike;
+}
+const BIKE_DOCKS=[ // 共享单车站点（真实地名对位）：[x,z,朝向,站名]
+  [3.2,3.2,0.6,'乔村'],[-336,-628,0,'乔村北社区'],[252,472,0.15,'侯后线'],
+  [478,556,-0.4,'浍河边'],[-766,-914,1.35,'新田路'],[648,-296,0,'工业区'],
+];
+const bikes=[]; let B=null; // B=当前骑的车
+{
+  const colors=[0xf5b301,0x2e9e5b,0x2b7cd3]; // 共享单车黄/绿/蓝
+  const rackMat=new THREE.MeshLambertMaterial({color:0x666666});
+  BIKE_DOCKS.forEach(([dx,dz,heading,name],di)=>{
+    for(let i=0;i<3;i++){
+      const mesh=makeBike(colors[(di+i)%3]);
+      const bx=dx+Math.cos(heading)*(i-1)*1.6, bz=dz-Math.sin(heading)*(i-1)*1.6;
+      mesh.position.set(bx,0,bz); mesh.rotation.y=heading; scene.add(mesh);
+      bikes.push({id:'bike-'+(bikes.length+1),x:bx,z:bz,heading,speed:0,lean:0,mesh,dock:name});
+    }
+    const rack=new THREE.Mesh(new THREE.BoxGeometry(5.2,0.12,0.12),rackMat); // 停车桩横杆
+    rack.position.set(dx-Math.sin(heading)*0.9,0.55,dz-Math.cos(heading)*0.9);
+    rack.rotation.y=heading; scene.add(rack);
+  });
+  B=bikes[1]; // 出生点站点中间一辆，兼容旧引用
+}
+function nearestBike(){
+  let best=null,bd=3.2*3.2;
+  for(const b of bikes){ const d=dist2(P.x,P.z,b.x,b.z); if(d<bd){bd=d;best=b;} }
+  return best;
+}
+
+/* ============ 碰撞（OBB推出） ============ */
+function collide(px,pz,radius){
+  let x=px,z=pz,hit=false;
+  for(const c of colliders){
+    const dx=x-c.x,dz=z-c.z;
+    if(dx*dx+dz*dz>(c.hw+c.hd+4)*(c.hw+c.hd+4)) continue;
+    // 世界→盒子本地（rot为绕Y，本地x轴=(cos,-sin)方向取逆旋转）
+    const lx=dx*c.cos-dz*c.sin, lz=dx*c.sin+dz*c.cos;
+    const qx=clamp(lx,-c.hw,c.hw), qz=clamp(lz,-c.hd,c.hd);
+    let ox=lx-qx,oz=lz-qz; const d2=ox*ox+oz*oz;
+    if(d2>radius*radius) continue;
+    hit=true;
+    if(d2<1e-6){ // 圆心在盒内，沿最小穿透轴推出
+      const pxn=c.hw-Math.abs(lx),pzn=c.hd-Math.abs(lz);
+      if(pxn<pzn) ox=(lx>=0?1:-1)*(pxn+radius),oz=0; else ox=0,oz=(lz>=0?1:-1)*(pzn+radius);
+      const nlx=lx+ox,nlz=lz+oz;
+      x=c.x+nlx*c.cos+nlz*c.sin; z=c.z-nlx*c.sin+nlz*c.cos;
+    }else{
+      const d=Math.sqrt(d2),push=(radius-d)/d;
+      const nlx=lx+ox*push,nlz=lz+oz*push;
+      x=c.x+nlx*c.cos+nlz*c.sin; z=c.z-nlx*c.sin+nlz*c.cos;
+    }
+  }
+  return {x:clamp(x,-990,990),z:clamp(z,-990,990),hit};
+}
+
+/* ============ 输入 ============ */
+const keys={};
+addEventListener('keydown',e=>{ keys[e.code]=true;
+  if(e.code==='KeyF') tryChop();
+  if(e.code==='KeyE') toggleBike();
+  if(e.code==='KeyM'&&started) toggleBigmap();
+});
+addEventListener('keyup',e=>keys[e.code]=false);
+let dragging=false,lastMX=0,lastMY=0;
+renderer.domElement.addEventListener('pointerdown',e=>{
+  if(started&&!mapOpen&&document.pointerLockElement!==renderer.domElement){
+    const pr=renderer.domElement.requestPointerLock({unadjustedMovement:true});
+    if(pr&&pr.catch) pr.catch(()=>{ try{renderer.domElement.requestPointerLock();}catch(_){} });
+  }
+  dragging=true;lastMX=e.clientX;lastMY=e.clientY;
+});
+addEventListener('pointerup',()=>dragging=false);
+addEventListener('pointermove',e=>{
+  if(document.pointerLockElement===renderer.domElement){ // 锁定后移动鼠标直接转视角，ESC 由浏览器释放
+    P.yaw-=e.movementX*0.0022;
+    P.pitch=clamp(P.pitch+e.movementY*0.0022,0.05,1.25);
+    return;
+  }
+  if(!dragging) return;
+  P.yaw-=(e.clientX-lastMX)*0.005;
+  P.pitch=clamp(P.pitch+(e.clientY-lastMY)*0.004,0.05,1.25);
+  lastMX=e.clientX; lastMY=e.clientY;
+});
+addEventListener('wheel',e=>{ P.camDist=clamp(P.camDist+e.deltaY*0.02,5,26); });
+addEventListener('resize',()=>{
+  camera.aspect=innerWidth/innerHeight; camera.updateProjectionMatrix();
+  renderer.setSize(innerWidth,innerHeight);
+});
+
+/* ============ 玩法：砍树 / 骑车 ============ */
+let toastTimer=null;
+function toast(msg){
+  const el=$('toast'); el.textContent=msg; el.style.display='block';
+  clearTimeout(toastTimer); toastTimer=setTimeout(()=>el.style.display='none',1600);
+}
+function nearestTree(){
+  let best=null,bd=3.4*3.4;
+  resources.forEach((r,i)=>{
+    if(r.state!=='alive') return;
+    const d=dist2(P.x,P.z,r.x,r.z);
+    if(d<bd){bd=d;best=i;}
+  });
+  return best;
+}
+let chopCooldown=0;
+function tryChop(){
+  if(!started||P.riding||chopCooldown>0) return;
+  const i=nearestTree(); if(i===null) return;
+  chopCooldown=0.45;
+  const r=resources[i];
+  r.remaining--; r.shakeT=0.35;
+  P.heading=Math.atan2(r.x-P.x,r.z-P.z);
+  Net.send({type:'chop',resource_id:r.id}); // 一期本地结算，联机后以服务器回包为准
+  if(r.remaining<=0){
+    r.state='falling'; r.fallT=0;
+    r.respawn_at=Date.now()+60000;
+    addItem('wood',1); saveGame();
+    toast(I18N[lang].treeDown+' '+I18N[lang].gotWood);
+  }
+}
+function toggleBike(){
+  if(!started) return;
+  if(P.riding){
+    P.riding=false;
+    P.x=B.x+Math.cos(B.heading)*1.1; P.z=B.z-Math.sin(B.heading)*1.1;
+    const c=collide(P.x,P.z,0.45); P.x=c.x; P.z=c.z; saveGame();
+  }else{
+    const b=nearestBike();
+    if(b){ B=b; P.riding=true; B.speed=0; }
+  }
+}
+
+/* ============ 小地图 ============ */
+const mm=$('minimap').getContext('2d');
+const mmBase=document.createElement('canvas'); mmBase.width=mmBase.height=180;
+{
+  const g=mmBase.getContext('2d'),S=180/2000;
+  const X=x=>(x+1000)*S, Z=z=>(z+1000)*S;
+  g.fillStyle='#a8bf82'; g.fillRect(0,0,180,180);
+  for(const f of features.filter(f=>f.kind==='landuse')){
+    g.fillStyle='#'+(landColors[f.subtype]||0xcac29a).toString(16).padStart(6,'0');
+    for(const path of f.paths){ g.beginPath(); path.forEach((p,i)=>i?g.lineTo(X(p[0]),Z(p[1])):g.moveTo(X(p[0]),Z(p[1]))); g.closePath(); g.fill(); }
+  }
+  if(river){ g.strokeStyle='#3f7fbf'; g.lineWidth=3; g.beginPath();
+    for(const path of river.paths) path.forEach((p,i)=>i?g.lineTo(X(p[0]),Z(p[1])):g.moveTo(X(p[0]),Z(p[1]))); g.stroke(); }
+  for(const f of roads){
+    g.strokeStyle=f.subtype==='primary'?'#444':'#e8e2d2';
+    g.lineWidth=f.subtype==='primary'?2.4:1.2; g.beginPath();
+    for(const path of f.paths) path.forEach((p,i)=>i?g.lineTo(X(p[0]),Z(p[1])):g.moveTo(X(p[0]),Z(p[1]))); g.stroke();
+  }
+  g.fillStyle='#c23b2e'; g.beginPath(); g.arc(X(0),Z(0),3,0,7); g.fill(); // 出生点
+  g.fillStyle='#0aa5c4'; for(const d of [[3,3],[-336,-628],[252,472],[478,556],[-766,-914],[648,-296]]){
+    g.beginPath(); g.arc(X(d[0]),Z(d[1]),2.6,0,7); g.fill(); } // 共享单车站点
+}
+function drawMinimap(){
+  mm.drawImage(mmBase,0,0);
+  mm.fillStyle='#e83e8c';
+  for(const m of markers){ mm.beginPath(); mm.arc((m.x+1000)*180/2000,(m.z+1000)*180/2000,3,0,7); mm.fill(); }
+  const S=180/2000,x=(P.x+1000)*S,z=(P.z+1000)*S;
+  mm.save(); mm.translate(x,z); mm.rotate(Math.PI-P.heading);
+  mm.fillStyle='#fff'; mm.strokeStyle='#333'; mm.beginPath();
+  mm.moveTo(0,-6); mm.lineTo(4,5); mm.lineTo(-4,5); mm.closePath(); mm.fill(); mm.stroke(); mm.restore();
+  const dirs=['N ↑','NE ↗','E →','SE ↘','S ↓','SW ↙','W ←','NW ↖'];
+  const bearing=((Math.PI-P.heading)%(Math.PI*2)+Math.PI*2)%(Math.PI*2); // 0=北 顺时针
+  $('compass').textContent=dirs[Math.round(bearing/(Math.PI/4))%8];
+}
+
+
+/* ============ 大地图与标注 ============ */
+let markers=(SAVE&&Array.isArray(SAVE.markers))?SAVE.markers:[];
+let mapOpen=false;
+function toggleBigmap(force){
+  mapOpen=(force!==undefined)?force:!mapOpen;
+  $('bigmap').style.display=mapOpen?'flex':'none';
+  if(mapOpen){ if(document.pointerLockElement) document.exitPointerLock(); drawBigmap(); renderMarkerList(); }
+}
+$('mapBtn').onclick=()=>toggleBigmap();
+$('bigmap').addEventListener('pointerdown',e=>{ if(e.target.id==='bigmap') toggleBigmap(false); });
+function drawBigmap(){
+  const cv=$('bigmapCanvas'),g=cv.getContext('2d'),W=cv.width,S=W/2000;
+  const X=x=>(x+1000)*S, Z=z=>(z+1000)*S;
+  g.fillStyle='#a8bf82'; g.fillRect(0,0,W,W);
+  for(const f of features.filter(f=>f.kind==='landuse')){
+    g.fillStyle='#'+(landColors[f.subtype]||0xcac29a).toString(16).padStart(6,'0');
+    for(const path of f.paths){ g.beginPath(); path.forEach((p,i)=>i?g.lineTo(X(p[0]),Z(p[1])):g.moveTo(X(p[0]),Z(p[1]))); g.closePath(); g.fill(); }
+  }
+  if(river){ g.strokeStyle='#3f7fbf'; g.lineWidth=7; g.lineJoin='round'; g.beginPath();
+    for(const path of river.paths) path.forEach((p,i)=>i?g.lineTo(X(p[0]),Z(p[1])):g.moveTo(X(p[0]),Z(p[1]))); g.stroke(); }
+  for(const f of roads){
+    g.strokeStyle=f.subtype==='primary'?'#555':'#f0ead8';
+    g.lineWidth=f.subtype==='primary'?6:3; g.lineJoin='round'; g.beginPath();
+    for(const path of f.paths) path.forEach((p,i)=>i?g.lineTo(X(p[0]),Z(p[1])):g.moveTo(X(p[0]),Z(p[1]))); g.stroke();
+  }
+  g.font='bold 20px "PingFang SC","Microsoft YaHei",sans-serif'; g.textAlign='center';
+  const label=(txt,x,z,color)=>{ g.lineWidth=4; g.strokeStyle='rgba(255,255,255,.85)';
+    g.strokeText(txt,X(x),Z(z)); g.fillStyle=color||'#333'; g.fillText(txt,X(x),Z(z)); };
+  label('乔村·出生点',0,-26,'#c23b2e'); label('乔村北社区',-336,-662);
+  label('侯后线',300,430,'#8a5a00'); label('新田路',-760,-950,'#8a5a00');
+  label('浍河',180,640,'#2b5f9e'); label('工业区',700,-330);
+  g.fillStyle='#0aa5c4';
+  for(const d of BIKE_DOCKS){ g.beginPath(); g.arc(X(d[0]),Z(d[1]),7,0,7); g.fill();
+    g.lineWidth=2; g.strokeStyle='#fff'; g.stroke(); }
+  g.font='16px sans-serif'; label('🚲 共享单车站',252,512,'#077a94');
+  for(const m of markers){
+    g.fillStyle='#e83e8c'; g.beginPath(); g.arc(X(m.x),Z(m.z),8,0,7); g.fill();
+    g.lineWidth=2.5; g.strokeStyle='#fff'; g.stroke();
+    g.font='bold 17px "PingFang SC","Microsoft YaHei",sans-serif'; label(m.note,m.x,m.z-30,'#b01e63');
+  }
+  g.save(); g.translate(X(P.x),Z(P.z)); g.rotate(Math.PI-P.heading);
+  g.fillStyle='#fff'; g.strokeStyle='#222'; g.lineWidth=2; g.beginPath();
+  g.moveTo(0,-15); g.lineTo(10,12); g.lineTo(-10,12); g.closePath(); g.fill(); g.stroke(); g.restore();
+  g.font='bold 22px sans-serif'; label('北 ↑',930,-940);
+  g.fillStyle='#333'; g.fillRect(X(-950),Z(940),500*S,6);
+  g.font='16px sans-serif'; label('500 米',-700,985);
+}
+function renderMarkerList(){
+  const el=$('markerList'); if(!el) return; try{ markers.length; }catch(e){ return; } el.innerHTML='';
+  markers.forEach((m,i)=>{
+    const div=document.createElement('div'); div.className='mk';
+    const btn=document.createElement('button'); btn.textContent=I18N[lang].del;
+    btn.onclick=()=>{ markers.splice(i,1); saveGame(); drawBigmap(); renderMarkerList(); };
+    div.appendChild(btn);
+    div.appendChild(document.createTextNode('📍 '+m.note+' ('+Math.round(m.x)+', '+Math.round(m.z)+')'));
+    el.appendChild(div);
+  });
+}
+$('bigmapCanvas').addEventListener('pointerdown',e=>{
+  const r=e.target.getBoundingClientRect();
+  const x=((e.clientX-r.left)/r.width)*2000-1000, z=((e.clientY-r.top)/r.height)*2000-1000;
+  const note=prompt(I18N[lang].markers,I18N[lang].markerDefault+' '+(markers.length+1));
+  if(note===null) return;
+  markers.push({x:Math.round(x),z:Math.round(z),note:note.trim()||I18N[lang].markerDefault,ts:Date.now()});
+  saveGame(); drawBigmap(); renderMarkerList();
+});
+
+/* ============ 进入游戏 ============ */
+let started=false, playerName='';
+function saveGame(){
+  if(!started) return;
+  const trees={};
+  for(const r of resources) if(r.state!=='alive'||r.remaining<3)
+    trees[r.id]={remaining:r.remaining,respawn_at:r.respawn_at};
+  try{
+    localStorage.setItem(SAVE_KEY,JSON.stringify({v:1,name:playerName,lang,
+      x:P.x,z:P.z,heading:P.heading,yaw:P.yaw,wood:inventory.items.wood.count,
+      bikes:bikes.map(b=>({id:b.id,x:b.x,z:b.z,heading:b.heading})),trees,markers,saved_at:Date.now()}));
+    $('saveState').textContent=I18N[lang].saved+' '+new Date().toLocaleTimeString();
+  }catch(e){}
+}
+addEventListener('beforeunload',saveGame);
+document.addEventListener('visibilitychange',()=>{ if(document.hidden) saveGame(); });
+$('resetSave').onclick=e=>{ e.preventDefault();
+  if(confirm(I18N[lang].reset+'?')){ localStorage.removeItem(SAVE_KEY); location.reload(); } };
+$('enter').onclick=start;
+$('nick').addEventListener('keydown',e=>{ if(e.key==='Enter') start(); });
+function start(){
+  if(started) return; started=true;
+  playerName=$('nick').value.trim()||I18N[lang].guest;
+  $('hudName').textContent=playerName;
+  player.add(makeNameSprite(playerName));
+  $('login').style.display='none';
+  $('hud').style.display='block'; $('minimapWrap').style.display='block'; $('langHud').style.display='block';
+  if(SAVE){ /* 恢复上次进度：位置/木材/共享单车位置/砍过的树 */
+    if(isFinite(SAVE.x)&&isFinite(SAVE.z)){ const c=collide(SAVE.x,SAVE.z,0.45); P.x=c.x; P.z=c.z; }
+    if(isFinite(SAVE.heading)) P.heading=SAVE.heading;
+    if(isFinite(SAVE.yaw)) P.yaw=SAVE.yaw;
+    inventory.items.wood.count=SAVE.wood|0; $('woodCount').textContent=inventory.items.wood.count;
+    if(Array.isArray(SAVE.bikes)) for(const sb of SAVE.bikes){
+      const b=bikes.find(b=>b.id===sb.id); if(b&&isFinite(sb.x)){ b.x=sb.x; b.z=sb.z; b.heading=sb.heading||0; } }
+    if(SAVE.trees) resources.forEach((r,i)=>{ const t=SAVE.trees[r.id]; if(!t) return;
+      if(t.respawn_at&&Date.now()<t.respawn_at){ r.state='gone'; r.remaining=0; r.respawn_at=t.respawn_at; }
+      else if(t.remaining>0&&t.remaining<3){ r.remaining=t.remaining; }
+      updateTreeMatrix(i); });
+    trunks.instanceMatrix.needsUpdate=canopies.instanceMatrix.needsUpdate=true;
+    toast(I18N[lang].restored);
+  }
+  saveGame();
+  setTimeout(()=>toast(I18N[lang].clickLook),600);
+}
+
+/* ============ 主循环 ============ */
+const clock=new THREE.Clock(); let saveTimer=0;
+function animate(){
+  requestAnimationFrame(animate);
+  const dt=Math.min(clock.getDelta(),0.05);
+  chopCooldown=Math.max(0,chopCooldown-dt);
+  saveTimer+=dt; if(started&&saveTimer>3){ saveTimer=0; saveGame(); }
+
+  if(started){
+    if(P.riding){
+      /* 骑行：W加速 S刹车/倒车 A/D转向，速度越快转向越钝，车身倾斜 */
+      if(keys.KeyW) B.speed+=7*dt;
+      else if(keys.KeyS) B.speed-= (B.speed>0.3?11:3)*dt;
+      else B.speed-=B.speed*0.55*dt;
+      B.speed=clamp(B.speed,-2.5,10.5);
+      const steer=(keys.KeyA?1:0)-(keys.KeyD?1:0);
+      if(Math.abs(B.speed)>0.05)
+        B.heading+=steer*dt*1.5/(1+Math.abs(B.speed)*0.12)*Math.sign(B.speed);
+      B.lean+=((-steer*clamp(Math.abs(B.speed)/12,0,1)*0.38)-B.lean)*Math.min(1,dt*7);
+      const nx=B.x+Math.sin(B.heading)*B.speed*dt;
+      const nz=B.z+Math.cos(B.heading)*B.speed*dt;
+      const c=collide(nx,nz,0.55);
+      if(c.hit&&Math.abs(B.speed)>1) B.speed=0; // 撞建筑停下
+      B.x=c.x; B.z=c.z;
+      P.x=B.x; P.z=B.z; P.heading=B.heading;
+      B.mesh.position.set(B.x,0,B.z); B.mesh.rotation.set(0,B.heading,B.lean,'YXZ');
+      B.mesh.userData.wheels.forEach(w=>w.rotation.x+=B.speed*dt/0.34); // 前进+Z时绕+X滚动
+      player.position.set(B.x,0.62,B.z); player.rotation.y=B.heading;
+    }else{
+      /* 步行：WASD 相对视角 */
+      let mx=0,mz=0;
+      if(keys.KeyW)mz+=1; if(keys.KeyS)mz-=1; if(keys.KeyA)mx-=1; if(keys.KeyD)mx+=1;
+      const run=keys.ShiftLeft||keys.ShiftRight;
+      if(mx||mz){
+        const fx=Math.sin(P.yaw),fz=Math.cos(P.yaw);       // 视角前方
+        const rx=-Math.cos(P.yaw),rz=Math.sin(P.yaw);      // 视角右方
+        let vx=fx*mz+rx*mx, vz=fz*mz+rz*mx;
+        const vl=Math.hypot(vx,vz); vx/=vl; vz/=vl;
+        const ang=Math.atan2(vx,vz);
+        const sp=run?8.5:4.6;
+        const c=collide(P.x+vx*sp*dt,P.z+vz*sp*dt,0.45);
+        P.x=c.x; P.z=c.z; P.heading=ang;
+      }
+      player.position.set(P.x,0,P.z); player.rotation.y=P.heading;
+      for(const b of bikes){ b.mesh.position.set(b.x,0,b.z); b.mesh.rotation.set(0,b.heading,0); }
+    }
+  }
+
+  /* 树木状态推进：摇晃/倒伏/消失/60秒重生 */
+  let treesDirty=false;
+  resources.forEach((r,i)=>{
+    if(r.shakeT>0){ r.shakeT-=dt; updateTreeMatrix(i); treesDirty=true; }
+    if(r.state==='falling'){
+      r.fallT+=dt; updateTreeMatrix(i); treesDirty=true;
+      if(r.fallT>1.6){ r.state='gone'; updateTreeMatrix(i); }
+    }else if(r.state==='gone'&&Date.now()>=r.respawn_at){
+      r.state='growing'; r.fallT=0; r.remaining=3; r.respawn_at=null;
+    }else if(r.state==='growing'){
+      r.fallT+=dt; updateTreeMatrix(i); treesDirty=true;
+      if(r.fallT>=2){ r.state='alive'; updateTreeMatrix(i); }
+    }
+  });
+  if(treesDirty) trunks.instanceMatrix.needsUpdate=canopies.instanceMatrix.needsUpdate=true;
+
+  /* 相机第三人称跟随 */
+  const tx=P.x-Math.sin(P.yaw)*Math.cos(P.pitch)*P.camDist;
+  const tz=P.z-Math.cos(P.yaw)*Math.cos(P.pitch)*P.camDist;
+  const ty=1.8+Math.sin(P.pitch)*P.camDist;
+  camera.position.lerp(new THREE.Vector3(tx,Math.max(ty,1.2),tz),Math.min(1,dt*8));
+  camera.lookAt(P.x,1.7,P.z);
+  sun.position.set(P.x+70,110,P.z+40); sun.target.position.set(P.x,0,P.z);
+
+  /* 交互提示 */
+  if(started){
+    const hint=$('hint'); let msg='';
+    if(P.riding) msg=I18N[lang].bikeOff+' · '+I18N[lang].speed+' '+Math.abs(B.speed*3.6).toFixed(0)+' km/h';
+    else if(nearestTree()!==null) msg=I18N[lang].chop;
+    else if(nearestBike()) msg=I18N[lang].bikeOn;
+    hint.textContent=msg; hint.style.display=msg?'block':'none';
+    drawMinimap();
+  }
+  renderer.render(scene,camera);
+}
+animate();
+
+/* 调试/自检钩子 */
+window.__maodou={resources,houses,colliders,inventory,player:P,bikes,get bike(){return B;},MAP_DATA};
+console.log('[毛豆村] 骨架要素',features.length,'道路',roads.length,'民房生成',houses.length,'树木资源点',resources.length);
+</script>
+</body>
+</html>
