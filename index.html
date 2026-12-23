@@ -85,7 +85,22 @@
   #acctBox .acctBtns button{padding:9px 26px;border:none;border-radius:8px;background:#2e7d4f;color:#fff;font-size:15px;cursor:pointer}
   #acctBox .acctBtns button.alt{background:#3a7bd5}
   #acctHint{font-size:12px;opacity:.85;margin:8px 0 0}
-  #socialBtn{cursor:pointer;text-decoration:underline}
+  #socialBtn,#marketBtn{cursor:pointer;text-decoration:underline}
+  #economy{position:fixed;right:14px;bottom:14px;z-index:10;width:min(420px,94vw);max-height:min(78vh,680px);
+    display:none;flex-direction:column}
+  #economy .tabs{display:flex;gap:6px;margin-bottom:8px}
+  #economy .tabs button{flex:1;padding:7px 0;border:1px solid rgba(255,255,255,.4);border-radius:8px;
+    background:transparent;color:inherit;cursor:pointer;font-size:14px}
+  #economy .tabs button.on{background:#e8a33d;border-color:#e8a33d}
+  #economy .pane{display:none;flex-direction:column;min-height:0;flex:1;overflow-y:auto}
+  #economy .pane.on{display:flex}
+  #economy .list{font-size:14px;line-height:1.9}
+  #economy .act{padding:3px 10px;border:none;border-radius:8px;background:#e8a33d;color:#fff;cursor:pointer;font-size:12px;margin-left:5px}
+  #economy .act.alt{background:#3a7bd5}#economy .act.danger{background:#c23b2e}
+  #economy input,#economy select{padding:7px 8px;border-radius:8px;border:none;font-size:14px;min-width:0}
+  #economy .row2{display:flex;gap:6px;align-items:center;margin:4px 0;flex-wrap:wrap}
+  #economy .note{font-size:12px;opacity:.85;line-height:1.5}
+  @media (max-width:640px){ #economy{right:3vw;bottom:96px;width:94vw;max-height:62vh} }
   #social{position:fixed;right:14px;bottom:14px;z-index:9;width:min(380px,94vw);max-height:min(72vh,640px);
     display:none;flex-direction:column;box-sizing:border-box}
   #social .tabs{display:flex;gap:6px;margin-bottom:8px}
@@ -165,8 +180,8 @@
 
 <div id="hud" class="panel">
   <div class="row"><b id="hudName"></b> · <span id="hudPlace">乔村</span></div>
-  <div class="row">🪵 <span id="t-wood">木材</span> × <b id="woodCount">0</b> · 🎣 <b id="fishCount">0</b> · ⛏ <b id="oreCount">0</b></div>
-  <div class="row"><span id="mapBtn">🗺 <span id="t-map">大地图 (M)</span></span> · <span id="bagBtn">🎒 <span id="t-bag">背包 (B)</span></span> · <span id="socialBtn">💬 <span id="t-social">社交</span></span></div>
+  <div class="row">🪵 <span id="t-wood">木材</span> × <b id="woodCount">0</b> · 🎣 <b id="fishCount">0</b> · ⛏ <b id="oreCount">0</b> · 🫘 <b id="coinCount">0</b></div>
+  <div class="row"><span id="mapBtn">🗺 <span id="t-map">大地图 (M)</span></span> · <span id="bagBtn">🎒 <span id="t-bag">背包 (B)</span></span> · <span id="socialBtn">💬 <span id="t-social">社交</span></span> · <span id="marketBtn">🛒 <span id="t-market">交易行</span></span></div>
   <div class="row" id="hudKeys" style="opacity:.85;font-size:13px"></div>
   <div class="row" id="netState" style="font-size:12px;opacity:.9"></div>
   <div class="row" style="font-size:12px;opacity:.85"><span id="saveState"></span> · <a href="#" id="resetSave" style="color:inherit"></a></div>
@@ -218,12 +233,24 @@
     <div id="teamBtns"></div>
   </div>
 </div>
+<div id="economy" class="panel">
+  <div class="tabs">
+    <button data-epane="shop" class="on" id="etab-shop">🏪 收购站</button>
+    <button data-epane="trade" id="etab-trade">🤝 交易</button>
+    <button data-epane="market" id="etab-market">🛒 交易行</button>
+    <button id="economyClose" style="flex:0 0 42px">✕</button>
+  </div>
+  <div class="note" id="econNote"></div>
+  <div class="pane on" id="epane-shop"><div class="list" id="shopList"></div></div>
+  <div class="pane" id="epane-trade"><div class="list" id="tradeBox"></div></div>
+  <div class="pane" id="epane-market"><div class="list" id="marketBox"></div></div>
+</div>
 <div id="inviteBanner" class="panel"><div id="inviteText"></div>
   <button id="inviteAccept">接受</button><button id="inviteDecline" class="no">拒绝</button></div>
 <div id="touchUI">
   <div id="joyBase"><div id="joyKnob"></div></div>
   <div id="touchBtns">
-    <button id="btnMap">🗺</button><button id="btnBag">🎒</button><button id="btnSocial">💬</button>
+    <button id="btnMap">🗺</button><button id="btnBag">🎒</button><button id="btnSocial">💬</button><button id="btnMarket">🛒</button>
     <button id="btnBike">🚲</button><button id="btnGather">✋</button>
   </div>
 </div>
@@ -262,7 +289,8 @@ const I18N = {
     busRiding:'🚌 公交上 · 下一站 {stop} · 到站按 E 下车',busWaitNext:'行驶中，下一站 {stop} 才能下车',
     busStopHint:'🚌 {stop}站 · 下一班约 {s} 秒 · 票价 2 木头全程',busStopLabel:'公交站',
     busFare:'票价 2 木头 · 全程票',busRoute:'毛豆村公交',
-    social:'社交',chat:'聊天',friends:'好友',team:'组队',chanWorld:'世界',chanTeam:'队伍',chanFriend:'私聊',chatPh:'说点什么…',send:'发送',acctUser:'账号（3-16位）',acctPass:'密码（至少6位）',acctLogin:'账号登录',acctRegister:'注册账号',acctHint:'账号登录可云存背包/位置、加好友组队；上方按钮为访客进入',acctSoloHint:'单机模式只能访客进入；联机链接打开后可注册/登录账号',acctNeedFields:'请填账号和密码',acctOk:'登录成功，欢迎回来 {name}',acctRegistered:'注册成功，已登录',acctErr:'账号操作失败：{r}',sessionExpired:'登录已过期，已以访客进入',guestSocial:'访客只能世界聊天；注册账号后可加好友组队',chatTooFast:'发太快了，慢一点',chatNeedTeam:'先加入队伍才能队伍聊天',chatOffline:'对方不在线',friendSearchPh:'按用户名搜索',search:'搜索',friendReqs:'好友请求',friendList:'我的好友',addFriend:'加好友',accept:'接受',decline:'拒绝',online:'在线',offline:'离线',noFriends:'还没有好友，搜个用户名添加吧',friendReqSent:'好友请求已发送',friendAdded:'已成为好友',dm:'私聊',report:'举报',reportDone:'举报已提交',teamCreate:'创建队伍',teamInvitePh:'邀请好友（用户名）',invite:'邀请',teamLeave:'离队',teamDisband:'解散队伍',teamLeader:'队长',teamNone:'还没组队，创建一个再邀请好友吧',teamInviteText:'{name} 邀请你加入队伍',teamInviteSent:'组队邀请已发送',teamJoined:'已加入队伍',banned:'账号被封禁，已下线',nearbyInvite:'邀请附近玩家',
+    social:'社交',chat:'聊天',friends:'好友',team:'组队',chanWorld:'世界',chanTeam:'队伍',chanFriend:'私聊',chatPh:'说点什么…',send:'发送',acctUser:'账号（3-16位）',acctPass:'密码（至少6位）',acctLogin:'账号登录',acctRegister:'注册账号',acctHint:'账号登录可云存背包/位置、加好友组队；上方按钮为访客进入',acctSoloHint:'单机模式只能访客进入；联机链接打开后可注册/登录账号',acctNeedFields:'请填账号和密码',acctOk:'登录成功，欢迎回来 {name}',acctRegistered:'注册成功，已登录',acctErr:'账号操作失败：{r}',sessionExpired:'登录已过期，已以访客进入',guestSocial:'访客只能看世界聊天；注册账号后可发言、加好友组队',chatTooFast:'发太快了，慢一点',chatNeedTeam:'先加入队伍才能队伍聊天',chatOffline:'对方不在线',friendSearchPh:'按用户名搜索',search:'搜索',friendReqs:'好友请求',friendList:'我的好友',addFriend:'加好友',accept:'接受',decline:'拒绝',online:'在线',offline:'离线',noFriends:'还没有好友，搜个用户名添加吧',friendReqSent:'好友请求已发送',friendAdded:'已成为好友',dm:'私聊',report:'举报',reportDone:'举报已提交',teamCreate:'创建队伍',teamInvitePh:'邀请好友（用户名）',invite:'邀请',teamLeave:'离队',teamDisband:'解散队伍',teamLeader:'队长',teamNone:'还没组队，创建一个再邀请好友吧',teamInviteText:'{name} 邀请你加入队伍',teamInviteSent:'组队邀请已发送',teamJoined:'已加入队伍',banned:'账号被封禁，已下线',nearbyInvite:'邀请附近玩家',
+    coins:'豆币',market:'交易行',shop:'收购站',trade:'交易',guestLimit:'访客可逛村、采集、骑车坐公交、看世界聊天；发言/好友/组队/交易/交易行/豆币钱包/云存档需注册账号。访客与注册玩家在同一村庄互相可见。',guestChatReadonly:'访客只能看世界聊天，注册账号后可发言',needAccountFeature:'注册账号后可用',coinNote:'豆币是游戏内货币，只在游戏内使用，不可兑换人民币、不可提现、不可用真实货币购买',sell:'出售',sellAll:'全卖',shopFar:'到乔村收购站旁才能出售（出生点旁）',shopSold:'出售成功 +{n} 豆币',tradeReq:'发起交易',tradeWith:'与 {name} 交易',offerMine:'我的报价',offerOther:'对方报价',confirmTrade:'确认交易',cancel:'取消',confirmed:'已确认',waitingConfirm:'等待对方确认',updateOffer:'更新报价',tradeDone:'交易完成',tradeClosed:'交易已关闭',tradeIncoming:'{name} 想与你交易',acceptTrade:'接受交易',marketCreate:'挂单出售',marketMine:'我的挂单',marketAll:'全部挂单',unitPrice:'单价（豆币）',qty:'数量',duration:'有效期',buy:'购买',feeNote:'成交手续费 5%（豆币回收）',marketSold:'你的挂单成交 +{n} 豆币',marketBought:'购买成功',notEnoughCoins:'豆币不足',notEnoughItem:'物资不足',econNeedOnline:'玩家交易/交易行需联机并登录账号；单机可在收购站出售',nearbyTrade:'附近可交易玩家',tradeTargetPh:'交易对象用户名',hours:'{n}小时',days:'{n}天',prevPage:'上一页',nextPage:'下一页',allItems:'全部物资',wallet:'钱包',
     stop_qiaocun:'乔村',stop_qiaocunbei:'乔村北社区',stop_xintian:'新田路口',
     stop_gongye:'工业区',stop_houhou:'侯后线',stop_huihe:'浍河边'},
   'zh-TW':{title:'毛豆村',sub:'山西侯馬 · 喬村（1:1 現實地圖原型）',nick:'暱稱',enter:'進入村子',wood:'木材',
@@ -280,7 +308,8 @@ const I18N = {
     busRiding:'🚌 公車上 · 下一站 {stop} · 到站按 E 下車',busWaitNext:'行駛中，下一站 {stop} 才能下車',
     busStopHint:'🚌 {stop}站 · 下一班約 {s} 秒 · 票價 2 木頭全程',busStopLabel:'公車站',
     busFare:'票價 2 木頭 · 全程票',busRoute:'毛豆村公車',
-    social:'社交',chat:'聊天',friends:'好友',team:'組隊',chanWorld:'世界',chanTeam:'隊伍',chanFriend:'私聊',chatPh:'說點什麼…',send:'發送',acctUser:'帳號（3-16位）',acctPass:'密碼（至少6位）',acctLogin:'帳號登入',acctRegister:'註冊帳號',acctHint:'帳號登入可雲存背包/位置、加好友組隊；上方按鈕為訪客進入',acctSoloHint:'單機模式只能訪客進入；聯機連結打開後可註冊/登入帳號',acctNeedFields:'請填帳號和密碼',acctOk:'登入成功，歡迎回來 {name}',acctRegistered:'註冊成功，已登入',acctErr:'帳號操作失敗：{r}',sessionExpired:'登入已過期，已以訪客進入',guestSocial:'訪客只能世界聊天；註冊帳號後可加好友組隊',chatTooFast:'發太快了，慢一點',chatNeedTeam:'先加入隊伍才能隊伍聊天',chatOffline:'對方不在線',friendSearchPh:'按使用者名稱搜尋',search:'搜尋',friendReqs:'好友請求',friendList:'我的好友',addFriend:'加好友',accept:'接受',decline:'拒絕',online:'在線',offline:'離線',noFriends:'還沒有好友，搜個使用者名稱新增吧',friendReqSent:'好友請求已發送',friendAdded:'已成為好友',dm:'私聊',report:'檢舉',reportDone:'檢舉已提交',teamCreate:'建立隊伍',teamInvitePh:'邀請好友（使用者名稱）',invite:'邀請',teamLeave:'離隊',teamDisband:'解散隊伍',teamLeader:'隊長',teamNone:'還沒組隊，建立一個再邀請好友吧',teamInviteText:'{name} 邀請你加入隊伍',teamInviteSent:'組隊邀請已發送',teamJoined:'已加入隊伍',banned:'帳號被封禁，已下線',nearbyInvite:'邀請附近玩家',
+    social:'社交',chat:'聊天',friends:'好友',team:'組隊',chanWorld:'世界',chanTeam:'隊伍',chanFriend:'私聊',chatPh:'說點什麼…',send:'發送',acctUser:'帳號（3-16位）',acctPass:'密碼（至少6位）',acctLogin:'帳號登入',acctRegister:'註冊帳號',acctHint:'帳號登入可雲存背包/位置、加好友組隊；上方按鈕為訪客進入',acctSoloHint:'單機模式只能訪客進入；聯機連結打開後可註冊/登入帳號',acctNeedFields:'請填帳號和密碼',acctOk:'登入成功，歡迎回來 {name}',acctRegistered:'註冊成功，已登入',acctErr:'帳號操作失敗：{r}',sessionExpired:'登入已過期，已以訪客進入',guestSocial:'訪客只能看世界聊天；註冊帳號後可發言、加好友組隊',chatTooFast:'發太快了，慢一點',chatNeedTeam:'先加入隊伍才能隊伍聊天',chatOffline:'對方不在線',friendSearchPh:'按使用者名稱搜尋',search:'搜尋',friendReqs:'好友請求',friendList:'我的好友',addFriend:'加好友',accept:'接受',decline:'拒絕',online:'在線',offline:'離線',noFriends:'還沒有好友，搜個使用者名稱新增吧',friendReqSent:'好友請求已發送',friendAdded:'已成為好友',dm:'私聊',report:'檢舉',reportDone:'檢舉已提交',teamCreate:'建立隊伍',teamInvitePh:'邀請好友（使用者名稱）',invite:'邀請',teamLeave:'離隊',teamDisband:'解散隊伍',teamLeader:'隊長',teamNone:'還沒組隊，建立一個再邀請好友吧',teamInviteText:'{name} 邀請你加入隊伍',teamInviteSent:'組隊邀請已發送',teamJoined:'已加入隊伍',banned:'帳號被封禁，已下線',nearbyInvite:'邀請附近玩家',
+    coins:'豆幣',market:'交易行',shop:'收購站',trade:'交易',guestLimit:'訪客可逛村、採集、騎車坐公車、看世界聊天；發言/好友/組隊/交易/交易行/豆幣錢包/雲存檔需註冊帳號。訪客與註冊玩家在同一村莊互相可見。',guestChatReadonly:'訪客只能看世界聊天，註冊帳號後可發言',needAccountFeature:'註冊帳號後可用',coinNote:'豆幣是遊戲內貨幣，只在遊戲內使用，不可兌換人民幣、不可提現、不可用真實貨幣購買',sell:'出售',sellAll:'全賣',shopFar:'到喬村收購站旁才能出售（出生點旁）',shopSold:'出售成功 +{n} 豆幣',tradeReq:'發起交易',tradeWith:'與 {name} 交易',offerMine:'我的報價',offerOther:'對方報價',confirmTrade:'確認交易',cancel:'取消',confirmed:'已確認',waitingConfirm:'等待對方確認',updateOffer:'更新報價',tradeDone:'交易完成',tradeClosed:'交易已關閉',tradeIncoming:'{name} 想與你交易',acceptTrade:'接受交易',marketCreate:'掛單出售',marketMine:'我的掛單',marketAll:'全部掛單',unitPrice:'單價（豆幣）',qty:'數量',duration:'有效期',buy:'購買',feeNote:'成交手續費 5%（豆幣回收）',marketSold:'你的掛單成交 +{n} 豆幣',marketBought:'購買成功',notEnoughCoins:'豆幣不足',notEnoughItem:'物資不足',econNeedOnline:'玩家交易/交易行需聯機並登入帳號；單機可在收購站出售',nearbyTrade:'附近可交易玩家',tradeTargetPh:'交易對象使用者名稱',hours:'{n}小時',days:'{n}天',prevPage:'上一頁',nextPage:'下一頁',allItems:'全部物資',wallet:'錢包',
     stop_qiaocun:'喬村',stop_qiaocunbei:'喬村北社區',stop_xintian:'新田路口',
     stop_gongye:'工業區',stop_houhou:'侯後線',stop_huihe:'澮河邊'},
   'en':{title:'Maodou Village',sub:'Qiaocun, Houma, Shanxi (1:1 real-map prototype)',nick:'Nickname',enter:'Enter village',wood:'Wood',
@@ -299,7 +328,8 @@ const I18N = {
     busWaitNext:'Bus is moving — you can get off at {stop}',
     busStopHint:'🚌 {stop} stop · next bus in ~{s}s · fare 2 wood flat',busStopLabel:'Bus stop',
     busFare:'Fare 2 wood · flat fare',busRoute:'Maodou Village Bus',
-    social:'Social',chat:'Chat',friends:'Friends',team:'Team',chanWorld:'World',chanTeam:'Team',chanFriend:'DM',chatPh:'Say something…',send:'Send',acctUser:'Username (3-16)',acctPass:'Password (6+)',acctLogin:'Log in',acctRegister:'Register',acctHint:'Account saves backpack/position in cloud, friends & teams; button above = guest',acctSoloHint:'Solo mode is guest-only; open the online link to register/log in',acctNeedFields:'Enter username and password',acctOk:'Welcome back, {name}',acctRegistered:'Registered and logged in',acctErr:'Account error: {r}',sessionExpired:'Session expired — entered as guest',guestSocial:'Guests can only world-chat; register for friends & teams',chatTooFast:'Too fast — slow down',chatNeedTeam:'Join a team first',chatOffline:'They are offline',friendSearchPh:'Search by username',search:'Search',friendReqs:'Friend requests',friendList:'My friends',addFriend:'Add',accept:'Accept',decline:'Decline',online:'online',offline:'offline',noFriends:'No friends yet — search a username',friendReqSent:'Friend request sent',friendAdded:'You are now friends',dm:'DM',report:'Report',reportDone:'Report submitted',teamCreate:'Create team',teamInvitePh:'Invite friend (username)',invite:'Invite',teamLeave:'Leave team',teamDisband:'Disband',teamLeader:'Leader',teamNone:'No team yet — create one and invite friends',teamInviteText:'{name} invites you to their team',teamInviteSent:'Team invite sent',teamJoined:'Joined the team',banned:'Account banned — disconnected',nearbyInvite:'Invite nearby',
+    social:'Social',chat:'Chat',friends:'Friends',team:'Team',chanWorld:'World',chanTeam:'Team',chanFriend:'DM',chatPh:'Say something…',send:'Send',acctUser:'Username (3-16)',acctPass:'Password (6+)',acctLogin:'Log in',acctRegister:'Register',acctHint:'Account saves backpack/position in cloud, friends & teams; button above = guest',acctSoloHint:'Solo mode is guest-only; open the online link to register/log in',acctNeedFields:'Enter username and password',acctOk:'Welcome back, {name}',acctRegistered:'Registered and logged in',acctErr:'Account error: {r}',sessionExpired:'Session expired — entered as guest',guestSocial:'Guests can only read world chat; register to speak, add friends & team up',chatTooFast:'Too fast — slow down',chatNeedTeam:'Join a team first',chatOffline:'They are offline',friendSearchPh:'Search by username',search:'Search',friendReqs:'Friend requests',friendList:'My friends',addFriend:'Add',accept:'Accept',decline:'Decline',online:'online',offline:'offline',noFriends:'No friends yet — search a username',friendReqSent:'Friend request sent',friendAdded:'You are now friends',dm:'DM',report:'Report',reportDone:'Report submitted',teamCreate:'Create team',teamInvitePh:'Invite friend (username)',invite:'Invite',teamLeave:'Leave team',teamDisband:'Disband',teamLeader:'Leader',teamNone:'No team yet — create one and invite friends',teamInviteText:'{name} invites you to their team',teamInviteSent:'Team invite sent',teamJoined:'Joined the team',banned:'Account banned — disconnected',nearbyInvite:'Invite nearby',
+    coins:'Bean coins',market:'Market',shop:'Buy-back stall',trade:'Trade',guestLimit:'Guests can explore, gather, ride bikes/bus and read world chat. Speaking, friends, teams, trading, market, wallet and cloud save need an account. Guests and registered players share the same village and can see each other.',guestChatReadonly:'Guests can only read world chat — register to speak',needAccountFeature:'Register an account to use this',coinNote:'Bean coins are in-game only: no exchange for real money, no withdrawal, no real-money purchase',sell:'Sell',sellAll:'Sell all',shopFar:'Go to the buy-back stall in Qiaocun (near spawn) to sell',shopSold:'Sold +{n} bean coins',tradeReq:'Request trade',tradeWith:'Trading with {name}',offerMine:'My offer',offerOther:'Their offer',confirmTrade:'Confirm trade',cancel:'Cancel',confirmed:'Confirmed',waitingConfirm:'Waiting for them to confirm',updateOffer:'Update offer',tradeDone:'Trade complete',tradeClosed:'Trade closed',tradeIncoming:'{name} wants to trade with you',acceptTrade:'Accept trade',marketCreate:'List for sale',marketMine:'My listings',marketAll:'All listings',unitPrice:'Unit price (coins)',qty:'Qty',duration:'Duration',buy:'Buy',feeNote:'5% sale fee (coins are burned)',marketSold:'Your listing sold +{n} coins',marketBought:'Purchase complete',notEnoughCoins:'Not enough bean coins',notEnoughItem:'Not enough items',econNeedOnline:'Player trading/market need online account; solo you can sell at the stall',nearbyTrade:'Nearby players',tradeTargetPh:'Trade partner username',hours:'{n}h',days:'{n}d',prevPage:'Prev',nextPage:'Next',allItems:'All items',wallet:'Wallet',
     stop_qiaocun:'Qiaocun',stop_qiaocunbei:'Qiaocun North',stop_xintian:'Xintian Road',
     stop_gongye:'Industrial Park',stop_houhou:'Houhou Line',stop_huihe:'Hui River'},
   'ja':{title:'毛豆村',sub:'山西省侯馬市・喬村（1:1 実地図プロトタイプ）',nick:'ニックネーム',enter:'村に入る',wood:'木材',
@@ -318,7 +348,8 @@ const I18N = {
     busWaitNext:'走行中。次の{stop}で降りられます',
     busStopHint:'🚌 {stop}バス停 · 次のバスまで約{s}秒 · 運賃 木材2均一',busStopLabel:'バス停',
     busFare:'運賃 木材2・均一',busRoute:'毛豆村バス',
-    social:'ソーシャル',chat:'チャット',friends:'友達',team:'チーム',chanWorld:'世界',chanTeam:'チーム',chanFriend:'DM',chatPh:'何か話そう…',send:'送信',acctUser:'ユーザー名（3-16）',acctPass:'パスワード（6文字以上）',acctLogin:'ログイン',acctRegister:'新規登録',acctHint:'アカウントでリュック/位置をクラウド保存、友達・チーム可。上はゲスト入村',acctSoloHint:'ソロはゲストのみ。オンラインリンクで登録/ログインできます',acctNeedFields:'ユーザー名とパスワードを入力',acctOk:'お帰りなさい、{name}',acctRegistered:'登録してログインしました',acctErr:'アカウントエラー：{r}',sessionExpired:'セッション期限切れ。ゲストで入村',guestSocial:'ゲストは世界チャットのみ。登録で友達・チーム可',chatTooFast:'速すぎます、少し待って',chatNeedTeam:'まずチームに参加を',chatOffline:'相手はオフライン',friendSearchPh:'ユーザー名で検索',search:'検索',friendReqs:'友達リクエスト',friendList:'マイフレンド',addFriend:'追加',accept:'承認',decline:'拒否',online:'オンライン',offline:'オフライン',noFriends:'まだ友達がいません。検索して追加',friendReqSent:'リクエスト送信済み',friendAdded:'友達になりました',dm:'DM',report:'通報',reportDone:'通報しました',teamCreate:'チーム作成',teamInvitePh:'友達を招待（ユーザー名）',invite:'招待',teamLeave:'脱退',teamDisband:'解散',teamLeader:'リーダー',teamNone:'まだチームなし。作成して招待しよう',teamInviteText:'{name} がチームに招待しています',teamInviteSent:'招待を送信',teamJoined:'チームに参加',banned:'アカウント停止。切断されました',nearbyInvite:'近くの人を招待',
+    social:'ソーシャル',chat:'チャット',friends:'友達',team:'チーム',chanWorld:'世界',chanTeam:'チーム',chanFriend:'DM',chatPh:'何か話そう…',send:'送信',acctUser:'ユーザー名（3-16）',acctPass:'パスワード（6文字以上）',acctLogin:'ログイン',acctRegister:'新規登録',acctHint:'アカウントでリュック/位置をクラウド保存、友達・チーム可。上はゲスト入村',acctSoloHint:'ソロはゲストのみ。オンラインリンクで登録/ログインできます',acctNeedFields:'ユーザー名とパスワードを入力',acctOk:'お帰りなさい、{name}',acctRegistered:'登録してログインしました',acctErr:'アカウントエラー：{r}',sessionExpired:'セッション期限切れ。ゲストで入村',guestSocial:'ゲストは世界チャット閲覧のみ。登録で発言・友達・チーム可',chatTooFast:'速すぎます、少し待って',chatNeedTeam:'まずチームに参加を',chatOffline:'相手はオフライン',friendSearchPh:'ユーザー名で検索',search:'検索',friendReqs:'友達リクエスト',friendList:'マイフレンド',addFriend:'追加',accept:'承認',decline:'拒否',online:'オンライン',offline:'オフライン',noFriends:'まだ友達がいません。検索して追加',friendReqSent:'リクエスト送信済み',friendAdded:'友達になりました',dm:'DM',report:'通報',reportDone:'通報しました',teamCreate:'チーム作成',teamInvitePh:'友達を招待（ユーザー名）',invite:'招待',teamLeave:'脱退',teamDisband:'解散',teamLeader:'リーダー',teamNone:'まだチームなし。作成して招待しよう',teamInviteText:'{name} がチームに招待しています',teamInviteSent:'招待を送信',teamJoined:'チームに参加',banned:'アカウント停止。切断されました',nearbyInvite:'近くの人を招待',
+    coins:'豆コイン',market:'取引所',shop:'買取所',trade:'取引',guestLimit:'ゲストは散策・採集・自転車/バス・世界チャット閲覧ができます。発言/友達/チーム/取引/取引所/財布/クラウドセーブは登録が必要です。ゲストと登録者は同じ村で互いに見えます。',guestChatReadonly:'ゲストは世界チャット閲覧のみ。登録すると発言できます',needAccountFeature:'登録すると使えます',coinNote:'豆コインはゲーム内通貨です。現金への交換・出金・現金購入はできません',sell:'売却',sellAll:'全部売却',shopFar:'喬村の買取所（スポーン近く）で売却できます',shopSold:'売却成功 +{n} 豆コイン',tradeReq:'取引を申し込む',tradeWith:'{name} と取引中',offerMine:'自分の提示',offerOther:'相手の提示',confirmTrade:'取引を確定',cancel:'キャンセル',confirmed:'確定済み',waitingConfirm:'相手の確定待ち',updateOffer:'提示を更新',tradeDone:'取引完了',tradeClosed:'取引を閉じました',tradeIncoming:'{name} が取引を希望しています',acceptTrade:'取引を受ける',marketCreate:'出品する',marketMine:'自分の出品',marketAll:'全出品',unitPrice:'単価（コイン）',qty:'数量',duration:'期間',buy:'購入',feeNote:'成約手数料 5%（コインは回収）',marketSold:'出品が売れました +{n} コイン',marketBought:'購入完了',notEnoughCoins:'豆コイン不足',notEnoughItem:'アイテム不足',econNeedOnline:'プレイヤー取引/取引所はオンライン登録が必要。ソロでは買取所で売却できます',nearbyTrade:'近くのプレイヤー',tradeTargetPh:'取引相手のユーザー名',hours:'{n}時間',days:'{n}日',prevPage:'前へ',nextPage:'次へ',allItems:'全アイテム',wallet:'財布',
     stop_qiaocun:'喬村',stop_qiaocunbei:'喬村北コミュニティ',stop_xintian:'新田路口',
     stop_gongye:'工業区',stop_houhou:'侯後線',stop_huihe:'澮河のほとり'}
 };
@@ -340,8 +371,14 @@ function applyLang(){
   $('chatSend').textContent=t.send; $('acctUser').placeholder=t.acctUser;
   $('acctPass').placeholder=t.acctPass; $('acctLogin').textContent=t.acctLogin;
   $('acctRegister').textContent=t.acctRegister;
-  $('acctHint').textContent=new URLSearchParams(location.search).get('server')?t.acctHint:t.acctSoloHint;
+  $('acctHint').textContent=t.guestLimit+' '+(new URLSearchParams(location.search).get('server')?t.acctHint:t.acctSoloHint);
   $('friendQuery').placeholder=t.friendSearchPh; $('friendSearchBtn').textContent=t.search;
+  const ah=$('acctHint'); if(ah) ah.textContent=t.guestLimit+' '+t.acctHint;
+  const tm=$('t-market'); if(tm) tm.textContent=t.market;
+  const es=$('etab-shop'); if(es){ es.textContent='🏪 '+t.shop;
+    $('etab-trade').textContent='🤝 '+t.trade; $('etab-market').textContent='🛒 '+t.market;
+    try{ $('econNote').textContent='🫘 '+t.coins+' × '+(inventory.coins|0)+' · '+t.coinNote; }catch(e){} }
+  try{ renderEconomy(); }catch(e){}
   $('t-friendReqs').textContent=t.friendReqs; $('t-friendList').textContent=t.friendList;
   $('teamInviteUser').placeholder=t.teamInvitePh; $('teamInviteBtn').textContent=t.invite;
   $('inviteAccept').textContent=t.accept; $('inviteDecline').textContent=t.decline;
@@ -392,7 +429,7 @@ const FISH_SPECIES=[
   {id:'mandarin',weight:2,rarity:'epic'}];
 const ORE_KINDS=['stone','iron','copper'];
 const inventory = { items:{ wood:{item_id:'wood',name:'木材',count:0} },
-  fish:{}, ores:{} };
+  fish:{}, ores:{}, coins:100 }; // 豆币：单机本地钱包（初始100），联机账号以服务端为准
 for(const f of FISH_SPECIES) inventory.fish[f.id]=0;
 for(const k of ORE_KINDS) inventory.ores[k]=0;
 function totalFish(){ return FISH_SPECIES.reduce((a,f)=>a+(inventory.fish[f.id]|0),0); }
@@ -400,6 +437,7 @@ function totalOres(){ return ORE_KINDS.reduce((a,k)=>a+(inventory.ores[k]|0),0);
 function updateHudCounts(){
   $('woodCount').textContent=inventory.items.wood.count;
   $('fishCount').textContent=totalFish(); $('oreCount').textContent=totalOres();
+  const cc=$('coinCount'); if(cc) cc.textContent=inventory.coins|0;
 }
 function addItem(id,n){ inventory.items[id].count+=n; updateHudCounts(); }
 function rollFishLocal(){ // 单机判定用，权重同服务端
@@ -906,6 +944,23 @@ function closestOnNamedRoad(name){
   return best;
 }
 makeSign('乔 村',6,-6,true);
+{ // 村里收购站摊位（出生点旁 -8,-6）：棚顶+柜台+招牌，卖物资换豆币
+  const stall=new THREE.Group();
+  const woodMat=new THREE.MeshLambertMaterial({color:0x8a5a33});
+  const counter=new THREE.Mesh(new THREE.BoxGeometry(4.4,1.1,1.6),woodMat);
+  counter.position.y=0.55; counter.castShadow=true; stall.add(counter);
+  const roof=new THREE.Mesh(new THREE.BoxGeometry(5.2,0.18,3.2),
+    new THREE.MeshLambertMaterial({color:0xc23b2e}));
+  roof.position.y=2.9; roof.rotation.z=0.08; roof.castShadow=true; stall.add(roof);
+  for(const px of [-2.3,2.3]) for(const pz of [-1.3,1.3]){
+    const post=new THREE.Mesh(new THREE.CylinderGeometry(0.09,0.09,2.9,6),woodMat);
+    post.position.set(px,1.45,pz); stall.add(post); }
+  const crate=new THREE.Mesh(new THREE.BoxGeometry(1,1,1),
+    new THREE.MeshLambertMaterial({color:0xd9a441}));
+  crate.position.set(1.6,1.6,0); stall.add(crate);
+  stall.position.set(-8,0,-6); stall.rotation.y=0.5; scene.add(stall);
+  makeSign('收购站',-8,-9.5);
+}
 const hh=closestOnNamedRoad('侯后线'); if(hh) makeSign('侯后线',hh.x-10,hh.z);
 const xt=closestOnNamedRoad('新田路'); if(xt) makeSign('新田路',xt.x+16,xt.z+26);
 if(river){ const rp=river.paths[0][Math.floor(river.paths[0].length/2)]; makeSign('浍 河',rp[0],rp[1]-18); }
@@ -1325,7 +1380,8 @@ function updateNetHud(){
       if(Number.isInteger(inv.fish[f.id])) inventory.fish[f.id]=inv.fish[f.id];
     if(inv.ores) for(const k of ORE_KINDS)
       if(Number.isInteger(inv.ores[k])) inventory.ores[k]=inv.ores[k];
-    updateHudCounts(); renderBackpack(); saveGame();
+    if(Number.isInteger(inv.coins)) inventory.coins=inv.coins;
+    updateHudCounts(); renderBackpack(); try{ renderEconomy(); }catch(e){} saveGame();
   }
   function applyBikeState(st){
     const b=bikes.find(b=>b.id===st.id); if(!b) return;
@@ -1348,6 +1404,7 @@ function updateNetHud(){
   }
   function onMessage(msg){
     if(handleSocialMessage(msg)) return;
+    if(handleEconomyMessage(msg)) return;
     switch(msg.type){
       case 'welcome':{
         Net.myId=msg.playerId; Net.connected=true; Net.connecting=false;
@@ -1362,6 +1419,7 @@ function updateNetHud(){
         if(msg.social&&msg.social.account&&isFinite(msg.x)){ P.x=msg.x; P.z=msg.z;
           if(isFinite(msg.heading)) P.heading=msg.heading; }
         applySocialSnapshot(msg.social);
+        if(msg.economy) Economy.applySnapshot(msg.economy);
         toast(I18N[lang].netOnline.replace('{n}',Net.remotes.size+1));
         updateNetHud(); saveGame();
         break;
@@ -1449,6 +1507,7 @@ function updateNetHud(){
     for(const bus of Bus.buses) bus.passengers=(P.busId===bus.id)?['me']:[];
     Bus.clockOffset=0; // 回退单机：公交按本地时钟继续跑
     Social.account=null; Social.team=null; renderSocial();
+    Economy.trade=null; Economy.listings=[]; try{ renderEconomy(); }catch(e){}
     updateNetHud();
     if(started) toast(failed&&!wasOnline?I18N[lang].netFail:I18N[lang].netDropped);
     saveGame();
@@ -1469,8 +1528,11 @@ function updateNetHud(){
     ws.onclose=()=>fallbackToSolo(true);
   };
   Net.sendHello=function(){
-    Account.sentToken=!!Account.token;
-    Net.send({type:'hello',name:playerName,token:Account.token||undefined,
+    // 访客进入绝不带已存 token：否则会被当成同一账号 already_online 踢回单机，
+    // 表现为访客号与注册号互相看不见（线上 bug 根因）
+    Account.sentToken=!Account.guest&&!!Account.token;
+    Net.send({type:'hello',name:playerName,
+      token:Account.guest?undefined:(Account.token||undefined),
       x:P.x,z:P.z,heading:P.heading,
       wood:inventory.items.wood.count, fish:{...inventory.fish}, ores:{...inventory.ores},
       resources:[
@@ -1606,6 +1668,7 @@ const joy={x:0,y:0,mag:0,active:false}; // x 右正，y 下正；mag 0~1，>0.85
   bind('btnMap',()=>{ if(started){ Sound.ui(); toggleBigmap(); } });
   bind('btnBag',()=>{ if(started){ Sound.ui(); toggleBackpack(); } });
   bind('btnSocial',()=>{ if(started){ Sound.ui(); toggleSocial(); } });
+  bind('btnMarket',()=>{ if(started){ Sound.ui(); toggleEconomy(); } });
 }
 /* 横屏：竖屏时引导遮罩；尝试全屏+方向锁定（需用户手势，失败静默） */
 let rotateDismissed=false;
@@ -1806,6 +1869,7 @@ function renderBackpack(){
   const row=(icon,name,count,extra)=>{ if(count>0)
     html+='<div class="item"><span>'+icon+' '+name+(extra?' <span class="rar">'+extra+'</span>':'')+
       '</span><b>× '+count+'</b></div>'; };
+  html+='<div class="item"><span>🫘 '+t.coins+' <span class="rar">'+t.wallet+'</span></span><b>× '+(inventory.coins|0)+'</b></div>';
   row('🪵',t.wood,inventory.items.wood.count);
   for(const f of FISH_SPECIES)
     row('🐟',t['sp_'+f.id],inventory.fish[f.id]|0,t['rar_'+f.rarity]);
@@ -2059,7 +2123,7 @@ function renderMarkerList(){
 
 /* ============ 三期社交：账号/聊天/好友/组队（联机才有，单机访客可玩） ============ */
 const ACCT_KEY='maodou-village-account-v1';
-const Account={token:null,username:null,pending:null,sentToken:false};
+const Account={token:null,username:null,pending:null,sentToken:false,guest:false};
 try{ const savedAcct=JSON.parse(localStorage.getItem(ACCT_KEY)||'null');
   if(savedAcct&&savedAcct.token){ Account.token=savedAcct.token; Account.username=savedAcct.username;
     $('acctUser').value=savedAcct.username||''; } }catch(e){}
@@ -2114,6 +2178,8 @@ function renderSocial(){
       switchSocialPane('chat'); renderSocial(); $('chatInput').focus(); }));
     if(Social.team) row.appendChild(actBtn(t.invite,'',()=>
       Net.send({type:'team_invite',username:f.username})));
+    row.appendChild(actBtn(t.trade,'',()=>{ toggleEconomy(true,'trade');
+      Net.send({type:'trade_request',username:f.username}); }));
     row.appendChild(actBtn(t.report,'danger',()=>
       Net.send({type:'report',username:f.username,reason:'chat'})));
     fl.appendChild(row);
@@ -2178,7 +2244,7 @@ function appendChat(msg){
 function sendChat(){
   const input=$('chatInput'); const text=input.value.trim(); if(!text) return;
   if(!Net.connected){ toast(I18N[lang].netSolo); return; }
-  if(Social.channel!=='world'&&!Social.account){ toast(I18N[lang].guestSocial); return; }
+  if(!Social.account){ toast(I18N[lang].guestChatReadonly); return; }
   if(Social.channel==='team'&&!Social.team){ toast(I18N[lang].chatNeedTeam); return; }
   Net.send({type:'chat',channel:Social.channel,text,
     to:Social.channel==='friend'?Social.dmTo:undefined});
@@ -2222,7 +2288,7 @@ function handleSocialMessage(msg){
     case 'chat_msg': appendChat(msg); return true;
     case 'chat_rejected':
       toast(msg.reason==='too_fast'?t.chatTooFast:msg.reason==='offline'?t.chatOffline:
-        msg.reason==='no_team'?t.chatNeedTeam:t.guestSocial); return true;
+        msg.reason==='no_team'?t.chatNeedTeam:t.guestChatReadonly); return true;
     case 'friend_state':
       Social.friends=msg.friends||[]; Social.requestsIn=msg.requestsIn||[]; renderSocial();
       return true;
@@ -2259,6 +2325,237 @@ function applySocialSnapshot(social){
   renderSocial();
 }
 
+/* ============ 四期经济：豆币/收购站/玩家交易/交易行 ============
+   豆币只在游戏内循环，不与人民币兑换、不提现、不用真实货币购买。
+   联机账号服务端权威记账；单机收购站本地出售；访客经济功能全部受限。 */
+const Economy={open:false,pane:'shop',prices:{wood:3,stone:2,iron:8,copper:10,crucian:5,carp:6,
+    grass:7,silver:7,catfish:12,yellowhead:20,mandarin:40},
+  shop:{x:-8,z:-6,range:12},feeRate:0.05,trade:null,pendingTrade:null,
+  listings:[],marketTotal:0,marketPage:0,marketFilter:'',marketMine:false,
+  applySnapshot(e){ if(e.prices) this.prices=e.prices; if(e.shop) this.shop=e.shop;
+    if(isFinite(e.feeRate)) this.feeRate=e.feeRate; }};
+const ECON_ITEMS=['wood','crucian','carp','grass','silver','catfish','yellowhead','mandarin',
+  'stone','iron','copper'];
+function itemName(item){ const t=I18N[lang];
+  return item==='wood'?t.wood:(t['sp_'+item]||t['ore_'+item]||item); }
+function itemOwned(item){ return item==='wood'?inventory.items.wood.count
+  :(inventory.fish[item]!==undefined?inventory.fish[item]:inventory.ores[item])|0; }
+function addOwned(item,delta){ if(item==='wood') inventory.items.wood.count+=delta;
+  else if(inventory.fish[item]!==undefined) inventory.fish[item]+=delta;
+  else inventory.ores[item]+=delta; }
+function econEl(tag,text,cls){ const el=document.createElement(tag);
+  if(text!==undefined) el.textContent=text; if(cls) el.className=cls; return el; }
+function econBtn(label,cls,fn){ const b=econEl('button',label,'act '+(cls||''));
+  b.onclick=()=>{ Sound.ui(); fn(); }; return b; }
+function econAccountOk(){ return Net.connected&&Social.account; }
+function toggleEconomy(force,pane){
+  Economy.open=(force!==undefined)?force:!Economy.open;
+  if(pane) Economy.pane=pane;
+  $('economy').style.display=Economy.open?'flex':'none';
+  if(Economy.open){ if(document.pointerLockElement) document.exitPointerLock();
+    if(econAccountOk()&&Economy.pane==='market') requestMarketList();
+    renderEconomy(); }
+}
+function switchEconomyPane(pane){ Economy.pane=pane;
+  if(pane==='market'&&econAccountOk()) requestMarketList();
+  renderEconomy(); }
+function requestMarketList(){ Net.send({type:'market_list',item:Economy.marketFilter||undefined,
+  mine:Economy.marketMine,page:Economy.marketPage,pageSize:10}); }
+function sellAtShop(item,qty){
+  const t=I18N[lang];
+  if(qty<1||itemOwned(item)<qty){ toast(t.notEnoughItem); return; }
+  if(Math.hypot(P.x-Economy.shop.x,P.z-Economy.shop.z)>Economy.shop.range+4){
+    toast(t.shopFar); return; }
+  if(Net.connected){
+    if(!Social.account){ toast(t.needAccountFeature); return; }
+    Net.send({type:'shop_sell',item,qty}); return;
+  }
+  // 单机本地出售
+  addOwned(item,-qty); const gain=Economy.prices[item]*qty; inventory.coins+=gain;
+  Sound.coin(); toast(t.shopSold.replace('{n}',gain));
+  updateHudCounts(); renderBackpack(); renderEconomy(); saveGame();
+}
+function offerText(offer){ const t=I18N[lang]; const parts=[];
+  for(const [item,qty] of Object.entries(offer.items||{}))
+    if(qty>0) parts.push(itemName(item)+'×'+qty);
+  if(offer.coins>0) parts.push('🫘'+offer.coins);
+  return (parts.join('、')||'—')+(offer.confirmed?' ✓'+t.confirmed:''); }
+function renderEconomy(){
+  const t=I18N[lang]; if(!$('economy')) return;
+  document.querySelectorAll('#economy .tabs button[data-epane]').forEach(b=>
+    b.classList.toggle('on',b.dataset.epane===Economy.pane));
+  document.querySelectorAll('#economy .pane').forEach(el=>
+    el.classList.toggle('on',el.id==='epane-'+Economy.pane));
+  $('econNote').textContent='🫘 '+t.coins+' × '+(inventory.coins|0)+' · '+t.coinNote+
+    (Net.connected&&!Social.account?' · '+t.needAccountFeature:'');
+  // 收购站
+  const shop=$('shopList'); shop.innerHTML='';
+  shop.appendChild(econEl('div','🏪 '+t.shop+'（'+t.place+'）· '+
+    (Math.hypot(P.x-Economy.shop.x,P.z-Economy.shop.z)<=Economy.shop.range+4?'✓':t.shopFar)));
+  for(const item of ECON_ITEMS){
+    const owned=itemOwned(item), price=Economy.prices[item];
+    const row=econEl('div',`${itemName(item)} · ${price}🫘 · ×${owned}`);
+    if(owned>0){ row.appendChild(econBtn(t.sell,'',()=>sellAtShop(item,1)));
+      if(owned>1) row.appendChild(econBtn(t.sellAll,'alt',()=>sellAtShop(item,owned))); }
+    shop.appendChild(row);
+  }
+  // 玩家交易
+  const tb=$('tradeBox'); tb.innerHTML='';
+  if(!econAccountOk()) tb.appendChild(econEl('div',t.econNeedOnline+' · '+t.needAccountFeature));
+  else if(Economy.pendingTrade){
+    tb.appendChild(econEl('div',t.tradeIncoming.replace('{name}',Economy.pendingTrade.fromName)));
+    const row=econEl('div');
+    row.appendChild(econBtn(t.acceptTrade,'',()=>{
+      Net.send({type:'trade_respond',tradeId:Economy.pendingTrade.tradeId,accept:true});
+      Economy.pendingTrade=null; }));
+    row.appendChild(econBtn(t.decline,'danger',()=>{
+      Net.send({type:'trade_respond',tradeId:Economy.pendingTrade.tradeId,accept:false});
+      Economy.pendingTrade=null; renderEconomy(); }));
+    tb.appendChild(row);
+  }else if(Economy.trade){
+    const tr=Economy.trade;
+    tb.appendChild(econEl('div',t.tradeWith.replace('{name}',tr.other.displayName)));
+    tb.appendChild(econEl('div',t.offerMine+'：'+offerText(tr.me)));
+    tb.appendChild(econEl('div',t.offerOther+'：'+offerText(tr.other)));
+    const inputs={};
+    for(const item of ECON_ITEMS){
+      const owned=itemOwned(item); if(owned<1&&!(tr.me.items[item]>0)) continue;
+      const row=econEl('div',itemName(item)+' ×'+owned+' ');
+      const inp=document.createElement('input'); inp.type='number'; inp.min='0';
+      inp.max=String(owned); inp.value=String(tr.me.items[item]||0); inp.style.width='64px';
+      inputs[item]=inp; row.appendChild(inp); tb.appendChild(row);
+    }
+    const crow=econEl('div','🫘 '+t.coins+' ');
+    const coinInp=document.createElement('input'); coinInp.type='number'; coinInp.min='0';
+    coinInp.value=String(tr.me.coins||0); coinInp.style.width='80px';
+    crow.appendChild(coinInp); tb.appendChild(crow);
+    const btns=econEl('div');
+    btns.appendChild(econBtn(t.updateOffer,'alt',()=>{
+      const items={}; for(const [item,inp] of Object.entries(inputs)){
+        const q=parseInt(inp.value,10)||0; if(q>0) items[item]=q; }
+      Net.send({type:'trade_offer',offer:{items,coins:parseInt(coinInp.value,10)||0}}); }));
+    btns.appendChild(econBtn(tr.me.confirmed?t.waitingConfirm:t.confirmTrade,'',()=>{
+      if(!tr.me.confirmed) Net.send({type:'trade_confirm'}); }));
+    btns.appendChild(econBtn(t.cancel,'danger',()=>Net.send({type:'trade_cancel'})));
+    tb.appendChild(btns);
+  }else{
+    const row=econEl('div'); row.className='row2';
+    const inp=document.createElement('input'); inp.id='tradeTarget'; inp.maxLength=16;
+    inp.placeholder=t.tradeTargetPh; inp.style.flex='1';
+    row.appendChild(inp);
+    row.appendChild(econBtn(t.tradeReq,'',()=>{
+      const u=inp.value.trim(); if(u) Net.send({type:'trade_request',username:u}); }));
+    tb.appendChild(row);
+    tb.appendChild(econEl('div',t.nearbyTrade));
+    for(const r of Net.remotes.values()){
+      if(!r.username) continue;
+      const d=Math.hypot(r.x-P.x,r.z-P.z); if(d>12) continue;
+      const rr=econEl('div',`${r.name} @${r.username} · ${Math.round(d)}m`);
+      rr.appendChild(econBtn(t.trade,'',()=>
+        Net.send({type:'trade_request',playerId:r.id})));
+      tb.appendChild(rr);
+    }
+    for(const f of Social.friends){
+      if(!f.online) continue;
+      const rr=econEl('div',`👥 ${f.displayName} @${f.username}`);
+      rr.appendChild(econBtn(t.trade,'alt',()=>
+        Net.send({type:'trade_request',username:f.username})));
+      tb.appendChild(rr);
+    }
+  }
+  // 交易行
+  const mb=$('marketBox'); mb.innerHTML='';
+  if(!econAccountOk()){ mb.appendChild(econEl('div',t.econNeedOnline+' · '+t.needAccountFeature)); return; }
+  mb.appendChild(econEl('div',t.feeNote));
+  const form=econEl('div'); form.className='row2';
+  const itemSel=document.createElement('select');
+  for(const item of ECON_ITEMS){ const o=document.createElement('option');
+    o.value=item; o.textContent=itemName(item)+' ×'+itemOwned(item); itemSel.appendChild(o); }
+  const qtyInp=document.createElement('input'); qtyInp.type='number'; qtyInp.value='1';
+  qtyInp.min='1'; qtyInp.style.width='56px'; qtyInp.title=t.qty;
+  const priceInp=document.createElement('input'); priceInp.type='number'; priceInp.value='5';
+  priceInp.min='1'; priceInp.style.width='70px'; priceInp.title=t.unitPrice;
+  const durSel=document.createElement('select');
+  for(const [ms,label] of [[3600000,t.hours.replace('{n}',1)],
+      [86400000,t.hours.replace('{n}',24)],[259200000,t.days.replace('{n}',3)]]){
+    const o=document.createElement('option'); o.value=String(ms); o.textContent=label;
+    durSel.appendChild(o); }
+  durSel.value='86400000';
+  form.append(itemSel,qtyInp,priceInp,durSel);
+  form.appendChild(econBtn(t.marketCreate,'',()=>Net.send({type:'market_create',
+    item:itemSel.value,qty:parseInt(qtyInp.value,10)||0,
+    price:parseInt(priceInp.value,10)||0,durationMs:parseInt(durSel.value,10)})));
+  mb.appendChild(form);
+  const filterRow=econEl('div'); filterRow.className='row2';
+  const filterSel=document.createElement('select');
+  const allO=document.createElement('option'); allO.value=''; allO.textContent=t.allItems;
+  filterSel.appendChild(allO);
+  for(const item of ECON_ITEMS){ const o=document.createElement('option');
+    o.value=item; o.textContent=itemName(item); filterSel.appendChild(o); }
+  filterSel.value=Economy.marketFilter;
+  filterSel.onchange=()=>{ Economy.marketFilter=filterSel.value; Economy.marketPage=0;
+    requestMarketList(); };
+  filterRow.appendChild(filterSel);
+  filterRow.appendChild(econBtn(Economy.marketMine?t.marketAll:t.marketMine,'alt',()=>{
+    Economy.marketMine=!Economy.marketMine; Economy.marketPage=0; requestMarketList(); }));
+  filterRow.appendChild(econBtn(t.prevPage,'alt',()=>{
+    if(Economy.marketPage>0){ Economy.marketPage--; requestMarketList(); } }));
+  filterRow.appendChild(econBtn(t.nextPage,'alt',()=>{
+    if((Economy.marketPage+1)*10<Economy.marketTotal){ Economy.marketPage++; requestMarketList(); } }));
+  mb.appendChild(filterRow);
+  if(!Economy.listings.length) mb.appendChild(econEl('div','—'));
+  for(const l of Economy.listings){
+    const mine=Social.account&&l.seller===Social.account.username;
+    const row=econEl('div',`${itemName(l.item)} ×${l.qty} · ${l.price}🫘 · ${l.sellerName}`);
+    if(mine) row.appendChild(econBtn(t.cancel,'danger',()=>
+      Net.send({type:'market_cancel',listingId:l.id})));
+    else row.appendChild(econBtn(t.buy,'',()=>
+      Net.send({type:'market_buy',listingId:l.id,qty:l.qty})));
+    mb.appendChild(row);
+  }
+}
+function handleEconomyMessage(msg){
+  const t=I18N[lang];
+  switch(msg.type){
+    case 'shop_result': Sound.coin();
+      toast(t.shopSold.replace('{n}',msg.gain)); renderEconomy(); return true;
+    case 'economy_rejected':
+      toast(msg.reason==='need_account'?t.needAccountFeature:
+        msg.reason==='too_far_shop'?t.shopFar:
+        msg.reason==='not_enough_coins'?t.notEnoughCoins:
+        msg.reason==='not_enough_item'||msg.reason==='bad_offer'?t.notEnoughItem:
+        t.tradeClosed+' ('+msg.reason+')');
+      return true;
+    case 'trade_request_received':
+      Economy.pendingTrade=msg; toggleEconomy(true,'trade'); Sound.ui();
+      toast(t.tradeIncoming.replace('{name}',msg.fromName||msg.from)); return true;
+    case 'trade_request_sent': toast(t.tradeReq+' → '+msg.username); return true;
+    case 'trade_state': Economy.trade=msg; Economy.pendingTrade=null;
+      toggleEconomy(true,'trade'); return true;
+    case 'trade_done': Economy.trade=null; Sound.coin(); toast(t.tradeDone);
+      renderEconomy(); return true;
+    case 'trade_closed': Economy.trade=null; Economy.pendingTrade=null;
+      toast(t.tradeClosed); renderEconomy(); return true;
+    case 'market_list_result': Economy.listings=msg.listings||[];
+      Economy.marketTotal=msg.total||0; Economy.marketPage=msg.page||0;
+      if(isFinite(msg.feeRate)) Economy.feeRate=msg.feeRate;
+      renderEconomy(); return true;
+    case 'market_result':
+      if(msg.action==='buy'){ Sound.coin(); toast(t.marketBought); }
+      if(econAccountOk()) requestMarketList(); renderEconomy(); return true;
+    case 'market_notice':
+      if(msg.action==='sold'){ Sound.coin();
+        toast(t.marketSold.replace('{n}',msg.gain)); }
+      if(econAccountOk()&&Economy.open) requestMarketList();
+      return true;
+  }
+  return false;
+}
+document.querySelectorAll('#economy .tabs button[data-epane]').forEach(b=>
+  b.onclick=()=>{ Sound.ui(); switchEconomyPane(b.dataset.epane); });
+$('economyClose').onclick=()=>toggleEconomy(false);
+$('marketBtn').onclick=()=>{ Sound.ui(); toggleEconomy(); };
+
 /* ============ 进入游戏 ============ */
 let started=false, playerName='';
 function saveGame(){
@@ -2275,7 +2572,7 @@ function saveGame(){
       : {x:P.x,z:P.z};
     localStorage.setItem(SAVE_KEY,JSON.stringify({v:1,name:playerName,lang,
       x:savePos.x,z:savePos.z,heading:P.heading,yaw:P.yaw,wood:inventory.items.wood.count,
-      fish:{...inventory.fish},ores:{...inventory.ores},nodes:nodeSave,
+      fish:{...inventory.fish},ores:{...inventory.ores},coins:inventory.coins|0,nodes:nodeSave,
       bikes:bikes.map(b=>({id:b.id,x:b.x,z:b.z,heading:b.heading})),trees,markers,audio:{...audioSettings},saved_at:Date.now()}));
     $('saveState').textContent=I18N[lang].saved+' '+new Date().toLocaleTimeString();
   }catch(e){}
@@ -2284,13 +2581,14 @@ addEventListener('beforeunload',saveGame);
 document.addEventListener('visibilitychange',()=>{ if(document.hidden) saveGame(); });
 $('resetSave').onclick=e=>{ e.preventDefault();
   if(confirm(I18N[lang].reset+'?')){ localStorage.removeItem(SAVE_KEY); location.reload(); } };
-$('enter').onclick=start;
-$('nick').addEventListener('keydown',e=>{ if(e.key==='Enter') start(); });
+$('enter').onclick=()=>{ Account.guest=true; Account.pending=null; start(); };
+$('nick').addEventListener('keydown',e=>{ if(e.key==='Enter'){ Account.guest=true; start(); } });
 function startWithAccount(type){
   const username=$('acctUser').value.trim(), password=$('acctPass').value;
   if(!username||!password){ toast(I18N[lang].acctNeedFields); return; }
   if(!new URLSearchParams(location.search).get('server')){
     toast(I18N[lang].acctSoloHint); return; }
+  Account.guest=false;
   Account.pending={type,username,password,
     displayName:$('nick').value.trim()||username};
   $('acctPass').value=''; // 密码不留页面
@@ -2318,6 +2616,7 @@ function start(){
       if(Number.isInteger(SAVE.fish[f.id])) inventory.fish[f.id]=SAVE.fish[f.id];
     if(SAVE.ores) for(const k of ORE_KINDS)
       if(Number.isInteger(SAVE.ores[k])) inventory.ores[k]=SAVE.ores[k];
+    if(Number.isInteger(SAVE.coins)&&SAVE.coins>=0) inventory.coins=SAVE.coins;
     updateHudCounts(); renderBackpack();
     if(SAVE.nodes) for(const n of nodes){ const t=SAVE.nodes[n.id]; if(!t) continue;
       if(t.respawn_at&&Date.now()<t.respawn_at){ n.state='gone'; n.remaining=0; n.respawn_at=t.respawn_at; }
@@ -2475,7 +2774,7 @@ animate();
 
 /* 调试/自检钩子 */
 window.__maodou={resources,nodes,houses,colliders,inventory,player:P,bikes,Sound,audioSettings,mapView,zoomMapAt,toggleBigmap,joy,Bus,BUS_STOPS,BUS_ROUTE,busStateAt,busEtaToStopMs,boardableBus,tryVehicle,start,get bike(){return B;},
-  get fishing(){return fishing;},Net,MAP_DATA,Social,Account,toggleSocial,sendChat};
+  get fishing(){return fishing;},Net,MAP_DATA,Social,Account,toggleSocial,sendChat,Economy,toggleEconomy,renderEconomy};
 console.log('[毛豆村] 骨架要素',features.length,'道路',roads.length,'民房生成',houses.length,
   '树木资源点',resources.length,'钓鱼点',nodes.filter(n=>n.type==='fish').length,
   '矿点',nodes.filter(n=>n.type==='ore').length);
