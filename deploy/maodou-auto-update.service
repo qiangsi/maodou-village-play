@@ -1,0 +1,11 @@
+[Unit]
+Description=Maodou Village auto-update check (pull from GitHub via jsDelivr)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+User=root
+ExecStart=/opt/maodou-village/auto-update.sh
+Nice=10
+TimeoutStartSec=300

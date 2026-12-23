@@ -1,0 +1,12 @@
+[Unit]
+Description=Run Maodou Village auto-update check every 2 minutes
+
+[Timer]
+OnBootSec=2min
+OnUnitActiveSec=2min
+AccuracySec=10s
+Persistent=true
+Unit=maodou-auto-update.service
+
+[Install]
+WantedBy=timers.target
