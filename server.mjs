@@ -19,6 +19,7 @@ import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
 const WS_GUID = '258EAFA5-E914-47DA-95CA-C5AB0DC85B11';
+const SERVER_VERSION = '2026-12-23.7'; // 与游戏 BUILD_VERSION 对齐（GM 总览展示）
 const BOUND = 990;                 // 核心区坐标钳制（米）
 const CHOP_RANGE = 6;              // 砍树距离校验（客户端 3.4，放宽容忍延迟）
 const MOUNT_RANGE = 6;             // 上车距离校验（客户端 3.2）
@@ -1489,8 +1490,11 @@ export function createGameServer({ log = console.log, busSpeed = 13, busDwellMs 
     const toUn = String(msg.username || '').toLowerCase();
     if (!world.accounts.has(toUn)) 
       return player.conn.send({ type: 'report_rejected', reason: 'no_such_user' });
-    world.reports.push({ from: player.username || player.name, to: toUn,
-      reason: String(msg.reason || '').slice(0, 200), ts: Date.now() });
+    world.reports.push({ id: 'r' + Date.now().toString(36) +
+        Math.floor(Math.random() * 1e6).toString(36),
+      from: player.username || player.name, to: toUn,
+      reason: String(msg.reason || '').slice(0, 200), ts: Date.now(),
+      handled: false });
     saveData();
     player.conn.send({ type: 'report_ok', username: msg.username });
     log(`[maodou] 收到举报 -> ${toUn}（共 ${world.reports.length} 条待处理）`);
@@ -2173,12 +2177,74 @@ export function createGameServer({ log = console.log, busSpeed = 13, busDwellMs 
   /* ---- GM 后台（名单只认环境变量 MAODOU_GM_USERS，访客/非GM一律 not_gm） ----
      审计落盘 data.gmAudit（封顶 500）；封禁复用现有 bannedUntil 机制；
      MAODOU_ADMIN_TOKEN 接口（handleAdmin）保留不变。 */
+  // 网页版 GM 后台（admin.html）：auth_login/auth_token 后不发 hello 也可调 gm_*，
+  // 以 conn.pendingAccount 为 GM 身份，不占游戏在线名额、不触发 already_online，
+  // 可与游戏内同账号同时开。游戏内 GM 面板走 conn.player，同一套校验。
+  function gmActor(conn) {
+    if (conn.player && conn.player.usernameLower)
+      return { username: conn.player.username,
+        usernameLower: conn.player.usernameLower, name: conn.player.name,
+        uid: conn.player.uid ?? null, player: conn.player };
+    const a = conn.pendingAccount;
+    if (a) return { username: a.username,
+      usernameLower: a.username.toLowerCase(), name: a.displayName,
+      uid: a.uid ?? null, player: null };
+    return null;
+  }
+  function gmOnlineList() {
+    return [...world.players.values()].map(pl => ({
+      playerId: pl.id, uid: pl.uid ?? null, username: pl.username || null,
+      name: pl.name, x: Math.round(pl.x * 10) / 10, z: Math.round(pl.z * 10) / 10,
+      coins: pl.usernameLower ? (pl.coins | 0) : null,
+      isGuest: !pl.usernameLower }));
+  }
+  function gmOverview() {
+    expirePlots(); expireListings();
+    const gt = gameTimeAt(Date.now(), dayMs, world.env.dayOffsetMs);
+    return { online: world.players.size, accounts: world.accounts.size,
+      plotsRented: world.plots.size, plotsTotal: PLOTS.length,
+      listings: [...world.listings.values()]
+        .filter(l => l.status === 'active').length,
+      reportsOpen: world.reports.filter(r => !r.handled).length,
+      reports: world.reports.length,
+      serverTime: Date.now(), version: SERVER_VERSION,
+      gameHour: gt.hour, gameMinute: gt.minute, env: envSnapshot() };
+  }
+  function gmAccountsList() {
+    expirePlots();
+    const plotOf = new Map();
+    for (const [pid, lease] of world.plots) plotOf.set(lease.ownerLower, pid);
+    return [...world.accounts.entries()].map(([un, a]) => {
+      const on = onlineByUsername.get(un);
+      return { uid: a.uid ?? null, username: a.username,
+        displayName: a.displayName, createdAt: a.createdAt || null,
+        lastSeenAt: a.lastSeenAt || null,
+        coins: on ? (on.coins | 0) : (a.coins | 0),
+        bannedUntil: a.bannedUntil || 0, online: !!on,
+        isGM: isGMUsername(a.username), plotId: plotOf.get(un) || null };
+    }).sort((x, y) => (x.uid ?? 1e9) - (y.uid ?? 1e9));
+  }
+  function gmPlotsList() {
+    expirePlots();
+    return PLOTS.map(pl => {
+      const lease = world.plots.get(pl.id);
+      return { id: pl.id, n: pl.n, x: pl.x, z: pl.z,
+        owner: lease ? lease.ownerLower : null,
+        ownerName: lease ? lease.ownerName : null,
+        uid: lease ? (lease.uid ?? null) : null,
+        rentedAt: lease ? lease.rentedAt : null,
+        expiresAt: lease ? lease.expiresAt : null,
+        buildings: lease ? lease.buildings.length : 0 };
+    });
+  }
+  function gmListingsList() {
+    expireListings();
+    return [...world.listings.values()].filter(l => l.status === 'active')
+      .sort((x, y) => y.createdAt - x.createdAt).map(publicListing);
+  }
   function gmStateMsg() {
-    return { type: 'gm_state',
-      online: [...world.players.values()].map(pl => ({
-        playerId: pl.id, uid: pl.uid ?? null, username: pl.username || null,
-        name: pl.name, x: Math.round(pl.x * 10) / 10, z: Math.round(pl.z * 10) / 10,
-        isGuest: !pl.usernameLower })),
+    return { type: 'gm_state', overview: gmOverview(),
+      online: gmOnlineList(),
       reports: world.reports.slice(-100),
       plots: (expirePlots(), PLOTS.map(publicPlot)), env: envSnapshot() };
   }
@@ -2189,18 +2255,88 @@ export function createGameServer({ log = console.log, busSpeed = 13, busDwellMs 
       world.gmAudit.splice(0, world.gmAudit.length - 500);
     saveDataNow(); // 审计立即落盘
   }
-  function handleGM(conn, player, msg) {
-    if (!player || !player.usernameLower || !isGMUsername(player.usernameLower))
+  function handleGM(conn, msg) {
+    const player = gmActor(conn); // 游戏内 player 或 admin 页 pendingAccount
+    if (!player || !isGMUsername(player.usernameLower))
       return conn.send({ type: 'gm_rejected', action: msg.type, reason: 'not_gm' });
     const result = (action, ok, detail, extra = {}) =>
       conn.send({ type: 'gm_result', action, ok, detail, ...extra });
     if (msg.type === 'gm_panel' || msg.type === 'gm_reports')
       return conn.send(gmStateMsg());
+    if (msg.type === 'gm_overview')
+      return conn.send({ type: 'gm_overview', overview: gmOverview(),
+        online: gmOnlineList(), plots: gmPlotsList(),
+        reports: world.reports.slice(-100), env: envSnapshot() });
+    if (msg.type === 'gm_accounts')
+      return conn.send({ type: 'gm_accounts', accounts: gmAccountsList(),
+        serverTime: Date.now() });
+    if (msg.type === 'gm_listings')
+      return conn.send({ type: 'gm_listings', listings: gmListingsList(),
+        serverTime: Date.now() });
+    if (msg.type === 'gm_audit') {
+      const limit = Math.min(Math.max(msg.limit | 0 || 100, 1), 500);
+      return conn.send({ type: 'gm_audit',
+        audit: world.gmAudit.slice(-limit), total: world.gmAudit.length,
+        serverTime: Date.now() });
+    }
+    if (msg.type === 'gm_market_delist') {
+      expireListings();
+      const l = world.listings.get(String(msg.listingId || ''));
+      if (!l || l.status !== 'active')
+        return result('market_delist', false, 'listing_gone');
+      const view = accountInvView(l.seller);
+      if (!view) return result('market_delist', false, 'no_such_user');
+      world.listings.delete(l.id);
+      addItemTo(view.inv, l.item, l.qty); // 托管物资退回卖家（离线也退）
+      logEconomy({ kind: 'market_gm_delist', seller: l.seller,
+        item: l.item, qty: l.qty, by: player.usernameLower });
+      auditGM(player, 'market_delist', l.seller,
+        `listing=${l.id} ${l.item}x${l.qty} price=${l.price}`);
+      if (view.online) {
+        pushInventory(view.online);
+        view.online.conn.send({ type: 'market_notice', action: 'gm_delist',
+          listing: publicListing(l) });
+      } else saveDataNow();
+      return result('market_delist', true,
+        `delisted ${l.id} ${l.item}x${l.qty} -> ${l.seller}`,
+        { listingId: l.id, seller: l.seller });
+    }
+    if (msg.type === 'gm_report_handle') {
+      const r = world.reports.find(x =>
+        (msg.reportId && x.id === String(msg.reportId)) ||
+        (!msg.reportId && x.ts === msg.ts && x.from === msg.from &&
+         x.to === String(msg.to || '').toLowerCase()));
+      if (!r) return result('report_handle', false, 'no_such_report');
+      r.handled = true; r.handledBy = player.username;
+      r.handledAt = Date.now();
+      auditGM(player, 'report_handle', r.to, `from=${r.from}`);
+      saveDataNow();
+      return result('report_handle', true, `report handled -> ${r.to}`,
+        { reportId: r.id || null });
+    }
+    if (msg.type === 'gm_message') {
+      const target = msg.playerId ? world.players.get(String(msg.playerId))
+        : msg.username
+          ? onlineByUsername.get(String(msg.username).toLowerCase()) : null;
+      if (!target) return result('message', false, 'not_online');
+      const text = filterChat(String(msg.text || '')
+        .replace(/\s+/g, ' ').trim().slice(0, 200));
+      if (!text) return result('message', false, 'empty');
+      auditGM(player, 'message', target.username || target.name, text);
+      target.conn.send({ type: 'chat_msg', channel: 'friend', gm: true,
+        text: '[GM] ' + text, ts: Date.now(),
+        from: { id: null, uid: player.uid, name: 'GM ' + player.name,
+          username: player.username },
+        to: target.username || null });
+      return result('message', true, `sent to ${target.username || target.name}`,
+        { username: target.username || null, playerId: target.id });
+    }
     if (msg.type === 'gm_kick') {
       const target = msg.playerId ? world.players.get(String(msg.playerId))
         : msg.username ? onlineByUsername.get(String(msg.username).toLowerCase()) : null;
       if (!target) return result('kick', false, 'not_online');
-      if (target === player) return result('kick', false, 'cannot_kick_self');
+      if (target.usernameLower && target.usernameLower === player.usernameLower)
+        return result('kick', false, 'cannot_kick_self');
       const label = target.username || target.name;
       auditGM(player, 'kick', label, `playerId=${target.id} uid=${target.uid ?? 'guest'}`);
       result('kick', true, `kicked ${label}`,
@@ -2214,6 +2350,8 @@ export function createGameServer({ log = console.log, busSpeed = 13, busDwellMs 
       const toUn = String(msg.username || '').toLowerCase();
       const target = world.accounts.get(toUn);
       if (!target) return result(msg.type === 'gm_ban' ? 'ban' : 'unban', false, 'no_such_user');
+      if (msg.type === 'gm_ban' && toUn === player.usernameLower)
+        return result('ban', false, 'cannot_ban_self');
       if (msg.type === 'gm_ban') {
         const minutes = Math.min(Math.max(Number(msg.minutes) || 60, 1), 60 * 24 * 30);
         target.bannedUntil = Date.now() + minutes * 60000;
@@ -2347,7 +2485,7 @@ export function createGameServer({ log = console.log, busSpeed = 13, busDwellMs 
     if (msg.type === 'auth_register' || msg.type === 'auth_login' || msg.type === 'auth_token')
       return void handleAuth(conn, msg);
     if (msg.type.startsWith('admin_')) return handleAdmin(conn, msg);
-    if (msg.type.startsWith('gm_')) return handleGM(conn, conn.player || null, msg);
+    if (msg.type.startsWith('gm_')) return handleGM(conn, msg);
     const player = conn.player;
     if (!player) return; // 未 hello 的消息一律忽略
     switch (msg.type) {

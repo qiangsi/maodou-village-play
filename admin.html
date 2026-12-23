@@ -1,0 +1,578 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Cache-Control" content="no-cache, no-store">
+<title>毛豆村 GM 后台 · Maodou Village Admin</title>
+<style>
+  :root{--bg:#f4f6f0;--card:#fff;--ink:#243020;--mut:#6b7a66;--line:#dde5d5;
+    --grn:#3e7d3a;--grn2:#2f612c;--red:#b23a2e;--amb:#b97a1a;--blu:#2e5f8a}
+  *{box-sizing:border-box}
+  body{margin:0;font-family:-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;
+    background:var(--bg);color:var(--ink);font-size:14px}
+  header{background:var(--grn2);color:#fff;padding:12px 16px;display:flex;
+    flex-wrap:wrap;gap:8px;align-items:center}
+  header h1{font-size:18px;margin:0}
+  header .sub{opacity:.85;font-size:12px}
+  header .sp{flex:1}
+  .dot{display:inline-block;width:9px;height:9px;border-radius:50%;background:#c9c9c9;
+    vertical-align:middle;margin-right:5px}
+  .dot.on{background:#7ee787}.dot.off{background:#ff9a8a}
+  main{max-width:1180px;margin:0 auto;padding:14px}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:12px;
+    padding:14px;margin-bottom:14px}
+  .card h2{font-size:16px;margin:0 0 10px}
+  .row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+  input,select,textarea{padding:8px 10px;border:1px solid var(--line);
+    border-radius:8px;font-size:14px;background:#fff;color:var(--ink)}
+  input[type=search]{min-width:180px}
+  button{padding:7px 12px;border:1px solid var(--line);border-radius:8px;
+    background:#fff;color:var(--ink);cursor:pointer;font-size:13px}
+  button:hover{border-color:var(--grn)}
+  button.pri{background:var(--grn);border-color:var(--grn);color:#fff}
+  button.danger{background:var(--red);border-color:var(--red);color:#fff}
+  button.warn{color:var(--amb);border-color:#e8cf9f}
+  button:disabled{opacity:.5;cursor:default}
+  .stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px}
+  .stat{background:#f7faf3;border:1px solid var(--line);border-radius:10px;padding:10px}
+  .stat b{display:block;font-size:22px;color:var(--grn2)}
+  .stat span{color:var(--mut);font-size:12px}
+  .tblwrap{overflow-x:auto}
+  table{border-collapse:collapse;width:100%;min-width:640px}
+  th,td{border-bottom:1px solid var(--line);padding:7px 8px;text-align:left;
+    vertical-align:top;white-space:nowrap}
+  td.wrap{white-space:normal;word-break:break-all;min-width:160px}
+  th{color:var(--mut);font-weight:600;font-size:12px}
+  .tag{display:inline-block;padding:1px 7px;border-radius:99px;font-size:12px;
+    background:#e8f2e2;color:var(--grn2)}
+  .tag.red{background:#fbe7e3;color:var(--red)}
+  .tag.grey{background:#eee;color:#666}
+  .tag.blue{background:#e3eef8;color:var(--blu)}
+  .acts button{margin:0 4px 4px 0;padding:4px 8px;font-size:12px}
+  .mut{color:var(--mut);font-size:12px}
+  #login{max-width:420px;margin:40px auto}
+  #login input{width:100%;margin-bottom:10px}
+  #login button{width:100%;padding:10px}
+  .err{color:var(--red);min-height:20px;margin-top:8px}
+  #toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);
+    background:#243020;color:#fff;padding:10px 18px;border-radius:10px;
+    opacity:0;pointer-events:none;transition:opacity .25s;max-width:92vw;
+    text-align:center;z-index:50}
+  #toast.show{opacity:.95}
+  #modal{position:fixed;inset:0;background:rgba(20,30,18,.45);display:none;
+    align-items:center;justify-content:center;z-index:40;padding:16px}
+  #modal.open{display:flex}
+  #modal .box{background:#fff;border-radius:14px;padding:18px;width:100%;
+    max-width:420px;max-height:90vh;overflow:auto}
+  #modal h3{margin:0 0 12px;font-size:16px}
+  #modal label{display:block;margin:10px 0 4px;color:var(--mut);font-size:12px}
+  #modal input,#modal select,#modal textarea{width:100%}
+  .hidden{display:none!important}
+  @media(max-width:640px){main{padding:8px}.card{padding:10px}
+    header h1{font-size:16px}}
+</style>
+</head>
+<body>
+<header>
+  <div>
+    <h1>🌱 毛豆村 GM 后台</h1>
+    <div class="sub">Maodou Village Admin · <span id="ver"></span> · 仅 GM 账号可登录</div>
+  </div>
+  <div class="sp"></div>
+  <div id="connState"><span class="dot off"></span>未连接</div>
+  <div id="who" class="hidden"></div>
+  <button id="refreshBtn" class="hidden">↻ 刷新</button>
+  <button id="logoutBtn" class="hidden">退出</button>
+</header>
+
+<main>
+  <!-- 登录 -->
+  <section id="login" class="card">
+    <h2>GM 登录</h2>
+    <p class="mut">用游戏里的 GM 账号登录（服务端校验 GM 名单，非 GM 会被拒绝）。
+      密码不保存；登录令牌只存本标签页 sessionStorage，关掉即失效。
+      本页不进入游戏，可与游戏内同账号同时打开。</p>
+    <input id="u" placeholder="GM 用户名" autocomplete="username">
+    <input id="p" type="password" placeholder="密码" autocomplete="current-password">
+    <button id="loginBtn" class="pri">登录管理</button>
+    <div class="err" id="loginErr"></div>
+    <p class="mut">服务器：<span id="srvUrl"></span></p>
+  </section>
+
+  <div id="app" class="hidden">
+    <!-- 总览 -->
+    <section class="card">
+      <h2>总览</h2>
+      <div class="stats" id="stats"></div>
+      <p class="mut" id="envLine"></p>
+      <div class="row">
+        <input id="announceText" placeholder="公告内容（全服广播）" style="flex:1;min-width:200px">
+        <button id="announceBtn" class="pri">📣 发公告</button>
+      </div>
+      <div class="row" style="margin-top:8px">
+        <label>天气
+          <select id="weatherSel">
+            <option value="sunny">晴</option><option value="cloudy">多云</option>
+            <option value="rain">小雨</option><option value="heavy_rain">大雨</option>
+            <option value="fog">雾</option>
+          </select></label>
+        <button id="weatherBtn">切天气</button>
+        <label>游戏时间
+          <input id="timeHour" type="number" min="0" max="23" value="8" style="width:64px"> 时
+          <input id="timeMin" type="number" min="0" max="59" value="0" style="width:64px"> 分</label>
+        <button id="timeBtn">设时间</button>
+        <label class="mut"><input type="checkbox" id="autoRefresh" checked> 每 15 秒自动刷新</label>
+      </div>
+    </section>
+
+    <!-- 在线玩家 -->
+    <section class="card">
+      <h2>在线玩家 <span class="mut" id="onlineCount"></span></h2>
+      <div class="row"><input type="search" id="qOnline" placeholder="搜索昵称/用户名/ID"></div>
+      <div class="tblwrap"><table>
+        <thead><tr><th>ID</th><th>昵称</th><th>用户名</th><th>位置</th><th>豆币</th><th>操作</th></tr></thead>
+        <tbody id="tbOnline"></tbody></table></div>
+    </section>
+
+    <!-- 账号 -->
+    <section class="card">
+      <h2>全部账号 <span class="mut" id="accCount"></span></h2>
+      <div class="row"><input type="search" id="qAcc" placeholder="搜索昵称/用户名/ID"></div>
+      <div class="tblwrap"><table>
+        <thead><tr><th>ID</th><th>昵称</th><th>用户名</th><th>注册</th><th>最近在线</th>
+          <th>豆币</th><th>状态</th><th>操作</th></tr></thead>
+        <tbody id="tbAcc"></tbody></table></div>
+    </section>
+
+    <!-- 地块 -->
+    <section class="card">
+      <h2>地块</h2>
+      <div class="tblwrap"><table>
+        <thead><tr><th>编号</th><th>主人</th><th>到期</th><th>建筑数</th><th>操作</th></tr></thead>
+        <tbody id="tbPlots"></tbody></table></div>
+    </section>
+
+    <!-- 交易行 -->
+    <section class="card">
+      <h2>交易行挂单 <span class="mut" id="listCount"></span></h2>
+      <div class="row"><input type="search" id="qList" placeholder="搜索卖家/物品"></div>
+      <div class="tblwrap"><table>
+        <thead><tr><th>挂单</th><th>卖家</th><th>物品</th><th>数量</th><th>单价</th>
+          <th>到期</th><th>操作</th></tr></thead>
+        <tbody id="tbList"></tbody></table></div>
+    </section>
+
+    <!-- 举报 -->
+    <section class="card">
+      <h2>举报 <span class="mut" id="repCount"></span></h2>
+      <div class="tblwrap"><table>
+        <thead><tr><th>时间</th><th>举报人</th><th>被举报</th><th>原因</th><th>状态</th><th>操作</th></tr></thead>
+        <tbody id="tbReports"></tbody></table></div>
+    </section>
+
+    <!-- 审计 -->
+    <section class="card">
+      <h2>审计日志（最近）</h2>
+      <div class="row"><input type="search" id="qAudit" placeholder="搜索 GM/动作/对象"></div>
+      <div class="tblwrap"><table>
+        <thead><tr><th>时间</th><th>GM</th><th>动作</th><th>对象</th><th>详情</th></tr></thead>
+        <tbody id="tbAudit"></tbody></table></div>
+    </section>
+  </div>
+</main>
+
+<div id="modal"><div class="box">
+  <h3 id="mTitle"></h3>
+  <div id="mBody"></div>
+  <div class="row" style="margin-top:16px;justify-content:flex-end">
+    <button id="mCancel">取消</button>
+    <button id="mOk" class="pri">确定</button>
+  </div>
+</div></div>
+<div id="toast"></div>
+
+<script>
+'use strict';
+const ADMIN_VERSION = 'admin-2026-12-23.1';
+document.getElementById('ver').textContent = ADMIN_VERSION;
+const $ = id => document.getElementById(id);
+const esc = v => String(v ?? '').replace(/[&<>"']/g,
+  c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const fmtT = ts => ts ? new Date(ts).toLocaleString('zh-CN',
+  {month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit'}) : '—';
+const ITEMS = { wood:'木头', stone:'石头', iron:'铁矿', copper:'铜矿',
+  crucian:'鲫鱼', carp:'鲤鱼', grass:'草鱼', silver:'鲢鱼', catfish:'鲶鱼',
+  yellowhead:'黄颡鱼', mandarin:'鳜鱼', stone_axe:'石斧', stone_pick:'石镐' };
+const WEATHER = { sunny:'晴', cloudy:'多云', rain:'小雨', heavy_rain:'大雨', fog:'雾' };
+const REASONS = { bad_credentials:'用户名或密码错误', bad_username:'用户名格式不对',
+  bad_password:'密码长度不对（6–64）', banned:'该账号已被封禁',
+  rate_limited:'尝试太频繁，稍后再试', bad_token:'登录已过期，请重新登录',
+  not_gm:'不是 GM 账号，已拒绝', not_online:'对方不在线',
+  no_such_user:'账号不存在', cannot_kick_self:'不能踢自己',
+  cannot_ban_self:'不能封自己', listing_gone:'挂单已不存在',
+  unknown_item:'未知物品', bad_qty:'数量不对', bad_coins:'豆币数不对',
+  nothing_to_grant:'没有要发的东西', unknown_plot:'地块不存在',
+  plot_free:'地块未出租', no_such_report:'举报不存在', empty:'内容为空',
+  unknown_weather:'未知天气', bad_time:'时间不对' };
+const reasonText = r => REASONS[r] || r || '失败';
+
+function resolveServerUrl() {
+  const q = new URLSearchParams(location.search);
+  const u = q.get('server');
+  if (u && /^wss?:\/\//.test(u)) return u;
+  if ((location.protocol === 'http:' || location.protocol === 'https:') && location.host)
+    return (location.protocol === 'https:' ? 'wss://' : 'ws://') + location.host + '/ws';
+  return 'ws://127.0.0.1:8765';
+}
+const SERVER_URL = resolveServerUrl();
+$('srvUrl').textContent = SERVER_URL;
+
+let ws = null, authed = false, myName = '', reconnectTimer = null;
+let state = { overview:null, online:[], plots:[], reports:[],
+              accounts:[], listings:[], audit:[] };
+
+function setConn(on, text) {
+  $('connState').innerHTML =
+    '<span class="dot ' + (on ? 'on' : 'off') + '"></span>' + esc(text);
+}
+let toastTimer = null;
+function toast(text) {
+  const t = $('toast'); t.textContent = text; t.classList.add('show');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => t.classList.remove('show'), 3200);
+}
+function send(obj) {
+  if (ws && ws.readyState === 1) { ws.send(JSON.stringify(obj)); return true; }
+  toast('未连接服务器'); return false;
+}
+function refreshAll() {
+  if (!authed) return;
+  send({ type:'gm_overview' }); send({ type:'gm_accounts' });
+  send({ type:'gm_listings' }); send({ type:'gm_audit', limit:200 });
+}
+
+function connect(afterOpen) {
+  clearTimeout(reconnectTimer);
+  setConn(false, '连接中…');
+  ws = new WebSocket(SERVER_URL);
+  ws.onopen = () => { setConn(true, '已连接'); if (afterOpen) afterOpen(); };
+  ws.onmessage = ev => {
+    let m; try { m = JSON.parse(ev.data); } catch { return; }
+    onMsg(m);
+  };
+  ws.onclose = () => {
+    const was = authed; authed = false;
+    setConn(false, '已断开');
+    if (was && sessionStorage.getItem('maodou-admin-token')) {
+      toast('连接断开，3 秒后自动重连…');
+      reconnectTimer = setTimeout(() => connect(tryTokenLogin), 3000);
+    }
+  };
+  ws.onerror = () => setConn(false, '连接错误');
+}
+function tryTokenLogin() {
+  const token = sessionStorage.getItem('maodou-admin-token');
+  if (token) send({ type:'auth_token', token });
+}
+function logout(msg) {
+  authed = false;
+  sessionStorage.removeItem('maodou-admin-token');
+  sessionStorage.removeItem('maodou-admin-user');
+  $('app').classList.add('hidden'); $('login').classList.remove('hidden');
+  $('who').classList.add('hidden');
+  $('refreshBtn').classList.add('hidden');
+  $('logoutBtn').classList.add('hidden');
+  if (msg) $('loginErr').textContent = msg;
+  if (ws) { try { ws.close(); } catch {} ws = null; }
+  setConn(false, '未连接');
+}
+function onMsg(m) {
+  if (m.type === 'auth_ok') {
+    if (!m.isGM) { // 非 GM 明确拒绝并断开
+      logout('该账号不是 GM，已拒绝登录管理后台。');
+      return;
+    }
+    authed = true; myName = (m.account && m.account.username) || '';
+    if (m.token) sessionStorage.setItem('maodou-admin-token', m.token);
+    if (myName) sessionStorage.setItem('maodou-admin-user', myName);
+    $('loginErr').textContent = '';
+    $('login').classList.add('hidden'); $('app').classList.remove('hidden');
+    $('who').classList.remove('hidden');
+    $('who').textContent = 'GM：' + myName;
+    $('refreshBtn').classList.remove('hidden');
+    $('logoutBtn').classList.remove('hidden');
+    toast('登录成功');
+    refreshAll();
+    return;
+  }
+  if (m.type === 'auth_error') {
+    if (!authed) {
+      sessionStorage.removeItem('maodou-admin-token');
+      $('loginErr').textContent = reasonText(m.reason) +
+        (m.reason === 'banned' && m.bannedUntil
+          ? '（至 ' + fmtT(m.bannedUntil) + '）' : '');
+    }
+    return;
+  }
+  if (m.type === 'gm_rejected') {
+    toast('被拒绝：' + reasonText(m.reason));
+    if (m.reason === 'not_gm') logout('不是 GM 账号，已断开。');
+    return;
+  }
+  if (m.type === 'gm_result') {
+    toast(m.ok ? '✅ ' + (m.detail || '完成')
+               : '❌ ' + reasonText(m.detail));
+    if (m.ok) setTimeout(refreshAll, 300);
+    return;
+  }
+  if (m.type === 'gm_overview') {
+    state.overview = m.overview; state.online = m.online || [];
+    state.plots = m.plots || []; state.reports = m.reports || [];
+    renderOverview(); renderOnline(); renderPlots(); renderReports();
+    return;
+  }
+  if (m.type === 'gm_accounts') { state.accounts = m.accounts || []; renderAccounts(); return; }
+  if (m.type === 'gm_listings') { state.listings = m.listings || []; renderListings(); return; }
+  if (m.type === 'gm_audit') { state.audit = m.audit || []; renderAudit(); return; }
+  // announcement/weather/env 等广播本页不处理，靠定时刷新
+}
+
+/* ---------- 渲染 ---------- */
+function renderOverview() {
+  const o = state.overview; if (!o) return;
+  const cards = [
+    [o.online, '在线玩家'], [o.accounts, '注册账号'],
+    [o.plotsRented + ' / ' + o.plotsTotal, '已租地块'],
+    [o.listings, '交易行挂单'], [o.reportsOpen, '未处理举报'],
+    [o.version, '服务端版本'],
+  ];
+  $('stats').innerHTML = cards.map(([v, k]) =>
+    '<div class="stat"><b>' + esc(v) + '</b><span>' + esc(k) + '</span></div>').join('');
+  const hh = String(o.gameHour).padStart(2, '0');
+  const mm = String(o.gameMinute).padStart(2, '0');
+  $('envLine').textContent = '服务器时间 ' +
+    new Date(o.serverTime).toLocaleString('zh-CN') +
+    ' · 游戏内 ' + hh + ':' + mm +
+    ' · 天气 ' + (WEATHER[o.env && o.env.weather] || '—');
+  if (o.env && o.env.weather) $('weatherSel').value = o.env.weather;
+}
+const matchQ = (q, parts) => !q ||
+  parts.join(' ').toLowerCase().includes(q.toLowerCase());
+function actBtns(p) { // p: {username, playerId, isGuest}
+  const u = esc(p.username || ''), pid = esc(p.playerId || '');
+  let h = '';
+  if (p.playerId) h += '<button data-act="kick" data-pid="' + pid +
+    '" data-name="' + esc(p.name) + '">踢下线</button>';
+  if (p.username) {
+    h += '<button data-act="ban" data-u="' + u + '">封禁</button>' +
+      '<button data-act="coins" data-u="' + u + '">发豆币</button>' +
+      '<button data-act="item" data-u="' + u + '">发物资</button>' +
+      '<button data-act="quests" data-u="' + u + '">重置任务</button>';
+  }
+  if (p.playerId) h += '<button data-act="msg" data-pid="' + pid +
+    '" data-name="' + esc(p.name) + '">私聊</button>';
+  return h;
+}
+function renderOnline() {
+  const q = $('qOnline').value.trim();
+  const rows = state.online.filter(p =>
+    matchQ(q, [p.uid, p.name, p.username]));
+  $('onlineCount').textContent = '（' + state.online.length + ' 人）';
+  $('tbOnline').innerHTML = rows.map(p => '<tr><td>' +
+    (p.uid ? '#' + p.uid : '<span class="tag grey">访客</span>') +
+    '</td><td>' + esc(p.name) + '</td><td>' + esc(p.username || '—') +
+    '</td><td>(' + p.x + ', ' + p.z + ')</td><td>' +
+    (p.coins === null ? '—' : p.coins) +
+    '</td><td class="acts">' + actBtns(p) + '</td></tr>').join('') ||
+    '<tr><td colspan="6" class="mut">暂无在线玩家</td></tr>';
+}
+function renderAccounts() {
+  const q = $('qAcc').value.trim();
+  const now = Date.now();
+  const rows = state.accounts.filter(a =>
+    matchQ(q, [a.uid, a.displayName, a.username]));
+  $('accCount').textContent = '（' + state.accounts.length + ' 个）';
+  $('tbAcc').innerHTML = rows.map(a => {
+    const banned = a.bannedUntil && a.bannedUntil > now;
+    const st = banned ? '<span class="tag red">封禁至 ' + fmtT(a.bannedUntil) + '</span>'
+      : a.online ? '<span class="tag">在线</span>' : '<span class="tag grey">离线</span>';
+    const u = esc(a.username);
+    return '<tr><td>#' + (a.uid ?? '—') + '</td><td>' + esc(a.displayName) +
+      (a.isGM ? ' <span class="tag blue">GM</span>' : '') +
+      '</td><td>' + u + '</td><td>' + fmtT(a.createdAt) + '</td><td>' +
+      fmtT(a.lastSeenAt) + '</td><td>' + a.coins + '</td><td>' + st +
+      (a.plotId ? '<br><span class="mut">' + esc(a.plotId) + '</span>' : '') +
+      '</td><td class="acts">' +
+      (banned ? '<button data-act="unban" data-u="' + u + '">解封</button>'
+              : '<button data-act="ban" data-u="' + u + '">封禁</button>') +
+      '<button data-act="coins" data-u="' + u + '">发豆币</button>' +
+      '<button data-act="item" data-u="' + u + '">发物资</button>' +
+      '<button data-act="quests" data-u="' + u + '">重置任务</button>' +
+      '</td></tr>';
+  }).join('') || '<tr><td colspan="8" class="mut">暂无账号</td></tr>';
+}
+function renderPlots() {
+  $('tbPlots').innerHTML = state.plots.map(pl => '<tr><td>' + pl.n +
+    ' 号地 <span class="mut">(' + pl.x + ',' + pl.z + ')</span></td><td>' +
+    (pl.owner ? esc(pl.ownerName || pl.owner) +
+      ' <span class="mut">' + esc(pl.owner) + '</span>'
+      : '<span class="tag grey">空地</span>') +
+    '</td><td>' + fmtT(pl.expiresAt) + '</td><td>' + pl.buildings +
+    '</td><td class="acts">' +
+    (pl.owner && pl.buildings > 0
+      ? '<button class="warn" data-act="clearplot" data-plot="' +
+        esc(pl.id) + '" data-n="' + pl.n + '">清建筑</button>' : '') +
+    '</td></tr>').join('');
+}
+function renderListings() {
+  const q = $('qList').value.trim();
+  const rows = state.listings.filter(l =>
+    matchQ(q, [l.seller, l.sellerName, l.item, ITEMS[l.item]]));
+  $('listCount').textContent = '（' + state.listings.length + ' 单）';
+  $('tbList').innerHTML = rows.map(l => '<tr><td>' + esc(l.id) +
+    '</td><td>' + esc(l.sellerName) + ' <span class="mut">' + esc(l.seller) +
+    '</span></td><td>' + esc(ITEMS[l.item] || l.item) + '</td><td>' + l.qty +
+    '</td><td>' + l.price + ' 豆币</td><td>' + fmtT(l.expiresAt) +
+    '</td><td class="acts"><button class="warn" data-act="delist" data-id="' +
+    esc(l.id) + '" data-desc="' + esc((ITEMS[l.item] || l.item) + '×' + l.qty) +
+    '">下架退回</button></td></tr>').join('') ||
+    '<tr><td colspan="7" class="mut">暂无挂单</td></tr>';
+}
+function renderReports() {
+  const open = state.reports.filter(r => !r.handled).length;
+  $('repCount').textContent = '（未处理 ' + open + ' / 共 ' +
+    state.reports.length + '）';
+  $('tbReports').innerHTML = [...state.reports].reverse().map(r =>
+    '<tr><td>' + fmtT(r.ts) + '</td><td>' + esc(r.from) + '</td><td>' +
+    esc(r.to) + '</td><td class="wrap">' + esc(r.reason || '—') +
+    '</td><td>' + (r.handled
+      ? '<span class="tag grey">已处理' +
+        (r.handledBy ? ' · ' + esc(r.handledBy) : '') + '</span>'
+      : '<span class="tag red">待处理</span>') +
+    '</td><td class="acts">' +
+    (r.handled ? '' : '<button data-act="report" data-id="' + esc(r.id || '') +
+      '" data-ts="' + r.ts + '" data-from="' + esc(r.from) +
+      '" data-to="' + esc(r.to) + '">标记已处理</button>') +
+    '<button data-act="ban" data-u="' + esc(r.to) + '">封禁被举报人</button>' +
+    '</td></tr>').join('') ||
+    '<tr><td colspan="6" class="mut">暂无举报</td></tr>';
+}
+function renderAudit() {
+  const q = $('qAudit').value.trim();
+  const rows = [...state.audit].reverse()
+    .filter(e => matchQ(q, [e.gm, e.action, e.target, e.detail]));
+  $('tbAudit').innerHTML = rows.map(e => '<tr><td>' + fmtT(e.ts) +
+    '</td><td>' + esc(e.gm) + '</td><td>' + esc(e.action) + '</td><td>' +
+    esc(e.target ?? '—') + '</td><td class="wrap">' + esc(e.detail ?? '') +
+    '</td></tr>').join('') ||
+    '<tr><td colspan="5" class="mut">暂无审计记录</td></tr>';
+}
+
+/* ---------- 操作弹窗 ---------- */
+let modalOk = null;
+function openModal(title, bodyHtml, onOk, okText, danger) {
+  $('mTitle').textContent = title;
+  $('mBody').innerHTML = bodyHtml;
+  $('mOk').textContent = okText || '确定';
+  $('mOk').className = danger ? 'danger' : 'pri';
+  modalOk = onOk;
+  $('modal').classList.add('open');
+  const first = $('mBody').querySelector('input,select,textarea');
+  if (first) first.focus();
+}
+function closeModal() { $('modal').classList.remove('open'); modalOk = null; }
+$('mCancel').onclick = closeModal;
+$('mOk').onclick = () => { const f = modalOk; closeModal(); if (f) f(); };
+$('modal').addEventListener('click', e => { if (e.target === $('modal')) closeModal(); });
+
+const itemOptions = Object.entries(ITEMS).map(([id, name]) =>
+  '<option value="' + id + '">' + name + '</option>').join('');
+
+document.addEventListener('click', e => {
+  const b = e.target.closest('button[data-act]');
+  if (!b || !authed) return;
+  const act = b.dataset.act, u = b.dataset.u;
+  if (act === 'kick') openModal('踢下线',
+    '<p>确定把「' + esc(b.dataset.name) + '」踢下线？</p>',
+    () => send({ type:'gm_kick', playerId:b.dataset.pid }), '踢下线', true);
+  else if (act === 'ban') openModal('封禁账号 ' + u,
+    '<label>封禁时长（分钟）</label>' +
+    '<input id="fMin" type="number" value="1440" min="1" max="43200">' +
+    '<p class="mut">常用：60=1小时，1440=1天，10080=7天。在线会被立即踢下线。</p>',
+    () => send({ type:'gm_ban', username:u,
+      minutes: Number($('fMin').value) || 60 }), '封禁', true);
+  else if (act === 'unban') openModal('解封账号 ' + u,
+    '<p>确定解封？</p>',
+    () => send({ type:'gm_unban', username:u }), '解封');
+  else if (act === 'coins') openModal('给 ' + u + ' 发豆币',
+    '<label>豆币数量（负数=扣减，余额不低于 0；离线也到账）</label>' +
+    '<input id="fCoins" type="number" value="100">',
+    () => send({ type:'gm_grant', username:u,
+      coins: Math.trunc(Number($('fCoins').value) || 0) }), '发放');
+  else if (act === 'item') openModal('给 ' + u + ' 发物资/工具',
+    '<label>物品</label><select id="fItem">' + itemOptions + '</select>' +
+    '<label>数量（工具固定发 1 件满耐久）</label>' +
+    '<input id="fQty" type="number" value="10" min="1">',
+    () => send({ type:'gm_grant', username:u, item:$('fItem').value,
+      qty: Math.trunc(Number($('fQty').value) || 1) }), '发放');
+  else if (act === 'quests') openModal('重置任务 ' + u,
+    '<p>清空该玩家全部任务进度并重新接主线第一环，确定？</p>',
+    () => send({ type:'gm_reset_quests', username:u }), '重置', true);
+  else if (act === 'msg') openModal('私聊「' + b.dataset.name + '」',
+    '<label>内容（对方聊天框以 [GM] 开头显示）</label>' +
+    '<textarea id="fText" rows="3" maxlength="200"></textarea>',
+    () => send({ type:'gm_message', playerId:b.dataset.pid,
+      text:$('fText').value }), '发送');
+  else if (act === 'clearplot') openModal('清建筑 · ' + b.dataset.n + ' 号地',
+    '<p>清除该地块全部建筑（租约保留、不退材料），确定？</p>',
+    () => send({ type:'gm_clear_plot', plotId:b.dataset.plot }), '清建筑', true);
+  else if (act === 'delist') openModal('下架挂单',
+    '<p>下架「' + esc(b.dataset.desc) + '」，物资退回卖家背包，确定？</p>',
+    () => send({ type:'gm_market_delist', listingId:b.dataset.id }),
+    '下架退回', true);
+  else if (act === 'report') send({ type:'gm_report_handle',
+    reportId:b.dataset.id || undefined, ts:Number(b.dataset.ts),
+    from:b.dataset.from, to:b.dataset.to });
+});
+
+/* ---------- 顶部操作 ---------- */
+$('announceBtn').onclick = () => {
+  const text = $('announceText').value.trim();
+  if (!text) return toast('先写公告内容');
+  openModal('发全服公告', '<p>' + esc(text) + '</p>', () => {
+    send({ type:'gm_announce', text }); $('announceText').value = '';
+  }, '广播');
+};
+$('weatherBtn').onclick = () =>
+  send({ type:'gm_set_weather', weather:$('weatherSel').value });
+$('timeBtn').onclick = () => send({ type:'gm_set_time',
+  minutes:(Number($('timeHour').value) || 0) * 60 +
+          (Number($('timeMin').value) || 0) });
+$('refreshBtn').onclick = refreshAll;
+$('logoutBtn').onclick = () => logout('');
+for (const [id, fn] of [['qOnline', renderOnline], ['qAcc', renderAccounts],
+    ['qList', renderListings], ['qAudit', renderAudit]])
+  $(id).addEventListener('input', fn);
+setInterval(() => {
+  if (authed && $('autoRefresh').checked && !document.hidden) refreshAll();
+}, 15000);
+
+/* ---------- 登录 ---------- */
+$('loginBtn').onclick = () => {
+  const username = $('u').value.trim(), password = $('p').value;
+  if (!username || !password) { $('loginErr').textContent = '填用户名和密码'; return; }
+  $('loginErr').textContent = '';
+  const doLogin = () => {
+    send({ type:'auth_login', username, password });
+    $('p').value = ''; // 密码不保存，用完即清
+  };
+  if (ws && ws.readyState === 1) doLogin(); else connect(doLogin);
+};
+$('p').addEventListener('keydown', e => { if (e.key === 'Enter') $('loginBtn').click(); });
+const savedUser = sessionStorage.getItem('maodou-admin-user');
+if (savedUser) $('u').value = savedUser;
+if (sessionStorage.getItem('maodou-admin-token')) connect(tryTokenLogin);
+</script>
+</body>
+</html>
