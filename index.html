@@ -169,7 +169,7 @@ import * as THREE from 'three';
 /* ============ 四语 UI ============ */
 const I18N = {
   'zh-CN':{title:'毛豆村',sub:'山西侯马 · 乔村（1:1 现实地图原型）',nick:'昵称',enter:'进入村子',wood:'木材',
-    keys:'WASD 移动 · 点击画面鼠标转视角(ESC释放) · Shift 奔跑 · F 采集 · M 大地图 · B 背包',chop:'按 F 砍树',bikeOn:'按 E 骑共享单车',bikeOff:'按 E 下车',
+    keys:'WASD 移动 · 点击画面鼠标转视角(ESC释放) · Shift 奔跑 · F 采集 · E 骑车/公交 · M 大地图 · B 背包',chop:'按 F 砍树',bikeOn:'按 E 骑共享单车',bikeOff:'按 E 下车',
     gotWood:'木材 +1',treeDown:'树倒了！',place:'乔村',speed:'速度',guest:'村民',saved:'已存档',restored:'已恢复上次进度',reset:'重置存档',continueHint:'检测到存档，进入后恢复上次位置与物资',map:'大地图 (M)',markers:'我的标注',mapHint:'点按地图添加标注；拖动平移、滚轮/双指缩放；点地图外、✕ 或 M 关闭',markerDefault:'标记',del:'删',clickLook:'点击画面锁定鼠标转视角，ESC 释放',netSolo:'单机模式',netConnecting:'联机连接中…',netOnline:'联机中 · 在线 {n} 人',netDropped:'联机已断开，已回退单机',netFail:'联机连接失败，已回退单机',bikeTaken:'这辆车被别人骑走了',bag:'背包 (B)',backpack:'🎒 背包',fish:'鱼',ore:'矿石',
     cast:'按 F 抛竿钓鱼',waitBite:'等待咬钩…（移动取消）',bite:'咬钩了！快按 F 收竿！',
     caughtFish:'钓到{fish}！',fishEscaped:'鱼跑掉了…',fishEarly:'太早了，鱼还没咬钩',
@@ -177,7 +177,14 @@ const I18N = {
     oreGone:'矿点已挖空，过会儿再来',emptyBag:'背包还空着，去砍树、钓鱼、挖矿吧',
     rar_common:'常见',rar_uncommon:'少见',rar_rare:'稀有',rar_epic:'珍稀',
     sp_crucian:'鲫鱼',sp_carp:'鲤鱼',sp_grass:'草鱼',sp_silver:'鲢鱼',sp_catfish:'鲶鱼',sp_yellowhead:'黄颡鱼',sp_mandarin:'鳜鱼',
-    ore_stone:'石头',ore_iron:'铁矿',ore_copper:'铜矿',rotateTitle:'请横屏游玩',rotateHint:'把手机横过来，视野更宽，操作更顺手',rotateGo:'尝试自动横屏',rotateSkip:'继续竖屏',keysTouch:'左摇杆移动 · 滑动屏幕转视角 · ✋采集 · 🚲骑车',gather:'采集',sound:'声音'},
+    ore_stone:'石头',ore_iron:'铁矿',ore_copper:'铜矿',rotateTitle:'请横屏游玩',rotateHint:'把手机横过来，视野更宽，操作更顺手',rotateGo:'尝试自动横屏',rotateSkip:'继续竖屏',keysTouch:'左摇杆移动 · 滑动屏幕转视角 · ✋采集 · 🚲骑车',gather:'采集',sound:'声音',busBoard:'按 E 上公交（2 木头 · 全程票）',busAlight:'按 E 下车',
+    busNoWood:'木头不够，车票要 2 木头（去砍树吧）',busTicket:'已买全程票 -2 木头',
+    busArrive:'🚌 {stop}站到了',busDepartNext:'🚌 开往下一站：{stop}',
+    busRiding:'🚌 公交上 · 下一站 {stop} · 到站按 E 下车',busWaitNext:'行驶中，下一站 {stop} 才能下车',
+    busStopHint:'🚌 {stop}站 · 下一班约 {s} 秒 · 票价 2 木头全程',busStopLabel:'公交站',
+    busFare:'票价 2 木头 · 全程票',busRoute:'毛豆村公交',
+    stop_qiaocun:'乔村',stop_qiaocunbei:'乔村北社区',stop_xintian:'新田路口',
+    stop_gongye:'工业区',stop_houhou:'侯后线',stop_huihe:'浍河边'},
   'zh-TW':{title:'毛豆村',sub:'山西侯馬 · 喬村（1:1 現實地圖原型）',nick:'暱稱',enter:'進入村子',wood:'木材',
     keys:'WASD 移動 · 滑鼠拖動視角 · Shift 奔跑 · F 採集 · M 大地圖 · B 背包',chop:'按 F 砍樹',bikeOn:'按 E 騎共享單車',bikeOff:'按 E 下車',
     gotWood:'木材 +1',treeDown:'樹倒了！',place:'喬村',speed:'速度',guest:'村民',saved:'已存檔',restored:'已恢復上次進度',reset:'重置存檔',continueHint:'偵測到存檔，進入後恢復上次位置與物資',map:'大地圖 (M)',markers:'我的標註',mapHint:'點按地圖新增標註；拖動平移、滾輪/雙指縮放；點地圖外、✕ 或 M 關閉',markerDefault:'標記',del:'刪',clickLook:'點擊畫面鎖定滑鼠轉視角，ESC 釋放',netSolo:'單機模式',netConnecting:'聯機連接中…',netOnline:'聯機中 · 在線 {n} 人',netDropped:'聯機已斷開，已回退單機',netFail:'聯機連接失敗，已回退單機',bikeTaken:'這輛車被別人騎走了',bag:'背包 (B)',backpack:'🎒 背包',fish:'魚',ore:'礦石',
@@ -187,9 +194,16 @@ const I18N = {
     oreGone:'礦點已挖空，過會兒再來',emptyBag:'背包還空著，去砍樹、釣魚、挖礦吧',
     rar_common:'常見',rar_uncommon:'少見',rar_rare:'稀有',rar_epic:'珍稀',
     sp_crucian:'鯽魚',sp_carp:'鯉魚',sp_grass:'草魚',sp_silver:'鰱魚',sp_catfish:'鯰魚',sp_yellowhead:'黃顙魚',sp_mandarin:'鱖魚',
-    ore_stone:'石頭',ore_iron:'鐵礦',ore_copper:'銅礦',rotateTitle:'請橫屏遊玩',rotateHint:'把手機橫過來，視野更寬，操作更順手',rotateGo:'嘗試自動橫屏',rotateSkip:'繼續豎屏',keysTouch:'左搖桿移動 · 滑動螢幕轉視角 · ✋採集 · 🚲騎車',gather:'採集',sound:'聲音'},
+    ore_stone:'石頭',ore_iron:'鐵礦',ore_copper:'銅礦',rotateTitle:'請橫屏遊玩',rotateHint:'把手機橫過來，視野更寬，操作更順手',rotateGo:'嘗試自動橫屏',rotateSkip:'繼續豎屏',keysTouch:'左搖桿移動 · 滑動螢幕轉視角 · ✋採集 · 🚲騎車',gather:'採集',sound:'聲音',busBoard:'按 E 上公車（2 木頭 · 全程票）',busAlight:'按 E 下車',
+    busNoWood:'木頭不夠，車票要 2 木頭（去砍樹吧）',busTicket:'已買全程票 -2 木頭',
+    busArrive:'🚌 {stop}站到了',busDepartNext:'🚌 開往下一站：{stop}',
+    busRiding:'🚌 公車上 · 下一站 {stop} · 到站按 E 下車',busWaitNext:'行駛中，下一站 {stop} 才能下車',
+    busStopHint:'🚌 {stop}站 · 下一班約 {s} 秒 · 票價 2 木頭全程',busStopLabel:'公車站',
+    busFare:'票價 2 木頭 · 全程票',busRoute:'毛豆村公車',
+    stop_qiaocun:'喬村',stop_qiaocunbei:'喬村北社區',stop_xintian:'新田路口',
+    stop_gongye:'工業區',stop_houhou:'侯後線',stop_huihe:'澮河邊'},
   'en':{title:'Maodou Village',sub:'Qiaocun, Houma, Shanxi (1:1 real-map prototype)',nick:'Nickname',enter:'Enter village',wood:'Wood',
-    keys:'WASD move · drag mouse to look · Shift run · F gather · M map · B backpack',chop:'Press F to chop',bikeOn:'Press E to ride a shared bike',bikeOff:'Press E to get off',
+    keys:'WASD move · drag mouse to look · Shift run · F gather · E bike/bus · M map · B backpack',chop:'Press F to chop',bikeOn:'Press E to ride a shared bike',bikeOff:'Press E to get off',
     gotWood:'Wood +1',treeDown:'Timber!',place:'Qiaocun',speed:'Speed',guest:'Villager',saved:'Saved',restored:'Progress restored',reset:'Reset save',continueHint:'Save found — your position and items will be restored',map:'Map (M)',markers:'My markers',mapHint:'Tap map to add a marker; drag to pan, wheel/pinch to zoom; click outside, ✕ or M to close',markerDefault:'Marker',del:'Del',clickLook:'Click the view to lock mouse look, ESC to release',netSolo:'Solo mode',netConnecting:'Connecting…',netOnline:'Online · {n} player(s)',netDropped:'Disconnected — back to solo',netFail:'Connection failed — solo mode',bikeTaken:'That bike was taken',bag:'Backpack (B)',backpack:'🎒 Backpack',fish:'Fish',ore:'Ore',
     cast:'Press F to cast',waitBite:'Waiting for a bite… (move to cancel)',bite:'Bite! Press F to reel in!',
     caughtFish:'Caught a {fish}!',fishEscaped:'It got away…',fishEarly:'Too early — no bite yet',
@@ -197,7 +211,15 @@ const I18N = {
     oreGone:'Vein mined out, come back later',emptyBag:'Empty pack — chop, fish or mine something',
     rar_common:'Common',rar_uncommon:'Uncommon',rar_rare:'Rare',rar_epic:'Epic',
     sp_crucian:'Crucian carp',sp_carp:'Carp',sp_grass:'Grass carp',sp_silver:'Silver carp',sp_catfish:'Catfish',sp_yellowhead:'Yellowhead catfish',sp_mandarin:'Mandarin fish',
-    ore_stone:'Stone',ore_iron:'Iron ore',ore_copper:'Copper ore',rotateTitle:'Please rotate to landscape',rotateHint:'Turn your phone sideways for a wider view and easier controls',rotateGo:'Try auto-rotate',rotateSkip:'Stay in portrait',keysTouch:'Left stick to move · swipe to look · ✋ gather · 🚲 bike',gather:'Gather',sound:'Sound'},
+    ore_stone:'Stone',ore_iron:'Iron ore',ore_copper:'Copper ore',rotateTitle:'Please rotate to landscape',rotateHint:'Turn your phone sideways for a wider view and easier controls',rotateGo:'Try auto-rotate',rotateSkip:'Stay in portrait',keysTouch:'Left stick to move · swipe to look · ✋ gather · 🚲 bike',gather:'Gather',sound:'Sound',busBoard:'Press E to board the bus (2 wood · flat fare)',busAlight:'Press E to get off',
+    busNoWood:'Not enough wood — fare is 2 wood (go chop a tree)',busTicket:'Flat-fare ticket -2 wood',
+    busArrive:'🚌 Arriving at {stop}',busDepartNext:'🚌 Next stop: {stop}',
+    busRiding:'🚌 On the bus · next stop {stop} · press E at a stop to get off',
+    busWaitNext:'Bus is moving — you can get off at {stop}',
+    busStopHint:'🚌 {stop} stop · next bus in ~{s}s · fare 2 wood flat',busStopLabel:'Bus stop',
+    busFare:'Fare 2 wood · flat fare',busRoute:'Maodou Village Bus',
+    stop_qiaocun:'Qiaocun',stop_qiaocunbei:'Qiaocun North',stop_xintian:'Xintian Road',
+    stop_gongye:'Industrial Park',stop_houhou:'Houhou Line',stop_huihe:'Hui River'},
   'ja':{title:'毛豆村',sub:'山西省侯馬市・喬村（1:1 実地図プロトタイプ）',nick:'ニックネーム',enter:'村に入る',wood:'木材',
     keys:'WASD 移動 · マウスドラッグで視点 · Shift ダッシュ · F 採集 · M 地図 · B リュック',chop:'Fキーで木を切る',bikeOn:'Eキーでシェア自転車に乗る',bikeOff:'Eキーで降りる',
     gotWood:'木材 +1',treeDown:'木が倒れた！',place:'喬村',speed:'速度',guest:'村人',saved:'保存済み',restored:'前回の進捗を復元',reset:'セーブをリセット',continueHint:'セーブが見つかりました。位置とアイテムを復元します',map:'地図 (M)',markers:'マイマーカー',mapHint:'タップでマーカー追加。ドラッグ移動、ホイール/ピンチでズーム。外側・✕・Mで閉じる',markerDefault:'マーカー',del:'削除',clickLook:'画面をクリックでマウス視点、ESCで解除',netSolo:'ソロモード',netConnecting:'接続中…',netOnline:'オンライン · {n} 人',netDropped:'切断されました。ソロに戻ります',netFail:'接続失敗。ソロモードです',bikeTaken:'その自転車は使用中です',bag:'リュック (B)',backpack:'🎒 リュック',fish:'魚',ore:'鉱石',
@@ -207,7 +229,15 @@ const I18N = {
     oreGone:'鉱脈は掘り尽くした、後でまた',emptyBag:'リュックは空。伐採・釣り・採掘をしよう',
     rar_common:'普通',rar_uncommon:'やや珍しい',rar_rare:'レア',rar_epic:'激レア',
     sp_crucian:'フナ',sp_carp:'コイ',sp_grass:'ソウギョ',sp_silver:'ハクレン',sp_catfish:'ナマズ',sp_yellowhead:'ギギ',sp_mandarin:'ケツギョ',
-    ore_stone:'石',ore_iron:'鉄鉱石',ore_copper:'銅鉱石',rotateTitle:'横向きで遊んでください',rotateHint:'スマホを横にすると視野が広く操作しやすくなります',rotateGo:'自動で横向きにする',rotateSkip:'縦向きのまま',keysTouch:'左スティック移動 · スワイプで視点 · ✋採集 · 🚲自転車',gather:'採集',sound:'サウンド'}
+    ore_stone:'石',ore_iron:'鉄鉱石',ore_copper:'銅鉱石',rotateTitle:'横向きで遊んでください',rotateHint:'スマホを横にすると視野が広く操作しやすくなります',rotateGo:'自動で横向きにする',rotateSkip:'縦向きのまま',keysTouch:'左スティック移動 · スワイプで視点 · ✋採集 · 🚲自転車',gather:'採集',sound:'サウンド',busBoard:'Eキーでバスに乗る（木材2・均一運賃）',busAlight:'Eキーで降りる',
+    busNoWood:'木材が足りない。運賃は木材2（木を切ろう）',busTicket:'均一運賃チケット -木材2',
+    busArrive:'🚌 {stop}に到着',busDepartNext:'🚌 次は{stop}',
+    busRiding:'🚌 バス乗車中 · 次は{stop} · 停車中にEキーで降車',
+    busWaitNext:'走行中。次の{stop}で降りられます',
+    busStopHint:'🚌 {stop}バス停 · 次のバスまで約{s}秒 · 運賃 木材2均一',busStopLabel:'バス停',
+    busFare:'運賃 木材2・均一',busRoute:'毛豆村バス',
+    stop_qiaocun:'喬村',stop_qiaocunbei:'喬村北コミュニティ',stop_xintian:'新田路口',
+    stop_gongye:'工業区',stop_houhou:'侯後線',stop_huihe:'澮河のほとり'}
 };
 const SAVE_KEY='maodou-village-save-v1';
 let SAVE=null; try{ SAVE=JSON.parse(localStorage.getItem(SAVE_KEY)||'null'); }catch(e){}
@@ -223,7 +253,8 @@ function applyLang(){
   $('t-rotateTitle').textContent=t.rotateTitle; $('t-rotateHint').textContent=t.rotateHint;
   $('rotateGo').textContent=t.rotateGo; $('rotateSkip').textContent=t.rotateSkip;
   if(document.body.classList.contains('touch')) $('hudKeys').textContent=t.keysTouch;
-  try{ renderBackpack(); }catch(e){ /* inventory 未初始化（applyLang 首次调用）时跳过 */ } $('t-markers').textContent=t.markers; $('t-mapHint').textContent=t.mapHint; if(SAVE) $('saveHint').textContent=t.continueHint; if(typeof renderMarkerList==='function') renderMarkerList(); if(typeof updateNetHud==='function') updateNetHud();
+  try{ renderBackpack(); }catch(e){ /* inventory 未初始化（applyLang 首次调用）时跳过 */ }
+  try{ redrawBusSigns(); }catch(e){ /* 公交未初始化时跳过 */ } $('t-markers').textContent=t.markers; $('t-mapHint').textContent=t.mapHint; if(SAVE) $('saveHint').textContent=t.continueHint; if(typeof renderMarkerList==='function') renderMarkerList(); if(typeof updateNetHud==='function') updateNetHud();
   document.title=t.title+' Maodou Village';
   document.querySelectorAll('.langbar button').forEach(b=>b.classList.toggle('on',b.dataset.lang===lang));
 }
@@ -354,6 +385,15 @@ const Sound={
     this.tone(2093,0.35,{type:'sine',vol:0.1,at:0.22}); },
   mount(){ this.tone(523,0.1,{type:'triangle',vol:0.12}); this.bell(); },
   dismount(){ this.tone(392,0.12,{type:'triangle',vol:0.12}); },
+  busBell(){ this.tone(1319,0.28,{type:'sine',vol:0.16}); // 到站铃：叮—咚
+    this.tone(988,0.4,{type:'sine',vol:0.16,at:0.24}); },
+  busDoor(){ this.noise(0.45,{vol:0.12,freq:3200,type:'bandpass',q:1.2,slideTo:900}); // 开门气声
+    this.tone(220,0.3,{type:'triangle',vol:0.06,slideTo:160}); },
+  coin(){ this.tone(2093,0.09,{type:'square',vol:0.05}); // 投币
+    this.tone(2637,0.22,{type:'square',vol:0.05,at:0.07});
+    this.noise(0.05,{vol:0.1,freq:4000,type:'highpass',at:0.02}); },
+  busHorn(){ this.tone(370,0.35,{type:'sawtooth',vol:0.07});
+    this.tone(466,0.35,{type:'sawtooth',vol:0.07}); },
   /* ---- BGM：原创夏日钢琴循环 ----
      8 小节，92 BPM，C 大调：Cmaj7–Am7–Fmaj7–G6 ×2。
      旋律为原创五声音阶乐句（非任何现有作品），钢琴音色=三角波+谐波衰减，
@@ -803,7 +843,7 @@ function makeAvatar(bodyColor,capColor){
 }
 const player=makeAvatar(0xe8a33d,0x3a7d44);
 player.position.set(0,0,0); scene.add(player);
-const P={x:0,z:0,heading:Math.PI,yaw:Math.PI,pitch:0.32,camDist:11,speed:0,riding:false};
+const P={x:0,z:0,heading:Math.PI,yaw:Math.PI,pitch:0.32,camDist:11,speed:0,riding:false,busId:null};
 
 /* 共享单车：多站点停放，骑走后停在哪算哪，任意一辆按 E 都能骑 */
 function makeBike(color){
@@ -868,6 +908,263 @@ function nearestBike(){
   return best;
 }
 
+/* ============ 公交车（环线，2 木头全程票） ============
+   站点/路线/时间线数学与服务端 server.mjs 完全一致（确定性常量两边硬编码）。
+   单机本地模拟；联机时凭 welcome 的 busEpoch+serverTime 同步时钟本地推算位置，
+   上下车与扣票以服务端广播为准。 */
+const BUS_FARE_WOOD=2, BUS_SPEED=13, BUS_DWELL_MS=7000, BUS_COUNT=2, BUS_BOARD_RANGE=7.5;
+const BUS_STOPS=[ // {id,key,x,z} 站名四语见 I18N stop_<key>
+  {id:'busstop-1',key:'qiaocun',x:16,z:-15},
+  {id:'busstop-2',key:'qiaocunbei',x:-191,z:-501},
+  {id:'busstop-3',key:'xintian',x:-728,z:-950},
+  {id:'busstop-4',key:'gongye',x:648,z:-274},
+  {id:'busstop-5',key:'houhou',x:249,z:486},
+  {id:'busstop-6',key:'huihe',x:448,z:546},
+];
+const BUS_ROUTE=[ // [x,z,停靠站序号?] 沿真实道路骨架，工业区/浍河边为支线折返
+  [16,-15,0],[39,-120],[40,-138],[-208,-133],[-201,-245],[-191,-501,1],
+  [-433,-501],[-448,-577],[-477,-704],[-555,-745],[-592,-917],[-620,-969],
+  [-728,-950,2],[-620,-965],[-128,-966],[86,-960],[376,-958],[385,-582],
+  [390,-274],[648,-274,3],[390,-274],[395,-159],[258,450],[249,486,4],
+  [448,546,5],[249,486],[205,454],[-213,396],[-224,133],[-217,13],[3,3],
+];
+const busTimeline=(()=>{ // 与服务端 buildBusTimeline 同构
+  const entries=[]; const n=BUS_ROUTE.length;
+  for(let i=0;i<n;i++){
+    const [x,z,stop]=BUS_ROUTE[i];
+    const [nx,nz]=BUS_ROUTE[(i+1)%n];
+    const [px,pz]=BUS_ROUTE[(i-1+n)%n];
+    const headingOut=Math.atan2(nx-x,nz-z);
+    if(stop!==undefined) entries.push({kind:'dwell',stopIndex:stop,x,z,dur:BUS_DWELL_MS,
+      headingIn:Math.atan2(x-px,z-pz),headingOut});
+    const dist=Math.hypot(nx-x,nz-z);
+    let nextStop=null;
+    for(let k=1;k<=n;k++){ const st=BUS_ROUTE[(i+k)%n][2];
+      if(st!==undefined){ nextStop=st; break; } }
+    entries.push({kind:'drive',x,z,nx,nz,dist,dur:dist/BUS_SPEED*1000,
+      heading:headingOut,nextStopIndex:nextStop});
+  }
+  let acc=0; for(const e of entries){ e.start=acc; acc+=e.dur; }
+  return {entries,cycleMs:acc};
+})();
+const lerpAngle=(a,b,t)=>{ let d=b-a;
+  while(d>Math.PI)d-=Math.PI*2; while(d<-Math.PI)d+=Math.PI*2; return a+d*t; };
+const Bus={epoch:Date.now(),clockOffset:0, // serverNow = Date.now()+clockOffset
+  now(){ return Date.now()+this.clockOffset; },buses:[]};
+function busStateAt(bus,nowMs){
+  let t=(nowMs-Bus.epoch+bus.offsetMs)%busTimeline.cycleMs;
+  if(t<0)t+=busTimeline.cycleMs;
+  for(const e of busTimeline.entries){
+    if(t<e.start+e.dur){
+      const lt=t-e.start;
+      if(e.kind==='dwell'){
+        const k=Math.min(1,lt/Math.min(e.dur,2500));
+        return {x:e.x,z:e.z,heading:lerpAngle(e.headingIn,e.headingOut,k),
+          state:'dwell',stopIndex:e.stopIndex,nextStopIndex:null,
+          dwellLeftMs:Math.round(e.dur-lt)};
+      }
+      const k=e.dist?lt/e.dur:0;
+      return {x:e.x+(e.nx-e.x)*k,z:e.z+(e.nz-e.z)*k,heading:e.heading,
+        state:'driving',stopIndex:null,nextStopIndex:e.nextStopIndex,
+        etaNextMs:Math.round(e.dur-lt)};
+    }
+  }
+  const e=busTimeline.entries[0];
+  return {x:e.x,z:e.z,heading:e.headingOut,state:'dwell',stopIndex:0,nextStopIndex:null,dwellLeftMs:0};
+}
+function busEtaToStopMs(bus,stopIndex,nowMs){ // 距该车下次在 stopIndex 停靠的毫秒数
+  let t=(nowMs-Bus.epoch+bus.offsetMs)%busTimeline.cycleMs;
+  if(t<0)t+=busTimeline.cycleMs;
+  for(const e of busTimeline.entries)
+    if(e.kind==='dwell'&&e.stopIndex===stopIndex){
+      if(t>=e.start&&t<e.start+e.dur) return 0;
+      return (e.start-t+busTimeline.cycleMs)%busTimeline.cycleMs;
+    }
+  return Infinity;
+}
+const stopName=i=>I18N[lang]['stop_'+BUS_STOPS[i].key];
+const SEAT_OFFSETS=[[-0.68,2.4],[0.68,2.4],[-0.68,1.1],[0.68,1.1],[-0.68,-0.2],[0.68,-0.2],
+  [-0.68,-1.5],[0.68,-1.5],[-0.68,-2.8],[0.68,-2.8],[0,-3.9]];
+function seatWorld(st,seatIdx){
+  const [lx,lz]=SEAT_OFFSETS[seatIdx%SEAT_OFFSETS.length];
+  return {x:st.x+lx*Math.cos(st.heading)+lz*Math.sin(st.heading),
+          z:st.z-lx*Math.sin(st.heading)+lz*Math.cos(st.heading)};
+}
+/* 站牌+候车亭：建在车门侧（进站方向右侧）路边，站名随语言重绘 */
+const busSignRedraws=[];
+function makeBusStopSign(stop){
+  const c=document.createElement('canvas'); c.width=512; c.height=256;
+  const tex=new THREE.CanvasTexture(c);
+  const draw=()=>{ const g=c.getContext('2d'),t=I18N[lang];
+    g.fillStyle='#1d6fb8'; g.fillRect(0,0,512,256);
+    g.strokeStyle='#fff'; g.lineWidth=8; g.strokeRect(10,10,492,236);
+    g.fillStyle='#fff'; g.textAlign='center';
+    g.font='bold 54px "PingFang SC","Microsoft YaHei",sans-serif';
+    g.fillText('🚌 '+t.busStopLabel,256,72);
+    g.font='bold 76px "PingFang SC","Microsoft YaHei",sans-serif';
+    g.fillText(t['stop_'+stop.key],256,158);
+    g.font='bold 40px "PingFang SC","Microsoft YaHei",sans-serif';
+    g.fillStyle='#ffe9a8'; g.fillText(t.busFare,256,218);
+    tex.needsUpdate=true; };
+  draw(); busSignRedraws.push(draw);
+  const board=new THREE.Mesh(new THREE.PlaneGeometry(2.6,1.3),
+    new THREE.MeshBasicMaterial({map:tex,side:THREE.DoubleSide}));
+  board.position.set(0,2.5,3.4); board.rotation.y=-Math.PI/2; // 朝向道路
+  return board;
+}
+{
+  const postMat=new THREE.MeshLambertMaterial({color:0x4a6b52});
+  const roofMat=new THREE.MeshLambertMaterial({color:0x2e7d4f});
+  const benchMat=new THREE.MeshLambertMaterial({color:0x8a6a48});
+  BUS_STOPS.forEach((stop,si)=>{
+    // 进站方向（路线上该停靠点的前一段方向）
+    const ri=BUS_ROUTE.findIndex(r=>r[2]===si);
+    const [px,pz]=BUS_ROUTE[(ri-1+BUS_ROUTE.length)%BUS_ROUTE.length];
+    const heading=Math.atan2(stop.x-px,stop.z-pz);
+    stop.heading=heading;
+    // 候车亭在车门侧（右侧）5.5 米处
+    const sx=stop.x+Math.cos(heading)*5.5, sz=stop.z-Math.sin(heading)*5.5;
+    stop.shelterX=sx; stop.shelterZ=sz;
+    const g=new THREE.Group(); g.position.set(sx,0,sz); g.rotation.y=heading;
+    for(const pz2 of [-2.4,2.4]){
+      const post=new THREE.Mesh(new THREE.CylinderGeometry(0.09,0.09,2.7,8),postMat);
+      post.position.set(0.9,1.35,pz2); post.castShadow=true; g.add(post);
+    }
+    const roof=new THREE.Mesh(new THREE.BoxGeometry(2.6,0.14,6),roofMat);
+    roof.position.set(0,2.78,0); roof.rotation.z=0.08; roof.castShadow=true; g.add(roof);
+    const bench=new THREE.Mesh(new THREE.BoxGeometry(0.55,0.1,4.4),benchMat);
+    bench.position.set(0.65,0.62,0); g.add(bench);
+    const back=new THREE.Mesh(new THREE.BoxGeometry(0.08,1.5,5.6),
+      new THREE.MeshLambertMaterial({color:0xdfe9e2,transparent:true,opacity:0.55}));
+    back.position.set(1.15,1.5,0); g.add(back);
+    const signPost=new THREE.Mesh(new THREE.CylinderGeometry(0.07,0.07,3.4,8),postMat);
+    signPost.position.set(-0.6,1.7,3.4); g.add(signPost);
+    const sign=makeBusStopSign(stop); sign.position.x=-0.6; g.add(sign);
+    scene.add(g);
+    addCollider(sx,sz,0.5,2.8,heading);
+  });
+}
+function redrawBusSigns(){ for(const f of busSignRedraws) f(); }
+/* 公交车身：车头朝 +Z（与 heading 约定一致），车门在右侧（+X）前部 */
+function makeBusMesh(){
+  const bus=new THREE.Group();
+  const cream=new THREE.MeshLambertMaterial({color:0xf3ead2});
+  const green=new THREE.MeshLambertMaterial({color:0x2e9e5b});
+  const glass=new THREE.MeshLambertMaterial({color:0x2b4a63,transparent:true,opacity:0.55});
+  const dark=new THREE.MeshLambertMaterial({color:0x222222});
+  const lower=new THREE.Mesh(new THREE.BoxGeometry(2.6,1.05,9),cream);
+  lower.position.y=1.0; lower.castShadow=true; bus.add(lower);
+  const stripe=new THREE.Mesh(new THREE.BoxGeometry(2.64,0.34,9.02),green);
+  stripe.position.y=0.72; bus.add(stripe);
+  const windows=new THREE.Mesh(new THREE.BoxGeometry(2.56,0.85,8.7),glass);
+  windows.position.y=1.95; bus.add(windows);
+  const roof=new THREE.Mesh(new THREE.BoxGeometry(2.5,0.32,8.9),green);
+  roof.position.y=2.52; roof.castShadow=true; bus.add(roof);
+  const shield=new THREE.Mesh(new THREE.BoxGeometry(2.3,0.95,0.08),glass);
+  shield.position.set(0,1.92,4.52); shield.rotation.x=-0.12; bus.add(shield);
+  for(const hx of [-0.85,0.85]){ // 车灯
+    const lamp=new THREE.Mesh(new THREE.SphereGeometry(0.17,10,8),
+      new THREE.MeshBasicMaterial({color:0xfff2b0}));
+    lamp.position.set(hx,0.95,4.52); bus.add(lamp);
+    const tail=new THREE.Mesh(new THREE.BoxGeometry(0.34,0.2,0.06),
+      new THREE.MeshBasicMaterial({color:0xd23b2e}));
+    tail.position.set(hx,0.95,-4.52); bus.add(tail);
+  }
+  const door=new THREE.Mesh(new THREE.BoxGeometry(0.07,1.95,1.15),glass.clone());
+  door.material.opacity=0.8; door.position.set(1.32,1.42,3.1); bus.add(door);
+  bus.userData.door=door;
+  const wheels=[];
+  for(const [wx,wz] of [[-1.18,3.1],[1.18,3.1],[-1.18,-3.1],[1.18,-3.1]]){
+    const wheel=new THREE.Group(); wheel.position.set(wx,0.48,wz);
+    const tire=new THREE.Mesh(new THREE.CylinderGeometry(0.48,0.48,0.32,18),dark);
+    tire.rotation.z=Math.PI/2; tire.castShadow=true; wheel.add(tire);
+    const hub=new THREE.Mesh(new THREE.CylinderGeometry(0.2,0.2,0.34,12),
+      new THREE.MeshLambertMaterial({color:0xcccccc}));
+    hub.rotation.z=Math.PI/2; wheel.add(hub);
+    for(let i=0;i<3;i++){ const spoke=new THREE.Mesh(new THREE.BoxGeometry(0.36,0.86,0.09),
+      new THREE.MeshLambertMaterial({color:0x888888}));
+      spoke.rotation.x=i*Math.PI/3; wheel.add(spoke); }
+    bus.add(wheel); wheels.push(wheel);
+  }
+  bus.userData.wheels=wheels;
+  // 线路牌（随语言重绘）
+  const c=document.createElement('canvas'); c.width=512; c.height=96;
+  const tex=new THREE.CanvasTexture(c);
+  const draw=()=>{ const g=c.getContext('2d');
+    g.fillStyle='#173d26'; g.fillRect(0,0,512,96);
+    g.fillStyle='#ffe9a8'; g.textAlign='center'; g.textBaseline='middle';
+    g.font='bold 52px "PingFang SC","Microsoft YaHei",sans-serif';
+    g.fillText('🚌 '+I18N[lang].busRoute,256,52); tex.needsUpdate=true; };
+  draw(); busSignRedraws.push(draw);
+  const sign=new THREE.Sprite(new THREE.SpriteMaterial({map:tex}));
+  sign.scale.set(4.6,0.86,1); sign.position.set(0,3.25,0); bus.add(sign);
+  return bus;
+}
+for(let i=0;i<BUS_COUNT;i++){
+  const mesh=makeBusMesh(); scene.add(mesh);
+  Bus.buses.push({id:'bus-'+(i+1),
+    offsetMs:Math.floor(busTimeline.cycleMs*i/BUS_COUNT),
+    mesh,doorOpen:0,prevState:null,prevStop:null,passengers:[],state:null});
+}
+function boardableBus(){ // 身边停靠中的公交（可上车）
+  const now=Bus.now(); let best=null;
+  for(const bus of Bus.buses){
+    const st=busStateAt(bus,now);
+    if(st.state!=='dwell') continue;
+    if(Math.hypot(P.x-st.x,P.z-st.z)<=BUS_BOARD_RANGE) best={bus,st};
+  }
+  return best;
+}
+function nearestBusStop(range){
+  let best=null,bd=range*range;
+  BUS_STOPS.forEach((stop,i)=>{
+    const d=dist2(P.x,P.z,stop.x,stop.z);
+    if(d<bd){ bd=d; best={stop,index:i}; }
+  });
+  return best;
+}
+function myBus(){ return Bus.buses.find(b=>b.id===P.busId)||null; }
+function updateBuses(dt){
+  const now=Bus.now();
+  for(const bus of Bus.buses){
+    const st=busStateAt(bus,now); bus.state=st;
+    bus.mesh.position.set(st.x,0,st.z);
+    bus.mesh.rotation.y=st.heading;
+    if(st.state==='driving')
+      bus.mesh.userData.wheels.forEach(w=>w.rotation.x+=BUS_SPEED*dt/0.48);
+    const target=st.state==='dwell'?1:0; // 车门滑动开闭
+    bus.doorOpen+=(target-bus.doorOpen)*Math.min(1,dt*4);
+    bus.mesh.userData.door.position.z=3.1-bus.doorOpen*1.05;
+    // 到站/发车报站（在车上或在站边才播报，避免全图吵）
+    if(bus.prevState!==null&&st.state!==bus.prevState&&started){
+      const aboard=P.busId===bus.id;
+      const nearStop=st.stopIndex!==null&&
+        Math.hypot(P.x-BUS_STOPS[st.stopIndex].x,P.z-BUS_STOPS[st.stopIndex].z)<50;
+      const nearBus=Math.hypot(P.x-st.x,P.z-st.z)<50;
+      if(st.state==='dwell'&&(aboard||nearStop||nearBus)){
+        Sound.busBell(); Sound.busDoor();
+        toast(I18N[lang].busArrive.replace('{stop}',stopName(st.stopIndex)));
+      }else if(st.state==='driving'&&(aboard||nearBus)){
+        Sound.busDoor();
+        if(aboard&&st.nextStopIndex!==null)
+          toast(I18N[lang].busDepartNext.replace('{stop}',stopName(st.nextStopIndex)));
+      }
+    }
+    bus.prevState=st.state;
+    if(st.state==='dwell') bus.prevStop=st.stopIndex;
+  }
+  // 自己在车上：位置/朝向跟随公交（座位按乘客名单顺序）
+  if(P.busId){
+    const bus=myBus();
+    if(bus&&bus.state){
+      const seat=Math.max(0,bus.passengers.indexOf(Net.myId||'me'));
+      const pos=seatWorld(bus.state,seat);
+      P.x=pos.x; P.z=pos.z; P.heading=bus.state.heading;
+      player.position.set(P.x,1.12,P.z); player.rotation.y=P.heading;
+    }
+  }
+}
+
 /* ============ 联机实现（?server=ws://host:port 才启用，否则纯单机） ============ */
 const resourceIndex=new Map(resources.map((r,i)=>[r.id,i]));
 function updateNetHud(){
@@ -896,7 +1193,7 @@ function updateNetHud(){
     mesh.position.set(pl.x,pl.bikeId?0.62:0,pl.z);
     mesh.rotation.y=pl.heading||0;
     scene.add(mesh);
-    Net.remotes.set(pl.id,{...pl,mesh,tx:pl.x,tz:pl.z,theading:pl.heading||0});
+    Net.remotes.set(pl.id,{...pl,mesh,tx:pl.x,tz:pl.z,theading:pl.heading||0,busId:pl.busId||null});
     updateNetHud();
   }
   function removeRemote(id){
@@ -941,6 +1238,18 @@ function updateNetHud(){
     if(st.riderId===Net.myId&&!P.riding){ B=b; P.riding=true; B.speed=0; Sound.mount(); } // 服务端确认上车
     if(wasMine&&st.riderId!==Net.myId&&P.riding&&B===b) P.riding=false;    // 被服务端释放
   }
+  function applyBusSnapshot(msg){
+    if(!msg) return;
+    if(isFinite(msg.busEpoch)) Bus.epoch=msg.busEpoch;
+    if(isFinite(msg.serverTime)) Bus.clockOffset=msg.serverTime-Date.now();
+    for(const st of msg.buses||[]){
+      const bus=Bus.buses.find(b=>b.id===st.id); if(!bus) continue;
+      bus.passengers=st.passengers||[];
+      for(const r of Net.remotes.values())
+        if(bus.passengers.includes(r.id)) r.busId=bus.id;
+        else if(r.busId===bus.id) r.busId=null;
+    }
+  }
   function onMessage(msg){
     switch(msg.type){
       case 'welcome':{
@@ -949,6 +1258,9 @@ function updateNetHud(){
         for(const st of msg.trees||[]) applyTreeState(st,true);
         for(const st of msg.resources||[]) if(st.resource_type&&st.resource_type!=='tree') applyNodeState(st,true);
         for(const st of msg.bikes||[]) applyBikeState(st);
+        applyBusSnapshot(msg); // 同步公交时钟与乘客名单
+        if(P.busId){ const b=myBus();
+          if(!b||!b.passengers.includes(Net.myId)) P.busId=null; } // 单机乘车中途联机：下车回路边
         for(const pl of msg.players||[]) spawnRemote(pl);
         toast(I18N[lang].netOnline.replace('{n}',Net.remotes.size+1));
         updateNetHud(); saveGame();
@@ -959,6 +1271,7 @@ function updateNetHud(){
       case 'player_move':{
         const r=Net.remotes.get(msg.id);
         if(r){ r.tx=msg.x; r.tz=msg.z; r.theading=msg.heading; r.bikeId=msg.bikeId;
+          r.busId=msg.busId||null;
           if(msg.bikeId){ const b=bikes.find(b=>b.id===msg.bikeId);
             if(b){ b.x=msg.x; b.z=msg.z; b.heading=msg.heading; b.riderId=msg.id; } } }
         break;
@@ -995,6 +1308,34 @@ function updateNetHud(){
       case 'inventory': applyInventory(msg); break;
       case 'bike': applyBikeState(msg); break;
       case 'bike_rejected': toast(I18N[lang].bikeTaken); break;
+      case 'bus': applyBusSnapshot(msg); break;
+      case 'bus_event': // 报站由本地推算播报，这里只校准时钟
+        if(isFinite(msg.serverTime)) Bus.clockOffset=msg.serverTime-Date.now();
+        break;
+      case 'bus_passenger':{
+        const bus=Bus.buses.find(b=>b.id===msg.bus_id);
+        if(bus) bus.passengers=msg.passengers||[];
+        if(msg.playerId===Net.myId){
+          clearTimeout(busAckTimer);
+          if(msg.action==='board'){ P.busId=msg.bus_id; cancelFishing();
+            Sound.coin(); toast(I18N[lang].busTicket); }
+          else { P.busId=null;
+            if(isFinite(msg.x)){ P.x=msg.x; P.z=msg.z; }
+            Sound.busDoor(); saveGame(); }
+        }else{
+          const r=Net.remotes.get(msg.playerId);
+          if(r){ r.busId=msg.action==='board'?msg.bus_id:null;
+            if(msg.action==='alight'&&isFinite(msg.x)){ r.x=r.tx=msg.x; r.z=r.tz=msg.z; } }
+        }
+        break;
+      }
+      case 'bus_rejected':{
+        clearTimeout(busAckTimer);
+        if(msg.reason==='no_wood') toast(I18N[lang].busNoWood);
+        else if(msg.reason==='driving'&&msg.nextStopIndex!==null&&msg.nextStopIndex!==undefined)
+          toast(I18N[lang].busWaitNext.replace('{stop}',stopName(msg.nextStopIndex)));
+        break;
+      }
       case 'teleport':
         P.x=msg.x; P.z=msg.z; if(P.riding){ B.x=msg.x; B.z=msg.z; B.speed=0; } break;
     }
@@ -1005,6 +1346,8 @@ function updateNetHud(){
     Net.connected=false; Net.connecting=false; Net.myId=null; ws=null;
     for(const id of [...Net.remotes.keys()]) removeRemote(id);
     for(const b of bikes) if(!(P.riding&&B===b)) b.riderId=null;
+    for(const bus of Bus.buses) bus.passengers=(P.busId===bus.id)?['me']:[];
+    Bus.clockOffset=0; // 回退单机：公交按本地时钟继续跑
     updateNetHud();
     if(started) toast(failed&&!wasOnline?I18N[lang].netFail:I18N[lang].netDropped);
     saveGame();
@@ -1029,6 +1372,15 @@ function updateNetHud(){
   Net.tick=function(dt){
     // 远程玩家插值
     for(const r of Net.remotes.values()){
+      if(r.busId){ // 在公交上：坐到座位上跟随车身（多人同车互见）
+        const bus=Bus.buses.find(b=>b.id===r.busId);
+        if(bus&&bus.state){
+          const pos=seatWorld(bus.state,Math.max(0,bus.passengers.indexOf(r.id)));
+          r.x=pos.x; r.z=pos.z; r.heading=bus.state.heading;
+          r.mesh.position.set(r.x,1.12,r.z); r.mesh.rotation.y=r.heading;
+          continue;
+        }
+      }
       const k=Math.min(1,dt*10);
       r.x+=(r.tx-r.x)*k; r.z+=(r.tz-r.z)*k;
       let dh=r.theading-r.heading;
@@ -1045,7 +1397,7 @@ function updateNetHud(){
     if(moveTimer>=0.1&&(moved||moveTimer>=1)){
       moveTimer=0; lastSent={x:P.x,z:P.z,heading:P.heading};
       Net.send({type:'move',x:Math.round(P.x*100)/100,z:Math.round(P.z*100)/100,
-        heading:Math.round(P.heading*1000)/1000,bikeId:P.riding?B.id:null});
+        heading:Math.round(P.heading*1000)/1000,bikeId:P.riding?B.id:null,busId:P.busId});
     }
   };
 }
@@ -1080,7 +1432,7 @@ function collide(px,pz,radius){
 const keys={};
 addEventListener('keydown',e=>{ keys[e.code]=true;
   if(e.code==='KeyF') tryInteract();
-  if(e.code==='KeyE') toggleBike();
+  if(e.code==='KeyE') tryVehicle();
   if(e.code==='KeyM'&&started) toggleBigmap();
   if(e.code==='KeyB'&&started) toggleBackpack();
   if(e.code==='Escape'){ if(mapOpen) toggleBigmap(false); if(bagOpen) toggleBackpack(false); }
@@ -1138,7 +1490,7 @@ const joy={x:0,y:0,mag:0,active:false}; // x 右正，y 下正；mag 0~1，>0.85
   const bind=(id,fn)=>{ const el=$(id);
     el.addEventListener('pointerdown',e=>{ e.preventDefault(); e.stopPropagation(); fn(); }); };
   bind('btnGather',()=>{ if(started) tryInteract(); });
-  bind('btnBike',()=>{ if(started) toggleBike(); });
+  bind('btnBike',()=>{ if(started) tryVehicle(); });
   bind('btnMap',()=>{ if(started){ Sound.ui(); toggleBigmap(); } });
   bind('btnBag',()=>{ if(started){ Sound.ui(); toggleBackpack(); } });
 }
@@ -1190,7 +1542,7 @@ function nearestNode(type,range){
 }
 /* F 键统一采集：钓鱼中=收竿；否则就近选树(3.4m)/钓点(6m)/矿点(3.4m) */
 function tryInteract(){
-  if(!started||P.riding) return;
+  if(!started||P.riding||P.busId) return; // 公交上不能采集
   if(fishing){ reelFish(); return; }
   const ti=nearestTree(), fish=nearestNode('fish',6), ore=nearestNode('ore',3.4);
   const cands=[];
@@ -1266,7 +1618,7 @@ function tryChop(){
   }
 }
 function toggleBike(){
-  if(!started) return;
+  if(!started||P.busId) return;
   if(P.riding){
     P.riding=false;
     if(Net.connected) Net.send({type:'bike_dismount',bike_id:B.id,
@@ -1280,6 +1632,50 @@ function toggleBike(){
     if(Net.connected) Net.send({type:'bike_mount',bike_id:b.id}); // 等服务端 bike 广播确认
     else { B=b; P.riding=true; B.speed=0; Sound.mount(); }
   }
+}
+
+/* ============ 公交上下车（E 键 / 移动端按钮，2 木头全程票） ============ */
+let busAckTimer=null;
+function tryBoardBus(){
+  const found=boardableBus();
+  if(!found) return false;
+  if(inventory.items.wood.count<BUS_FARE_WOOD){ toast(I18N[lang].busNoWood); return true; }
+  if(Net.connected){
+    Net.send({type:'bus_board',bus_id:found.bus.id}); // 等服务端 bus_passenger 确认扣票
+    clearTimeout(busAckTimer);
+    busAckTimer=setTimeout(()=>toast(I18N[lang].netFail),2500); // 旧服务端不懂公交时不卡死
+  }else{ // 单机本地扣票
+    addItem('wood',-BUS_FARE_WOOD);
+    found.bus.passengers=['me']; P.busId=found.bus.id; cancelFishing();
+    Sound.coin(); toast(I18N[lang].busTicket); saveGame();
+  }
+  return true;
+}
+function tryAlightBus(){
+  const bus=myBus(); if(!bus) return;
+  const st=busStateAt(bus,Bus.now());
+  if(st.state!=='dwell'){ // 行驶中不能下，提示下一站
+    toast(I18N[lang].busWaitNext.replace('{stop}',stopName(st.nextStopIndex)));
+    return;
+  }
+  if(Net.connected){
+    Net.send({type:'bus_alight'}); // 等服务端确认落点
+    clearTimeout(busAckTimer);
+    busAckTimer=setTimeout(()=>toast(I18N[lang].netFail),2500);
+  }else{
+    P.busId=null; bus.passengers=[];
+    P.x=clamp(st.x+Math.cos(st.heading)*3.2,-990,990);
+    P.z=clamp(st.z-Math.sin(st.heading)*3.2,-990,990);
+    const c=collide(P.x,P.z,0.45); P.x=c.x; P.z=c.z;
+    Sound.busDoor(); saveGame();
+  }
+}
+function tryVehicle(){ // E：公交上=下车；骑单车=下车；身边有停靠公交=上公交；否则骑单车
+  if(!started) return;
+  if(P.busId){ tryAlightBus(); return; }
+  if(P.riding){ toggleBike(); return; }
+  if(tryBoardBus()) return;
+  toggleBike();
 }
 
 /* ============ 背包界面（B 键 / HUD 按钮） ============ */
@@ -1326,6 +1722,8 @@ const mmBase=document.createElement('canvas'); mmBase.width=mmBase.height=180;
   g.fillStyle='#c23b2e'; g.beginPath(); g.arc(X(0),Z(0),3,0,7); g.fill(); // 出生点
   g.fillStyle='#0aa5c4'; for(const d of [[3,3],[-336,-628],[252,472],[478,556],[-766,-914],[648,-296]]){
     g.beginPath(); g.arc(X(d[0]),Z(d[1]),2.6,0,7); g.fill(); } // 共享单车站点
+  g.fillStyle='#e67e22'; for(const st of BUS_STOPS) // 公交站
+    g.fillRect(X(st.x)-2.6,Z(st.z)-2.6,5.2,5.2);
 }
 let mmZoom=1;
 $('minimap').addEventListener('pointerdown',e=>{ e.stopPropagation();
@@ -1348,6 +1746,11 @@ function drawMinimap(){
   for(const m of markers){ const x=X(m.x),z=Z(m.z);
     if(x<-4||x>184||z<-4||z>184) continue;
     mm.beginPath(); mm.arc(x,z,3,0,7); mm.fill(); }
+  for(const bus of Bus.buses){ if(!bus.state) continue; // 公交实时位置
+    const x=X(bus.state.x),z=Z(bus.state.z);
+    if(x<-6||x>186||z<-6||z>186) continue;
+    mm.fillStyle='#e67e22'; mm.strokeStyle='#fff'; mm.lineWidth=1.6;
+    mm.beginPath(); mm.arc(x,z,4.2,0,7); mm.fill(); mm.stroke(); }
   mm.fillStyle='#2b7cd3';
   for(const r of Net.remotes.values()){ const x=X(r.x),z=Z(r.z);
     if(x<-4||x>184||z<-4||z>184) continue;
@@ -1437,6 +1840,21 @@ function drawBigmap(){
   for(const d of BIKE_DOCKS){ g.beginPath(); g.arc(X(d[0]),Z(d[1]),dotR,0,7); g.fill();
     g.lineWidth=2; g.strokeStyle='#fff'; g.stroke(); }
   label('🚲 共享单车站',252,512,'#077a94');
+  // 公交环线（橙色虚线）+ 站点 + 车辆实时位置
+  g.strokeStyle='rgba(230,126,34,.85)'; g.lineWidth=Math.max(2,3.4*Math.sqrt(mapView.zoom))*(W/860);
+  g.setLineDash([10*(W/860),7*(W/860)]); g.lineJoin='round'; g.beginPath();
+  BUS_ROUTE.forEach((pt,i)=>i?g.lineTo(X(pt[0]),Z(pt[1])):g.moveTo(X(pt[0]),Z(pt[1])));
+  g.closePath(); g.stroke(); g.setLineDash([]);
+  BUS_STOPS.forEach((stop,i)=>{
+    g.fillStyle='#e67e22'; g.beginPath(); g.arc(X(stop.x),Z(stop.z),dotR*1.15,0,7); g.fill();
+    g.lineWidth=2.2; g.strokeStyle='#fff'; g.stroke();
+    label('🚌 '+stopName(i),stop.x,stop.z-34/Math.sqrt(mapView.zoom),'#b35c12');
+  });
+  for(const bus of Bus.buses){ if(!bus.state) continue;
+    g.fillStyle='#fff'; g.strokeStyle='#e67e22'; g.lineWidth=3;
+    g.beginPath(); g.arc(X(bus.state.x),Z(bus.state.z),dotR*1.25,0,7); g.fill(); g.stroke();
+    g.fillStyle='#e67e22'; g.beginPath(); g.arc(X(bus.state.x),Z(bus.state.z),dotR*0.55,0,7); g.fill();
+  }
   for(const n of nodes){ if(n.state!=='alive'||n.remaining<=0) continue;
     g.fillStyle=n.type==='fish'?'#2b9fd8':'#e08a3c'; g.beginPath();
     g.arc(X(n.x),Z(n.z),dotR*0.72,0,7); g.fill();
@@ -1531,8 +1949,11 @@ function saveGame(){
   for(const n of nodes) if(n.state!=='alive'||n.remaining<n.maxRemaining)
     nodeSave[n.id]={remaining:n.remaining,respawn_at:n.respawn_at};
   try{
+    const savePos=P.busId&&myBus()&&myBus().prevStop!==null
+      ? {x:BUS_STOPS[myBus().prevStop].shelterX,z:BUS_STOPS[myBus().prevStop].shelterZ}
+      : {x:P.x,z:P.z};
     localStorage.setItem(SAVE_KEY,JSON.stringify({v:1,name:playerName,lang,
-      x:P.x,z:P.z,heading:P.heading,yaw:P.yaw,wood:inventory.items.wood.count,
+      x:savePos.x,z:savePos.z,heading:P.heading,yaw:P.yaw,wood:inventory.items.wood.count,
       fish:{...inventory.fish},ores:{...inventory.ores},nodes:nodeSave,
       bikes:bikes.map(b=>({id:b.id,x:b.x,z:b.z,heading:b.heading})),trees,markers,audio:{...audioSettings},saved_at:Date.now()}));
     $('saveState').textContent=I18N[lang].saved+' '+new Date().toLocaleTimeString();
@@ -1590,8 +2011,10 @@ function animate(){
   chopCooldown=Math.max(0,chopCooldown-dt);
   saveTimer+=dt; if(started&&saveTimer>3){ saveTimer=0; saveGame(); }
 
+  updateBuses(dt);
   if(started){
-    if(P.riding){
+    if(P.busId){ /* 公交上：位置由 updateBuses 跟随车身，不能走动/采集 */ }
+    else if(P.riding){
       /* 骑行：W加速 S刹车/倒车 A/D转向，速度越快转向越钝，车身倾斜 */
       if(keys.KeyW||joy.y<-0.25) B.speed+=7*dt*(joy.active?Math.max(0.4,-joy.y):1);
       else if(keys.KeyS||joy.y>0.35) B.speed-= (B.speed>0.3?11:3)*dt;
@@ -1690,12 +2113,25 @@ function animate(){
   /* 交互提示 */
   if(started){
     const hint=$('hint'); let msg='';
-    if(P.riding) msg=I18N[lang].bikeOff+' · '+I18N[lang].speed+' '+Math.abs(B.speed*3.6).toFixed(0)+' km/h';
+    const boardable=!P.busId&&!P.riding?boardableBus():null;
+    $('btnBike').textContent=(P.busId||boardable)?'🚌':'🚲';
+    if(P.busId){
+      const bus=myBus(), st=bus?bus.state:null;
+      if(st&&st.state==='dwell')
+        msg=I18N[lang].busArrive.replace('{stop}',stopName(st.stopIndex))+' · '+I18N[lang].busAlight;
+      else if(st) msg=I18N[lang].busRiding.replace('{stop}',stopName(st.nextStopIndex));
+    }
+    else if(P.riding) msg=I18N[lang].bikeOff+' · '+I18N[lang].speed+' '+Math.abs(B.speed*3.6).toFixed(0)+' km/h';
     else if(fishing) msg=fishing.phase==='bite'?I18N[lang].bite:I18N[lang].waitBite;
+    else if(boardable) msg=I18N[lang].busBoard;
     else if(nearestTree()!==null) msg=I18N[lang].chop;
     else if(nearestNode('fish',6)) msg=I18N[lang].cast;
     else if(nearestNode('ore',3.4)) msg=I18N[lang].mine;
     else if(nearestBike()) msg=I18N[lang].bikeOn;
+    else { const ns=nearestBusStop(14);
+      if(ns){ const eta=Math.min(...Bus.buses.map(b=>busEtaToStopMs(b,ns.index,Bus.now())));
+        msg=I18N[lang].busStopHint.replace('{stop}',stopName(ns.index))
+          .replace('{s}',Math.max(1,Math.round(eta/1000))); } }
     hint.textContent=msg; hint.style.display=msg?'block':'none';
     drawMinimap();
   }
@@ -1704,7 +2140,7 @@ function animate(){
 animate();
 
 /* 调试/自检钩子 */
-window.__maodou={resources,nodes,houses,colliders,inventory,player:P,bikes,Sound,audioSettings,mapView,zoomMapAt,toggleBigmap,joy,get bike(){return B;},
+window.__maodou={resources,nodes,houses,colliders,inventory,player:P,bikes,Sound,audioSettings,mapView,zoomMapAt,toggleBigmap,joy,Bus,BUS_STOPS,BUS_ROUTE,busStateAt,busEtaToStopMs,boardableBus,tryVehicle,start,get bike(){return B;},
   get fishing(){return fishing;},Net,MAP_DATA};
 console.log('[毛豆村] 骨架要素',features.length,'道路',roads.length,'民房生成',houses.length,
   '树木资源点',resources.length,'钓鱼点',nodes.filter(n=>n.type==='fish').length,

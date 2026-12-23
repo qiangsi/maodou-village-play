@@ -1,10 +1,11 @@
-// 毛豆村 · 联机服务端（一期砍树/单车 + 二期钓鱼/挖矿，零依赖，Node >= 18）
+// 毛豆村 · 联机服务端（一期砍树/单车 + 二期钓鱼/挖矿 + 公交车，零依赖，Node >= 18）
 // 手写 RFC6455 WebSocket（握手/帧编解码/分片/ping-pong/close），不装任何包，
 // 方便直接拷到云服务器 `node server.mjs` 运行。
 //
 // 权威范围：玩家加入/离开/位置广播、砍树结算（remaining/倒下/60s 重生/木材记账）、
 // 钓鱼（抛竿/咬钩时机/渔获随机/鱼点余量）、挖矿（敲击/耗尽重生/矿石记账）、
-// 共享单车占用与位置。客户端只发请求，状态以本进程内存为准（重启即重置）。
+// 共享单车占用与位置、公交车环线位置/停靠/乘客与车票扣木头（全程票 2 木头）。
+// 客户端只发请求，状态以本进程内存为准（重启即重置）。
 // 资源点统一模型 {id,type,x,z,remaining,respawn_at}：tree/fish/ore 同构。
 //
 // 树木清单来源：客户端树木是固定种子确定性生成的（同种子同 ID 同位置），
@@ -75,6 +76,89 @@ function initialBikes() {
     }
   }
   return bikes;
+}
+
+/* ================= 公交车（环线，服务端权威） =================
+   站点落在真实道路旁：乔村→乔村北社区→新田路口→工业区→侯后线→浍河边→回乔村。
+   路线途经点沿真实道路骨架（村道/侯后线/新田路等 OSM 折线）取点，
+   工业区与浍河边为支线折返（到站停靠后原路返回主线）。
+   车票：上车消耗 2 木头、全程票价（坐任意站下车不再扣，下车再上重新买票）。 */
+const BUS_FARE_WOOD = 2;           // 全程票价：2 木头
+const BUS_COUNT = 2;               // 2 辆车错开半圈（可扩展：改数量即增减班次）
+const BUS_BOARD_RANGE = 9;         // 上车距离校验（客户端 7，放宽容忍延迟）
+const BUS_STOPS = [ // [id, 站名key, x, z]（站名四语在客户端 I18N）
+  ['busstop-1', 'qiaocun', 16, -15],
+  ['busstop-2', 'qiaocunbei', -191, -501],
+  ['busstop-3', 'xintian', -728, -950],
+  ['busstop-4', 'gongye', 648, -274],
+  ['busstop-5', 'houhou', 249, 486],
+  ['busstop-6', 'huihe', 448, 546],
+];
+// 路线途经点 [x,z,停靠站序号?]，首尾相连成环
+const BUS_ROUTE = [
+  [16, -15, 0], [39, -120], [40, -138], [-208, -133], [-201, -245], [-191, -501, 1],
+  [-433, -501], [-448, -577], [-477, -704], [-555, -745], [-592, -917], [-620, -969],
+  [-728, -950, 2], [-620, -965], [-128, -966], [86, -960], [376, -958], [385, -582],
+  [390, -274], [648, -274, 3], [390, -274], [395, -159], [258, 450], [249, 486, 4],
+  [448, 546, 5], [249, 486], [205, 454], [-213, 396], [-224, 133], [-217, 13], [3, 3],
+];
+// 预计算时间线：每段 either 停靠(dwell) or 行驶(drive)，位置是时间的确定性函数，
+// 服务端与客户端用同一套数学，客户端凭 welcome 的 serverTime/busEpoch 本地推算，
+// 服务端只广播到站/发车事件与乘客变化（另 2Hz 快照校准）。
+function buildBusTimeline(speed, dwellMs) {
+  const entries = [];
+  const n = BUS_ROUTE.length;
+  for (let i = 0; i < n; i++) {
+    const [x, z, stop] = BUS_ROUTE[i];
+    const [nx, nz] = BUS_ROUTE[(i + 1) % n];
+    const [px, pz] = BUS_ROUTE[(i - 1 + n) % n];
+    const headingOut = Math.atan2(nx - x, nz - z);
+    if (stop !== undefined) entries.push({
+      kind: 'dwell', stopIndex: stop, x, z, dur: dwellMs,
+      headingIn: Math.atan2(x - px, z - pz), headingOut,
+    });
+    const dist = Math.hypot(nx - x, nz - z);
+    // 下一停靠站（报站用）
+    let nextStop = null;
+    for (let k = 1; k <= n; k++) {
+      const st = BUS_ROUTE[(i + k) % n][2];
+      if (st !== undefined) { nextStop = st; break; }
+    }
+    entries.push({ kind: 'drive', x, z, nx, nz, dist, dur: dist / speed * 1000,
+                   heading: headingOut, nextStopIndex: nextStop });
+  }
+  const cycleMs = entries.reduce((a, e) => a + e.dur, 0);
+  return { entries, cycleMs };
+}
+const lerpAngle = (a, b, t) => {
+  let d = b - a;
+  while (d > Math.PI) d -= Math.PI * 2;
+  while (d < -Math.PI) d += Math.PI * 2;
+  return a + d * t;
+};
+// bus: {id, offsetMs}；返回 {x,z,heading,state,stopIndex,nextStopIndex,etaNextMs}
+function busStateAt(timeline, bus, nowMs, epochMs) {
+  let t = (nowMs - epochMs + bus.offsetMs) % timeline.cycleMs;
+  if (t < 0) t += timeline.cycleMs;
+  for (const e of timeline.entries) {
+    if (t < e.dur) {
+      if (e.kind === 'dwell') {
+        // 停靠期间车头从进站方向缓转到出站方向（支线折返站掉头不瞬移）
+        const k = Math.min(1, t / Math.min(e.dur, 2500));
+        return { x: e.x, z: e.z, heading: lerpAngle(e.headingIn, e.headingOut, k),
+                 state: 'dwell', stopIndex: e.stopIndex, nextStopIndex: null,
+                 dwellLeftMs: Math.round(e.dur - t) };
+      }
+      const k = e.dist ? (t / 1000 * (e.dist / (e.dur / 1000))) / e.dist : 0;
+      return { x: e.x + (e.nx - e.x) * k, z: e.z + (e.nz - e.z) * k,
+               heading: e.heading, state: 'driving', stopIndex: null,
+               nextStopIndex: e.nextStopIndex, etaNextMs: Math.round(e.dur - t) };
+    }
+    t -= e.dur;
+  }
+  const e = timeline.entries[0];
+  return { x: e.x, z: e.z, heading: e.headingOut || 0, state: 'dwell',
+           stopIndex: e.stopIndex ?? null, nextStopIndex: null, dwellLeftMs: 0 };
 }
 
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -187,12 +271,15 @@ export function createWorld() {
     resources: null,      // Map id -> {id,type,kind,x,z,remaining,maxRemaining,respawn_at}
     adoptedTypes: new Set(), // 已采纳的资源类型（旧客户端先连只有 tree，新客户端可补采 fish/ore）
     bikes: initialBikes(),
+    buses: [],            // [{id, offsetMs, prevState, prevStop}]，位置由时间线推算
+    busEpoch: Date.now(),
     nextPlayerSeq: 1,
   };
 }
 
 function publicPlayer(p) {
-  return { id: p.id, name: p.name, x: p.x, z: p.z, heading: p.heading, bikeId: p.bikeId };
+  return { id: p.id, name: p.name, x: p.x, z: p.z, heading: p.heading,
+           bikeId: p.bikeId, busId: p.busId || null };
 }
 function publicResource(r) {
   return { id: r.id, type: r.type, resource_type: r.type, kind: r.kind || null, remaining: r.remaining,
@@ -206,8 +293,27 @@ function publicBike(b) {
   return { id: b.id, x: b.x, z: b.z, heading: b.heading, riderId: b.riderId };
 }
 
-export function createGameServer({ log = console.log } = {}) {
+export function createGameServer({ log = console.log, busSpeed = 13, busDwellMs = 7000 } = {}) {
   const world = createWorld();
+  const busTimeline = buildBusTimeline(busSpeed, busDwellMs);
+  for (let i = 0; i < BUS_COUNT; i++)
+    world.buses.push({ id: 'bus-' + (i + 1),
+      offsetMs: Math.floor(busTimeline.cycleMs * i / BUS_COUNT),
+      prevState: null, prevStop: null });
+  const busNow = (bus, now = Date.now()) => busStateAt(busTimeline, bus, now, world.busEpoch);
+  const busPassengers = busId =>
+    [...world.players.values()].filter(p => p.busId === busId).map(p => p.id);
+  const publicBus = (bus, now = Date.now()) => {
+    const st = busNow(bus, now);
+    return { id: bus.id, x: Math.round(st.x * 10) / 10, z: Math.round(st.z * 10) / 10,
+      heading: Math.round(st.heading * 1000) / 1000, state: st.state,
+      stopIndex: st.stopIndex, nextStopIndex: st.nextStopIndex,
+      dwellLeftMs: st.dwellLeftMs || 0, etaNextMs: st.etaNextMs || 0,
+      passengers: busPassengers(bus.id) };
+  };
+  const busSnapshot = () => ({ type: 'bus', serverTime: Date.now(),
+    busEpoch: world.busEpoch, fareWood: BUS_FARE_WOOD,
+    buses: world.buses.map(b => publicBus(b)) });
   const conns = new Set();
   let dirtyMoves = new Map(); // playerId -> 最新位置，tick 时合并广播
 
@@ -261,6 +367,7 @@ export function createGameServer({ log = console.log } = {}) {
       z: finite(msg.z) ? clamp(msg.z, -BOUND, BOUND) : 0,
       heading: finite(msg.heading) ? msg.heading : Math.PI,
       bikeId: null,
+      busId: null,
       // 一期访客模式：起始木材采纳客户端本地存档值，之后增减以服务端记账为准
       wood: Number.isInteger(msg.wood) && msg.wood >= 0 && msg.wood <= 100000 ? msg.wood : 0,
       fish: sanitizeCounts(msg.fish, FISH_SPECIES.map(f => f.id)),
@@ -284,12 +391,21 @@ export function createGameServer({ log = console.log } = {}) {
       trees: all.filter(r => r.type === 'tree').map(publicResource), // 一期兼容
       resources: all.map(publicResource),
       bikes: [...world.bikes.values()].map(publicBike),
+      // 公交：旧客户端忽略未知字段；新客户端凭 busEpoch+serverTime 本地推算位置
+      busEpoch: world.busEpoch, fareWood: BUS_FARE_WOOD,
+      busStops: BUS_STOPS.map(([id, key, x, z]) => ({ id, key, x, z })),
+      buses: world.buses.map(b => publicBus(b)),
     });
     broadcast({ type: 'player_join', player: publicPlayer(player) }, player.id);
     log(`[maodou] ${player.id}「${name}」加入，在线 ${world.players.size}`);
   }
 
   function handleMove(player, msg) {
+    if (player.busId) { // 在公交上：位置以服务端公交为准，客户端上报只当心跳
+      if (finite(msg.heading)) player.heading = msg.heading;
+      player.lastMoveAt = Date.now();
+      return;
+    }
     if (!finite(msg.x) || !finite(msg.z)) return;
     const now = Date.now();
     const dt = Math.max(0.05, (now - player.lastMoveAt) / 1000);
@@ -315,7 +431,7 @@ export function createGameServer({ log = console.log } = {}) {
     }
     dirtyMoves.set(player.id, {
       type: 'player_move', id: player.id, x: player.x, z: player.z,
-      heading: player.heading, bikeId: player.bikeId,
+      heading: player.heading, bikeId: player.bikeId, busId: player.busId || null,
     });
   }
 
@@ -327,6 +443,7 @@ export function createGameServer({ log = console.log } = {}) {
     if (!world.resources) return reject('no_trees');
     const t = world.resources.get(msg.resource_id);
     if (!t || t.type !== 'tree') return reject('unknown_tree');
+    if (player.busId) return reject('on_bus', t);
     const now = Date.now();
     if (now - player.lastChopAt < CHOP_COOLDOWN_MS) return reject('cooldown', t);
     if (t.respawn_at || t.remaining <= 0) return reject('tree_gone', t);
@@ -353,6 +470,7 @@ export function createGameServer({ log = console.log } = {}) {
     if (!world.resources) return reject('no_spots');
     const spot = world.resources.get(msg.resource_id);
     if (!spot || spot.type !== 'fish') return reject('unknown_spot');
+    if (player.busId) return reject('on_bus', spot);
     const now = Date.now();
     if (player.fishing) return reject('already_fishing', spot);
     if (now - player.lastCastAt < CAST_COOLDOWN_MS) return reject('cooldown', spot);
@@ -399,6 +517,7 @@ export function createGameServer({ log = console.log } = {}) {
     if (!world.resources) return reject('no_ores');
     const r = world.resources.get(msg.resource_id);
     if (!r || r.type !== 'ore') return reject('unknown_ore');
+    if (player.busId) return reject('on_bus', r);
     const now = Date.now();
     if (now - player.lastMineAt < MINE_COOLDOWN_MS) return reject('cooldown', r);
     if (r.respawn_at || r.remaining <= 0) return reject('ore_gone', r);
@@ -420,6 +539,7 @@ export function createGameServer({ log = console.log } = {}) {
     const b = world.bikes.get(msg.bike_id);
     const reject = reason => player.conn.send({ type: 'bike_rejected', bike_id: msg.bike_id, reason });
     if (!b) return reject('unknown_bike');
+    if (player.busId) return reject('on_bus');
     if (player.bikeId) return reject('already_riding');
     if (b.riderId) return reject('bike_taken');
     if (Math.hypot(player.x - b.x, player.z - b.z) > MOUNT_RANGE) return reject('too_far');
@@ -441,6 +561,52 @@ export function createGameServer({ log = console.log } = {}) {
     broadcast({ type: 'bike', ...publicBike(b) });
   }
 
+  /* ---- 公交车：上车扣 2 木头全程票，服务端记账；到站停靠才可上下车 ---- */
+  function handleBusBoard(player, msg) {
+    const reject = reason => player.conn.send({ type: 'bus_rejected', bus_id: msg.bus_id, reason });
+    const bus = world.buses.find(b => b.id === msg.bus_id);
+    if (!bus) return reject('unknown_bus');
+    if (player.busId) return reject('already_on_bus');
+    if (player.bikeId) return reject('riding_bike');
+    const st = busNow(bus);
+    if (st.state !== 'dwell') return reject('not_dwelling');
+    if (Math.hypot(player.x - st.x, player.z - st.z) > BUS_BOARD_RANGE) return reject('too_far');
+    if (player.wood < BUS_FARE_WOOD) return reject('no_wood'); // 木头不足不能上车
+    player.wood -= BUS_FARE_WOOD; // 全程票价，上车扣一次
+    player.busId = bus.id;
+    player.fishing = null;
+    player.x = st.x; player.z = st.z; player.heading = st.heading;
+    player.lastMoveAt = Date.now();
+    player.conn.send({ type: 'inventory', ...publicInventory(player) });
+    broadcast({ type: 'bus_passenger', bus_id: bus.id, playerId: player.id,
+      action: 'board', stopIndex: st.stopIndex, fareWood: BUS_FARE_WOOD,
+      passengers: busPassengers(bus.id) });
+    broadcast(busSnapshot());
+    log(`[maodou] ${player.id}「${player.name}」在 ${BUS_STOPS[st.stopIndex][1]} 站上 ${bus.id}，扣 ${BUS_FARE_WOOD} 木头`);
+  }
+
+  function handleBusAlight(player) {
+    const reject = (reason, extra = {}) =>
+      player.conn.send({ type: 'bus_rejected', bus_id: player.busId, reason, ...extra });
+    if (!player.busId) return reject('not_on_bus');
+    const bus = world.buses.find(b => b.id === player.busId);
+    const st = busNow(bus);
+    if (st.state !== 'dwell') // 行驶中不能下，提示下一站
+      return reject('driving', { nextStopIndex: st.nextStopIndex });
+    // 下车落在车门侧（车身右侧 3.2 米）
+    player.x = clamp(st.x + Math.cos(st.heading) * 3.2, -BOUND, BOUND);
+    player.z = clamp(st.z - Math.sin(st.heading) * 3.2, -BOUND, BOUND);
+    player.heading = st.heading;
+    player.lastMoveAt = Date.now();
+    const stopIndex = st.stopIndex;
+    player.busId = null;
+    broadcast({ type: 'bus_passenger', bus_id: bus.id, playerId: player.id,
+      action: 'alight', stopIndex, x: player.x, z: player.z,
+      passengers: busPassengers(bus.id) });
+    broadcast(busSnapshot());
+    log(`[maodou] ${player.id}「${player.name}」在 ${BUS_STOPS[stopIndex][1]} 站下车`);
+  }
+
   function onMessage(conn, msg) {
     if (msg.type === 'hello') return handleHello(conn, msg);
     const player = conn.player;
@@ -453,6 +619,8 @@ export function createGameServer({ log = console.log } = {}) {
       case 'fish_cancel': player.fishing = null; break;
       case 'mine': handleMine(player, msg); break;
       case 'bike_mount': handleBikeMount(player, msg); break;
+      case 'bus_board': handleBusBoard(player, msg); break;
+      case 'bus_alight': handleBusAlight(player); break;
       case 'bike_dismount': handleBikeDismount(player, msg); break;
       case 'ping': conn.send({ type: 'pong', t: msg.t }); break;
     }
@@ -469,8 +637,10 @@ export function createGameServer({ log = console.log } = {}) {
         broadcast({ type: 'bike', ...publicBike(b) }, player.id);
       }
     }
+    const wasBusId = player.busId; player.busId = null;
     world.players.delete(player.id);
     dirtyMoves.delete(player.id);
+    if (wasBusId) broadcast(busSnapshot());
     broadcast({ type: 'player_leave', id: player.id });
     log(`[maodou] ${player.id}「${player.name}」离开，在线 ${world.players.size}`);
   }
@@ -492,8 +662,30 @@ export function createGameServer({ log = console.log } = {}) {
     conns.add(conn);
   });
 
-  // 位置广播节流 + 树重生 + 心跳
+  // 位置广播节流 + 资源重生 + 公交推进 + 心跳
+  let tickCount = 0;
   const tick = setInterval(() => {
+    tickCount++;
+    const now0 = Date.now();
+    // 公交：到站/发车事件广播（报站），乘客位置随车记账并广播给旧客户端
+    for (const bus of world.buses) {
+      const st = busNow(bus, now0);
+      if (bus.prevState !== null && st.state !== bus.prevState) {
+        broadcast({ type: 'bus_event', bus_id: bus.id,
+          event: st.state === 'dwell' ? 'arrive' : 'depart',
+          stopIndex: st.state === 'dwell' ? st.stopIndex : bus.prevStop,
+          nextStopIndex: st.nextStopIndex, serverTime: now0 });
+      }
+      bus.prevState = st.state;
+      if (st.state === 'dwell') bus.prevStop = st.stopIndex;
+      for (const p of world.players.values()) {
+        if (p.busId !== bus.id) continue;
+        p.x = st.x; p.z = st.z; p.lastMoveAt = now0;
+        dirtyMoves.set(p.id, { type: 'player_move', id: p.id, x: p.x, z: p.z,
+          heading: p.heading, bikeId: null, busId: bus.id });
+      }
+    }
+    if (tickCount % 5 === 0 && world.players.size) broadcast(busSnapshot());
     if (dirtyMoves.size) {
       for (const m of dirtyMoves.values()) broadcast(m, m.id);
       dirtyMoves = new Map();
@@ -542,7 +734,10 @@ export function createGameServer({ log = console.log } = {}) {
 
 if (import.meta.url === pathToFileURL(process.argv[1] || '').href) {
   const port = Number(process.env.PORT || 8765);
-  const srv = createGameServer();
+  const srv = createGameServer({
+    busSpeed: Number(process.env.MAODOU_BUS_SPEED || 13),
+    busDwellMs: Number(process.env.MAODOU_BUS_DWELL_MS || 7000),
+  });
   srv.listen(port).then(addr => {
     console.log(`[maodou] 毛豆村联机服务端 ws://0.0.0.0:${addr.port}（零依赖，Ctrl+C 退出）`);
     console.log(`[maodou] 客户端联机：index.html?server=ws://<本机IP>:${addr.port}`);
