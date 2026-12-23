@@ -459,7 +459,7 @@ const I18N = {
     stop_qiaocun:'喬村',stop_qiaocunbei:'喬村北コミュニティ',stop_xintian:'新田路口',
     stop_gongye:'工業区',stop_houhou:'侯後線',stop_huihe:'澮河のほとり'}
 };
-const BUILD_VERSION='2026-12-23.2'; // 版本标识：登录页/HUD 显示，排查缓存旧版
+const BUILD_VERSION='2026-12-23.3'; // 版本标识：登录页/HUD 显示，排查缓存旧版
 const DEFAULT_SERVER='wss://1-94-255-126.sslip.io';
 // 默认联机：无 ?server= 也连默认服务器（旧版无参数=单机，互相看不见的根因）；
 // ?server= 覆盖，?solo=1 才单机
@@ -468,6 +468,8 @@ function resolveServerUrl(search){
   if(q.get('solo')==='1') return null;
   const u=q.get('server');
   if(u&&/^wss?:\/\//.test(u)) return u;
+  // 同源 HTTP 部署（服务器 IP 直开）：走同源 ws，绕开域名/证书
+  try{ if(location.protocol==='http:'&&location.hostname) return 'ws://'+location.host+'/ws'; }catch(e){}
   return DEFAULT_SERVER;
 }
 const SAVE_KEY='maodou-village-save-v1';
