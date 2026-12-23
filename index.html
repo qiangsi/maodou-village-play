@@ -253,11 +253,20 @@
   #questList .qRow{border:1px solid rgba(255,255,255,.22);border-radius:10px;
     padding:8px 10px;margin:6px 0}
   #questList .qDesc,#npcQuests .qDesc{font-size:13px;opacity:.88}
-  #questPanel .act,#npcDialog .act{padding:6px 14px;border:none;border-radius:8px;
+  #questPanel .act,#npcDialog .act,#wishDialog .act{padding:6px 14px;border:none;border-radius:8px;
     background:#e8a33d;color:#fff;cursor:pointer;font-size:13px;margin:5px 5px 0 0}
   #questPanel .act.alt,#npcDialog .act.alt{background:#3a7bd5}
   #questPanel .act.danger,#npcDialog .act.danger{background:#c23b2e}
   #questPanel .act:disabled,#npcDialog .act:disabled{background:#666;opacity:.55;cursor:not-allowed}
+  #questTabs{display:flex;gap:8px;margin-bottom:8px}
+  #questTabs button{flex:1;padding:7px;border:none;border-radius:8px;cursor:pointer;
+    background:rgba(255,255,255,.14);color:inherit;font-size:15px}
+  #questTabs button.on{background:#c9a86a;color:#2b2118;font-weight:bold}
+  #wishDialog{position:fixed;left:50%;bottom:96px;transform:translateX(-50%);z-index:12;
+    width:min(440px,94vw);max-height:58vh;flex-direction:column;display:none}
+  #wishDialog h3{margin:0 0 4px;font-size:18px;color:#f3e5c3}
+  #wishRole{font-size:13px;opacity:.88}
+  #wishLine{font-size:15px;line-height:1.65;margin:8px 0;min-height:44px}
   #npcDialog{position:fixed;left:50%;bottom:96px;transform:translateX(-50%);z-index:12;
     width:min(520px,94vw);max-height:62vh;display:none;flex-direction:column;box-sizing:border-box}
   #npcDialog h3{margin:0 0 4px;font-size:18px;color:#ffd76a}
@@ -267,7 +276,7 @@
   #npcQuests .qRow{border-top:1px solid rgba(255,255,255,.2);padding:7px 0}
   @media (max-width:820px){
     #questPanel{right:3vw;bottom:96px;width:94vw;max-height:62vh}
-    #npcDialog{bottom:118px;max-height:54vh}
+    #npcDialog,#wishDialog{bottom:118px;max-height:54vh}
     #questTracker{top:auto;bottom:210px;left:8px;font-size:13px}
   }
   @media (max-width:820px){
@@ -426,7 +435,8 @@
     <input id="gmQty" type="number" min="1" value="1" style="width:64px">
     <button class="act" id="gmGrantItemBtn">发物资</button>
   </div>
-  <div class="row2"><button class="act alt" id="gmResetQuestsBtn">重置任务</button></div>
+  <div class="row2"><button class="act alt" id="gmResetQuestsBtn">重置任务</button>
+    <button class="act alt" id="gmResetWishesBtn">重置心愿</button></div>
   <div class="row2"><input id="gmAnnounceText" maxlength="200" style="flex:1" placeholder="公告内容…">
     <button class="act" id="gmAnnounceBtn">发送公告</button></div>
   <h4 id="t-gmEnv">昼夜天气</h4>
@@ -474,7 +484,19 @@
 <div id="questPanel" class="panel">
   <h3><span id="t-questTitle">📜 任务</span>
     <button class="act danger" id="questClose" style="float:right">✕</button></h3>
+  <div id="questTabs">
+    <button id="tabQuests" class="on">📜 任务</button>
+    <button id="tabWishes">📖 心愿册</button>
+  </div>
   <div id="questList"></div>
+  <div id="wishList" style="display:none;overflow-y:auto;font-size:14px;line-height:1.6"></div>
+</div>
+<div id="wishDialog" class="panel">
+  <h3><span id="wishName"></span>
+    <button class="act danger" id="wishClose" style="float:right">✕</button></h3>
+  <div id="wishRole"></div>
+  <div id="wishLine"></div>
+  <div id="wishActions"></div>
 </div>
 <div id="npcDialog" class="panel">
   <h3><span id="npcName"></span>
@@ -707,7 +729,7 @@ const ENV_I18N={
   npcNight:'夜も更けました。村民は休んでいます。また明日どうぞ。'}};
 function et(key){ const d=ENV_I18N[lang]||ENV_I18N['zh-CN'];
   return d[key]||ENV_I18N['zh-CN'][key]||key; }
-const BUILD_VERSION='2026-12-23.7'; // 版本标识：登录页/HUD 显示，排查缓存旧版
+const BUILD_VERSION='2026-12-23.8'; // 版本标识：登录页/HUD 显示，排查缓存旧版
 const DEFAULT_SERVER='wss://1-94-255-126.sslip.io';
 // 默认联机：无 ?server= 也连默认服务器（旧版无参数=单机，互相看不见的根因）；
 // ?server= 覆盖，?solo=1 才单机
@@ -838,6 +860,7 @@ function applyLang(){
     $('gmResetQuestsBtn').textContent=qt('gmResetQuests');
     refreshNpcNameplates(); renderQuestPanel(); renderQuestTracker();
     if(Quest.dialogNpc) renderNpcDialog(); }catch(e){}
+  try{ if(typeof refreshWishUi==='function') refreshWishUi(); }catch(e){}
   try{ refreshAllNameplates(); }catch(e){}
   try{ updateHudCounts(); }catch(e){}
   document.title=t.title+' Maodou Village';
@@ -1617,18 +1640,19 @@ function makeNameSprite(name,opts){
   opts=opts||{};
   const isGuest=(opts.uid===null||opts.uid===undefined);
   const text=opts.npc?(name+' · '+(opts.tagText||'NPC'))
-    :nameplateText(name,opts.uid,I18N[lang].guestTag,opts.teammate);
+    :nameplateText(name,opts.uid,I18N[lang].guestTag,opts.teammate)+
+      (opts.titleText?' · '+opts.titleText:''); // 心愿称号「送行人」
   const c=document.createElement('canvas'); c.width=512; c.height=112;
   const g=c.getContext('2d');
   g.font='bold 46px "PingFang SC","Microsoft YaHei",sans-serif';
   const tw=Math.min(492,g.measureText(text).width+40), x0=256-tw/2;
   // 账号蓝底 / 访客灰底 / 队友绿边框 / 自己橙边框
-  g.fillStyle=opts.npc?'rgba(46,93,46,.85)':isGuest?'rgba(66,66,66,.72)':'rgba(18,58,110,.78)';
+  g.fillStyle=opts.wish?'rgba(122,102,64,.82)':opts.npc?'rgba(46,93,46,.85)':isGuest?'rgba(66,66,66,.72)':'rgba(18,58,110,.78)';
   const platePath=()=>{ g.beginPath();
     if(g.roundRect) g.roundRect(x0,14,tw,84,20); else g.rect(x0,14,tw,84); };
   platePath(); g.fill();
   g.lineWidth=opts.teammate||opts.self?7:3;
-  g.strokeStyle=opts.npc?'#ffd76a':opts.teammate?'#2ecc71':opts.self?'#e8a33d':'rgba(255,255,255,.75)';
+  g.strokeStyle=opts.wish?'#f3e5c3':opts.npc?'#ffd76a':opts.teammate?'#2ecc71':opts.self?'#e8a33d':'rgba(255,255,255,.75)';
   platePath(); g.stroke();
   g.textAlign='center'; g.textBaseline='middle'; g.fillStyle='#fff';
   g.fillText(text,256,58,tw-24);
@@ -1721,14 +1745,18 @@ function isTeammateRemote(r){
     (r.username&&m.username===r.username)||
     (r.uid!==null&&r.uid!==undefined&&m.uid!==null&&m.uid!==undefined&&m.uid===r.uid));
 }
+function titleTextOf(title){ // 心愿称号文案（wt 在心愿模块定义，守卫未就绪）
+  return title==='ferryman'&&typeof wt==='function'?wt('wishTitle'):''; }
 function refreshRemoteNameplate(r){
   if(!r||!r.mesh) return;
   setNameplate(r.mesh,r.name||I18N[lang].guest,
-    {uid:(r.uid===undefined?null:r.uid),teammate:isTeammateRemote(r)});
+    {uid:(r.uid===undefined?null:r.uid),teammate:isTeammateRemote(r),
+     titleText:titleTextOf(r.title)});
 }
 function refreshSelfNameplate(){
   if(!started||!showMyName){ setNameplate(player,null); return; }
-  setNameplate(player,playerName,{uid:myUid(),self:true});
+  setNameplate(player,playerName,{uid:myUid(),self:true,
+    titleText:titleTextOf(typeof myTitle==='function'?myTitle():null)});
 }
 function refreshAllNameplates(){
   refreshSelfNameplate();
@@ -2529,6 +2557,7 @@ function updateNetHud(){
     if(handleEconomyMessage(msg)) return;
     if(handleLandMessage(msg)) return;
     if(handleQuestMessage(msg)) return;
+    if(handleWishMessage(msg)) return;
     switch(msg.type){
       case 'welcome':{
         Net.myId=msg.playerId; Net.connected=true; Net.connecting=false; Net.retryCount=0; Net.lastError=null; clearTimeout(Net.connectTimer);
@@ -2549,6 +2578,7 @@ function updateNetHud(){
         if(msg.economy) Economy.applySnapshot(msg.economy);
         applyLandSnapshot(msg.land); // 五期地块/建筑快照
         applyQuestSnapshot(msg); // 六期 NPC/任务快照
+        applyWishSnapshot(msg); // 心愿v1 快照
         applyEnvSnapshot(msg.env,false); // 七期昼夜/天气快照
         toast(I18N[lang].netOnline.replace('{n}',Net.remotes.size+1));
         updateNetHud(); saveGame();
@@ -2653,6 +2683,7 @@ function updateNetHud(){
     Economy.trade=null; Economy.listings=[]; try{ renderEconomy(); }catch(e){}
     try{ landOnDisconnect(); }catch(e){}
     try{ questOnDisconnect(); }catch(e){}
+    try{ wishOnDisconnect(); }catch(e){}
     updateNetHud();
     if(!started&&resolveServerUrl(location.search)){
       // 进村前连接失败：停登录页显示错误+可重试，不静默回退单机/访客
@@ -2827,7 +2858,8 @@ addEventListener('keydown',e=>{
     if(craftOpen) toggleCraft(false); if(GM.open) toggleGm(false);
     if(settingsOpen) toggleSettings(false);
     if(Land.open) toggleLand(false); if(Land.buildOpen) toggleBuild(false);
-    if(Quest.open) toggleQuestPanel(false); if(Quest.dialogNpc) closeNpcDialog(); }
+    if(Quest.open) toggleQuestPanel(false); if(Quest.dialogNpc) closeNpcDialog();
+    if(typeof Wish!=='undefined'&&Wish.dialogWish) closeWishDialog(); }
 });
 addEventListener('keyup',e=>{
   const act=actionForCode(e.code);
@@ -3014,6 +3046,10 @@ function tryInteract(){
   const npcNear=nearestNpc(3.6); // 六期：靠近村民按 F 对话
   if(npcNear) cands.push({d:dist2(P.x,P.z,npcNear.x,npcNear.z),
     fn:()=>openNpcDialog(npcNear.def.id)});
+  const wishNear=typeof nearestWish==='function'?nearestWish(3.6):null;
+  if(wishNear) cands.push({d:dist2(P.x,P.z,wishNear.x,wishNear.z),
+    fn:()=>openWishDialog(wishNear.def.id,
+      wishNear.visible?'talk':'trace')});
   const animalNear=nearestAnimal(2.6); // 七期抚摸/喂动物
   if(animalNear) cands.push({d:dist2(P.x,P.z,animalNear.x,animalNear.z),
     fn:()=>petAnimal(animalNear.animal)});
@@ -3336,6 +3372,12 @@ function drawMinimap(){
     if(x<-4||x>184||z<-4||z>184) continue;
     mm.fillStyle='#ffd76a'; mm.strokeStyle='#2e5d2e'; mm.lineWidth=1.4;
     mm.beginPath(); mm.arc(x,z,3,0,7); mm.fill(); mm.stroke(); }
+  if(typeof WISH_DEFS!=='undefined') for(const wd of WISH_DEFS){
+    if(wishIsDone(wd.id)||!wishVisibleNow()) continue; // 心愿黄昏标记
+    const x=X(wd.x),z=Z(wd.z);
+    if(x<-4||x>184||z<-4||z>184) continue;
+    mm.fillStyle='#f3e5c3'; mm.strokeStyle='#7a6640'; mm.lineWidth=1.4;
+    mm.beginPath(); mm.arc(x,z,3.2,0,7); mm.fill(); mm.stroke(); }
   { const tp=questTrackerTarget(); if(tp){ const x=X(tp.x),z=Z(tp.z);
     if(x>=-6&&x<=186&&z>=-6&&z<=186){ mm.strokeStyle='#ffcf3f'; mm.lineWidth=2.4;
       mm.beginPath(); mm.arc(x,z,6+Math.sin(Date.now()/240)*1.6,0,7); mm.stroke(); } } }
@@ -3470,6 +3512,12 @@ function drawBigmap(){
     g.lineWidth=2; g.strokeStyle='#2e5d2e'; g.stroke();
     if(mapView.zoom>=1.6) label('🧑 '+qt('npc_'+n.def.id+'_name'),
       n.x,n.z-30/Math.sqrt(mapView.zoom),'#2e5d2e'); }
+  if(typeof WISH_DEFS!=='undefined') for(const wd of WISH_DEFS){
+    g.fillStyle=wishIsDone(wd.id)?'#b8a888':'#f3e5c3'; // 心愿/纪念物
+    g.beginPath(); g.arc(X(wd.x),Z(wd.z),dotR,0,7); g.fill();
+    g.lineWidth=2; g.strokeStyle='#7a6640'; g.stroke();
+    if(mapView.zoom>=1.6) label('🕯 '+wt('w_'+wd.id+'_name'),
+      wd.x,wd.z-30/Math.sqrt(mapView.zoom),'#7a6640'); }
   { const tp=questTrackerTarget(); if(tp){ // 任务目标金圈
     g.strokeStyle='#e8a33d'; g.lineWidth=3.4;
     g.beginPath(); g.arc(X(tp.x),Z(tp.z),dotR*2.1,0,7); g.stroke();
@@ -3577,8 +3625,10 @@ function myIdLabel(){
   return name+' ('+(Net.connected?t.guestTag:t.localTag)+')';
 }
 function renderMyId(){
-  const el=$('myIdText'); if(el) el.textContent='🪪 '+myIdLabel()+' ⧉';
-  const hn=$('hudName'); if(hn&&started) hn.textContent=myIdLabel();
+  const tt=(typeof myTitle==='function'&&typeof wt==='function'&&myTitle())
+    ?' · '+wt('wishTitle'):'';
+  const el=$('myIdText'); if(el) el.textContent='🪪 '+myIdLabel()+tt+' ⧉';
+  const hn=$('hudName'); if(hn&&started) hn.textContent=myIdLabel()+tt;
   const c1=$('showMyNameChk'),c2=$('showMyNameChk2');
   if(c1) c1.checked=showMyName; if(c2) c2.checked=showMyName;
 }
@@ -4017,6 +4067,8 @@ $('gmGrantItemBtn').onclick=()=>{ const u=gmNeedTarget(); if(!u) return;
   Net.send({type:'gm_grant',username:u,item:$('gmItem').value,qty}); };
 $('gmResetQuestsBtn').onclick=()=>{ const u=gmNeedTarget(); if(!u) return;
   Net.send({type:'gm_reset_quests',username:u}); };
+$('gmResetWishesBtn').onclick=()=>{ const u=gmNeedTarget(); if(!u) return;
+  Net.send({type:'gm_reset_wishes',username:u}); };
 $('gmWeatherBtn').onclick=()=>{
   Net.send({type:'gm_set_weather',weather:$('gmWeatherSel').value}); };
 $('gmTimeBtn').onclick=()=>{
@@ -5498,7 +5550,12 @@ function questTrackerTarget(){
 function renderQuestTracker(){
   const el=$('questTracker'); if(!el) return;
   const def=started?questTrackerQuest():null;
-  if(!def){ el.style.display='none'; return; }
+  const wishLine=started&&typeof wishTrackerLine==='function'
+    ?wishTrackerLine():null;
+  if(!def&&!wishLine){ el.style.display='none'; return; }
+  if(!def){ el.innerHTML='';
+    const wl=document.createElement('div'); wl.textContent=wishLine;
+    el.appendChild(wl); el.style.display='block'; return; }
   const prog=questProgressClient(def);
   const tp=questTrackerTarget();
   const d=tp?Math.round(Math.hypot(P.x-tp.x,P.z-tp.z)):0;
@@ -5510,6 +5567,8 @@ function renderQuestTracker(){
   if(prog.done){ const r=document.createElement('div'); r.className='ready';
     r.textContent='✓ '+qt('questReady')+' → '+qt('npc_'+def.giver+'_name');
     el.appendChild(r); }
+  if(wishLine){ const wl=document.createElement('div');
+    wl.textContent=wishLine; el.appendChild(wl); }
   el.style.display='block';
 }
 $('questTracker').onclick=()=>{ Sound.ui(); toggleQuestPanel(true); };
@@ -5591,7 +5650,8 @@ function toggleQuestPanel(force){
   Quest.open=(force!==undefined)?force:!Quest.open;
   $('questPanel').style.display=Quest.open?'flex':'none';
   if(Quest.open){ if(document.pointerLockElement) document.exitPointerLock();
-    Sound.ui(); renderQuestPanel(); }
+    Sound.ui(); renderQuestPanel();
+    if(typeof Wish!=='undefined'&&Wish.tab==='wishes') renderWishBook(); }
 }
 function questRowEl(def){
   const st=questState();
@@ -5701,6 +5761,579 @@ function handleQuestMessage(msg){
 refreshNpcMarkers();
 
 
+/* ============ 心愿任务 v1：还没走的人 ============
+   黄昏 17:00~20:00 出现的心愿 NPC（虚构人物），帮他们了却小事再安静送别。
+   联机服务端权威（wish_* 协议），单机本地同规则存存档；访客可看不可接。
+   奖励是故事、纪念物与称号「送行人」，不给豆币。 */
+const WI18N={
+'zh-CN':{wishBook:'心愿册',wishTitle:'送行人',wishTag:'还没走的人',
+ wishAccept:'听听他的心愿',wishAdvance:'交给他',wishFarewellBtn:'送他一程',
+ wishStep:'第 {n}/3 件小事',wishDone:'已送别',wishNotStarted:'黄昏时分，去村里走走吧',
+ wishNeedAccount:'注册账号后可帮他们了心愿（访客可看）',
+ wishNotVisible:'他只在黄昏出现（17:00~20:00），到时候再来吧',
+ wishTooFar:'走近些再说话',wishNotReady:'这件小事还没做完',
+ wishAccepted:'记下了：{name}的心愿',wishStepDone:'做完了一件小事',
+ wishFarewellReady:'心愿都了了。黄昏时回去，送他一程吧',
+ wishTitleGot:'你有了称号「送行人」',wishFail:'心愿操作失败：{r}',
+ wishTalk:'按 F 与{name}说话',wishTraceHint:'按 F 看看这里留下的东西',
+ wishBookHint:'黄昏时分，村里有还没走的人。帮他们了却小事，再送他们一程。',
+ wishProgress:'心愿进行中',gmResetWishes:'重置心愿',
+ w_carpenter_name:'老沈',w_carpenter_role:'老木匠',
+ w_carpenter_intro:'我是老沈，做了一辈子木匠活。答应村口孩子们的风筝，骨架扎了一半，手就不听使唤了。',
+ w_carpenter_line1:'风筝不难，难的是线要匀，骨架要轻。',
+ w_carpenter_line2:'孩子们等了好几个春天了，不能再拖了。',
+ w_carpenter_step1:'找 3 根细木条来，我把风筝骨架扎完。',
+ w_carpenter_step2:'去问问乔大爷，孩子们如今在哪儿放风筝。',
+ w_carpenter_step3:'把风筝送到村口空地，看它飞起来。',
+ w_carpenter_farewell:'飞起来了，真好。我的小椅子留在这儿，累了就坐坐。我走啦。',
+ w_carpenter_inscription:'老沈的小椅子。椅面磨得发亮，像常有人坐。',
+ w_carpenter_story:'老木匠答应孩子们的风筝，扎完骨架、送上天，他才放心离开。',
+ w_river_elder_name:'老河',w_river_elder_role:'守河老人',
+ w_river_elder_intro:'我叫老河，在浍河边守了一辈子。竿子还在，就是没人接。',
+ w_river_elder_line1:'河水不急，急的是人。钓鱼先学会等。',
+ w_river_elder_line2:'赵渔翁那小子，手稳心也稳，竿子给他我放心。',
+ w_river_elder_step1:'替我钓一条浍河的鱼，看看河里还有没有老朋友。',
+ w_river_elder_step2:'去找赵渔翁，跟他说，这竿子往后是他的了。',
+ w_river_elder_step3:'陪我去河边站站，看完今天的日落。',
+ w_river_elder_farewell:'日落看完了，竿子也有人接了。河还是这条河，我走啦。',
+ w_river_elder_inscription:'老河的钓竿，靠在岸边，像刚放下不久。',
+ w_river_elder_story:'守河老人把钓竿传给年轻人，看完最后一次日落，安静地走了。',
+ w_teacher_name:'林老师',w_teacher_role:'村小的老教师',
+ w_teacher_intro:'我是林老师，在村小教了大半辈子。这本旧书散了页，想把它送回去。',
+ w_teacher_line1:'书旧了不要紧，字还在，就还能读。',
+ w_teacher_line2:'孩子们读书的声音，是我听过最好听的声音。',
+ w_teacher_step1:'找 2 块木板来，把散页夹好，别弄丢了页码。',
+ w_teacher_step2:'去收购站取一张包书的纸，包好再送。',
+ w_teacher_step3:'把书送到村口，听孩子们读一段。',
+ w_teacher_farewell:'读得真好，一个字都没错。书留下了，我也该走啦。',
+ w_teacher_inscription:'林老师的旧书，包着新纸，页边有淡淡的铅笔字。',
+ w_teacher_story:'老教师把散页的旧书修好送回村口，听完孩子读书，才肯离开。'},
+'zh-TW':{wishBook:'心願冊',wishTitle:'送行人',wishTag:'還沒走的人',
+ wishAccept:'聽聽他的心願',wishAdvance:'交給他',wishFarewellBtn:'送他一程',
+ wishStep:'第 {n}/3 件小事',wishDone:'已送別',wishNotStarted:'黃昏時分，去村裡走走吧',
+ wishNeedAccount:'註冊帳號後可幫他們了心願（訪客可看）',
+ wishNotVisible:'他只在黃昏出現（17:00~20:00），到時候再來吧',
+ wishTooFar:'走近些再說話',wishNotReady:'這件小事還沒做完',
+ wishAccepted:'記下了：{name}的心願',wishStepDone:'做完了一件小事',
+ wishFarewellReady:'心願都了了。黃昏時回去，送他一程吧',
+ wishTitleGot:'你有了稱號「送行人」',wishFail:'心願操作失敗：{r}',
+ wishTalk:'按 F 與{name}說話',wishTraceHint:'按 F 看看這裡留下的東西',
+ wishBookHint:'黃昏時分，村裡有還沒走的人。幫他們了卻小事，再送他們一程。',
+ wishProgress:'心願進行中',gmResetWishes:'重置心願',
+ w_carpenter_name:'老沈',w_carpenter_role:'老木匠',
+ w_carpenter_intro:'我是老沈，做了一輩子木匠活。答應村口孩子們的風箏，骨架紮了一半，手就不聽使喚了。',
+ w_carpenter_line1:'風箏不難，難的是線要勻，骨架要輕。',
+ w_carpenter_line2:'孩子們等了好幾個春天了，不能再拖了。',
+ w_carpenter_step1:'找 3 根細木條來，我把風箏骨架紮完。',
+ w_carpenter_step2:'去問問喬大爺，孩子們如今在哪兒放風箏。',
+ w_carpenter_step3:'把風箏送到村口空地，看它飛起來。',
+ w_carpenter_farewell:'飛起來了，真好。我的小椅子留在這兒，累了就坐坐。我走啦。',
+ w_carpenter_inscription:'老沈的小椅子。椅面磨得發亮，像常有人坐。',
+ w_carpenter_story:'老木匠答應孩子們的風箏，紮完骨架、送上天，他才放心離開。',
+ w_river_elder_name:'老河',w_river_elder_role:'守河老人',
+ w_river_elder_intro:'我叫老河，在澮河邊守了一輩子。竿子還在，就是沒人接。',
+ w_river_elder_line1:'河水不急，急的是人。釣魚先學會等。',
+ w_river_elder_line2:'趙漁翁那小子，手穩心也穩，竿子給他我放心。',
+ w_river_elder_step1:'替我釣一條澮河的魚，看看河裡還有沒有老朋友。',
+ w_river_elder_step2:'去找趙漁翁，跟他說，這竿子往後是他的了。',
+ w_river_elder_step3:'陪我去河邊站站，看完今天的日落。',
+ w_river_elder_farewell:'日落看完了，竿子也有人接了。河還是這條河，我走啦。',
+ w_river_elder_inscription:'老河的釣竿，靠在岸邊，像剛放下不久。',
+ w_river_elder_story:'守河老人把釣竿傳給年輕人，看完最後一次日落，安靜地走了。',
+ w_teacher_name:'林老師',w_teacher_role:'村小的老教師',
+ w_teacher_intro:'我是林老師，在村小教了大半輩子。這本舊書散了頁，想把它送回去。',
+ w_teacher_line1:'書舊了不要緊，字還在，就還能讀。',
+ w_teacher_line2:'孩子們讀書的聲音，是我聽過最好聽的聲音。',
+ w_teacher_step1:'找 2 塊木板來，把散頁夾好，別弄丟了頁碼。',
+ w_teacher_step2:'去收購站取一張包書的紙，包好再送。',
+ w_teacher_step3:'把書送到村口，聽孩子們讀一段。',
+ w_teacher_farewell:'讀得真好，一個字都沒錯。書留下了，我也該走啦。',
+ w_teacher_inscription:'林老師的舊書，包著新紙，頁邊有淡淡的鉛筆字。',
+ w_teacher_story:'老教師把散頁的舊書修好送回村口，聽完孩子讀書，才肯離開。'},
+'en':{wishBook:'Wish Book',wishTitle:'Ferryman',wishTag:'One who has not yet left',
+ wishAccept:'Hear their wish',wishAdvance:'Give it to them',wishFarewellBtn:'See them off',
+ wishStep:'Small thing {n} of 3',wishDone:'Seen off',
+ wishNotStarted:'Walk the village at dusk',
+ wishNeedAccount:'Register an account to help with wishes (guests can look)',
+ wishNotVisible:'They only appear at dusk (17:00–20:00). Come back then.',
+ wishTooFar:'Step closer to talk',wishNotReady:'This small thing is not finished yet',
+ wishAccepted:'Noted: {name}\'s wish',wishStepDone:'One small thing done',
+ wishFarewellReady:'The wish is fulfilled. Return at dusk to see them off.',
+ wishTitleGot:'You gained the title "Ferryman"',wishFail:'Wish action failed: {r}',
+ wishTalk:'Press F to talk to {name}',wishTraceHint:'Press F to look at what was left here',
+ wishBookHint:'At dusk, some in the village have not yet left. Help them finish small things, then see them off.',
+ wishProgress:'Wish in progress',gmResetWishes:'Reset wishes',
+ w_carpenter_name:'Old Shen',w_carpenter_role:'Old carpenter',
+ w_carpenter_intro:'I am Old Shen, a carpenter all my life. The kite I promised the village children — its frame is half-tied, and my hands no longer obey.',
+ w_carpenter_line1:'A kite is not hard. The string must be even, the frame light.',
+ w_carpenter_line2:'The children have waited several springs. It cannot wait longer.',
+ w_carpenter_step1:'Bring 3 thin sticks of wood, and I will finish the kite frame.',
+ w_carpenter_step2:'Ask Elder Qiao where the children fly kites these days.',
+ w_carpenter_step3:'Take the kite to the open ground by the village entrance and watch it rise.',
+ w_carpenter_farewell:'It flies. How good. My little chair stays here — sit when you are tired. I will be going now.',
+ w_carpenter_inscription:'Old Shen\'s little chair, its seat polished bright, as if often sat upon.',
+ w_carpenter_story:'The old carpenter finished the promised kite and sent it skyward before he could leave in peace.',
+ w_river_elder_name:'Old He',w_river_elder_role:'River keeper',
+ w_river_elder_intro:'They call me Old He. I have kept by the Hui River all my life. The rod is still here; no one has taken it up.',
+ w_river_elder_line1:'The river is in no hurry. People are. Fishing begins with waiting.',
+ w_river_elder_line2:'Young Zhao has steady hands and a steady heart. The rod is safe with him.',
+ w_river_elder_step1:'Catch me a fish from the Hui River — see if old friends still swim there.',
+ w_river_elder_step2:'Find Old Zhao and tell him the rod is his from now on.',
+ w_river_elder_step3:'Stand with me by the river and watch today\'s sunset to the end.',
+ w_river_elder_farewell:'The sunset is done, and the rod has new hands. The river is still the river. I will be going now.',
+ w_river_elder_inscription:'Old He\'s fishing rod, leaning by the bank as if just set down.',
+ w_river_elder_story:'The river keeper passed his rod to a younger fisherman, watched one last sunset, and left quietly.',
+ w_teacher_name:'Teacher Lin',w_teacher_role:'Village school teacher',
+ w_teacher_intro:'I am Teacher Lin. I taught at the village school most of my life. This old book has loose pages; I want to send it back.',
+ w_teacher_line1:'An old book is fine. As long as the words remain, it can still be read.',
+ w_teacher_line2:'Children reading aloud is the loveliest sound I have known.',
+ w_teacher_step1:'Bring 2 wooden boards to hold the loose pages, and mind the page numbers.',
+ w_teacher_step2:'Fetch a sheet of wrapping paper from the buyback station, and wrap it well.',
+ w_teacher_step3:'Take the book to the village entrance and hear the children read a passage.',
+ w_teacher_farewell:'Read beautifully, not a word wrong. The book stays. It is time I went.',
+ w_teacher_inscription:'Teacher Lin\'s old book in fresh paper, faint pencil notes along the margins.',
+ w_teacher_story:'The old teacher mended the loose-paged book, sent it back to the village, and left after hearing the children read.'},
+'ja':{wishBook:'願い帳',wishTitle:'見送り人',wishTag:'まだ去っていない人',
+ wishAccept:'願いを聞く',wishAdvance:'渡す',wishFarewellBtn:'見送る',
+ wishStep:'小さな用事 {n}/3',wishDone:'見送り済み',
+ wishNotStarted:'夕暮れに村を歩いてみよう',
+ wishNeedAccount:'願いを手伝うにはアカウント登録が必要です（見学は可能）',
+ wishNotVisible:'夕暮れ（17:00〜20:00）にだけ現れます。その頃また来てください。',
+ wishTooFar:'近づいて話しましょう',wishNotReady:'この用事はまだ終わっていません',
+ wishAccepted:'覚えました：{name}の願い',wishStepDone:'小さな用事が一つ終わりました',
+ wishFarewellReady:'願いは叶いました。夕暮れに戻って見送りましょう。',
+ wishTitleGot:'称号「見送り人」を得ました',wishFail:'願い操作失敗：{r}',
+ wishTalk:'Fキーで{name}と話す',wishTraceHint:'Fキーでここに残されたものを見る',
+ wishBookHint:'夕暮れ、村にはまだ去っていない人がいます。小さな用事を手伝い、見送りましょう。',
+ wishProgress:'願い進行中',gmResetWishes:'願い初期化',
+ w_carpenter_name:'沈じいさん',w_carpenter_role:'老木工',
+ w_carpenter_intro:'一生木工をしてきた沈じいさんじゃ。村の子どもたちに約束した凧、骨組みが半分で手が言うことを聞かなくなった。',
+ w_carpenter_line1:'凧は難しくない。糸は均一に、骨組みは軽くじゃ。',
+ w_carpenter_line2:'子どもたちは何度も春を待った。もう延ばせん。',
+ w_carpenter_step1:'細い木を3本持ってきておくれ。凧の骨組みを仕上げる。',
+ w_carpenter_step2:'喬じいさんに、子どもたちが今どこで凧を揚げるか聞いてきておくれ。',
+ w_carpenter_step3:'凧を村口の空き地へ持っていき、揚がるのを見ておくれ。',
+ w_carpenter_farewell:'揚がったなあ、よかった。わしの小さな椅子はここに置いていく。疲れたら座りなさい。では、行くよ。',
+ w_carpenter_inscription:'沈じいさんの小さな椅子。座面が光るほど磨かれ、よく座られたようだ。',
+ w_carpenter_story:'老木工は約束の凧を仕上げて空へ送り、安心して去っていった。',
+ w_river_elder_name:'河じいさん',w_river_elder_role:'川守の老人',
+ w_river_elder_intro:'河じいさんと呼ばれておる。一生澮河のそばで過ごした。竿はあるが、継ぐ者がおらん。',
+ w_river_elder_line1:'川は急がん。急ぐのは人じゃ。釣りは待つことから。',
+ w_river_elder_line2:'趙漁師は手も心も安定しておる。竿を任せて安心じゃ。',
+ w_river_elder_step1:'澮河の魚を一匹釣ってきておくれ。昔の友がまだ泳いでおるか見たい。',
+ w_river_elder_step2:'趙漁師に、この竿は今後彼のものだと伝えておくれ。',
+ w_river_elder_step3:'川辺に一緒に立って、今日の夕日を最後まで見ておくれ。',
+ w_river_elder_farewell:'夕日を見終えた。竿にも新しい手がある。川は川のままじゃ。では、行くよ。',
+ w_river_elder_inscription:'河じいさんの釣り竿。岸辺に立てかけられ、置いたばかりのようだ。',
+ w_river_elder_story:'川守の老人は竿を若い漁師に託し、最後の夕日を見て静かに去っていった。',
+ w_teacher_name:'林先生',w_teacher_role:'村の学校の老教師',
+ w_teacher_intro:'林先生です。村の学校で大半生を教えました。この古い本はページがばらばらで、戻してあげたいのです。',
+ w_teacher_line1:'古い本でも大丈夫。文字が残っていれば、まだ読めます。',
+ w_teacher_line2:'子どもたちの音読は、私が知る一番美しい音です。',
+ w_teacher_step1:'木の板を2枚持ってきてください。ばらけたページを挟み、ページ番号に気をつけて。',
+ w_teacher_step2:'買取所で包み紙を一枚もらい、きれいに包んでください。',
+ w_teacher_step3:'本を村口へ持っていき、子どもたちが一節読むのを聞いてください。',
+ w_teacher_farewell:'上手に読めました。一文字も間違えずに。本は残ります。私も行く頃です。',
+ w_teacher_inscription:'林先生の古い本。新しい紙に包まれ、余白に薄い鉛筆の字がある。',
+ w_teacher_story:'老教師はばらけた本を直して村へ戻し、子どもたちの音読を聞いてから去っていった。'}};
+function wt(key){ const d=WI18N[lang]||WI18N['zh-CN'];
+  return d[key]||WI18N['zh-CN'][key]||key; }
+
+const WISH_DEFS=[
+ {id:'carpenter',x:24,z:26,memorial:'chair',body:0x9a7b5a,cap:0x6b4a2f,steps:[
+   {obj:{type:'deliver',item:'wood',qty:3}},
+   {obj:{type:'talk',npc:'chief'}},
+   {obj:{type:'visit',x:0,z:0,r:8}}]},
+ {id:'river_elder',x:428,z:528,memorial:'rod',body:0x5a7a8a,cap:0xd9b45b,steps:[
+   {obj:{type:'deliver_any_fish',qty:1}},
+   {obj:{type:'talk',npc:'fisher'}},
+   {obj:{type:'visit',x:455,z:552,r:10}}]},
+ {id:'teacher',x:-28,z:22,memorial:'book',body:0x7a6a9a,cap:0x4a4a5a,steps:[
+   {obj:{type:'deliver',item:'wood',qty:2}},
+   {obj:{type:'visit',x:-8,z:-6,r:8}},
+   {obj:{type:'visit',x:5,z:7,r:10}}]}];
+const WISH_BY_ID=new Map(WISH_DEFS.map(w=>[w.id,w]));
+const WISH_FROM_MIN=17*60,WISH_TO_MIN=20*60; // 黄昏出现（与服务端一致）
+const Wish={server:null,local:null,meshes:new Map(),memorials:new Map(),
+  dialogWish:null,dialogMode:null,particles:[],tab:'quests',timer:0};
+function wishFreshLocal(){ return {active:{},done:{},title:null}; }
+function wishEnsureLocal(){
+  if(!Wish.local) Wish.local=wishFreshLocal();
+  const w=Wish.local;
+  if(!w.active)w.active={}; if(!w.done)w.done={};
+  if(w.title!=='ferryman')w.title=null;
+  return w;
+}
+function wishLoadLocal(saved){
+  if(saved&&typeof saved==='object') Wish.local=saved;
+  wishEnsureLocal();
+}
+function wishState(){ // 联机账号用服务端，单机本地，访客 null
+  if(Net.connected) return Social.account?Wish.server:null;
+  return wishEnsureLocal();
+}
+function myTitle(){ const st=wishState(); return st?st.title||null:null; }
+function wishVisibleNow(){ const m=envGameTime().minutes;
+  return m>=WISH_FROM_MIN&&m<WISH_TO_MIN; }
+function wishIsDone(id){ const st=wishState();
+  return !!(st&&st.done&&(Array.isArray(st.done)?st.done.includes(id):st.done[id])); }
+function wishActiveStep(id){ const st=wishState();
+  return st&&st.active&&st.active[id]?st.active[id].step:null; }
+/* ---- 造型：半透明微光 + 纪念物常驻 ---- */
+function makeWishMesh(def){
+  const mesh=makeAvatar(def.body,def.cap);
+  mesh.traverse(o=>{ if(o.isMesh){ o.material=o.material.clone();
+    o.material.transparent=true; o.material.opacity=0.55;
+    if(o.material.emissive) o.material.emissive=new THREE.Color(0x8a743f);
+    o.castShadow=false; } });
+  const glow=new THREE.Sprite(new THREE.SpriteMaterial({
+    color:0xf3e5c3,transparent:true,opacity:0.28,depthWrite:false}));
+  glow.scale.set(2.6,3.4,1); glow.position.y=1.3; mesh.add(glow);
+  setNameplate(mesh,wt('w_'+def.id+'_name'),
+    {npc:true,wish:true,tagText:wt('wishTag')});
+  mesh.position.set(def.x,0,def.z); mesh.rotation.y=Math.PI;
+  mesh.visible=false;
+  scene.add(mesh);
+  return mesh;
+}
+function makeMemorialMesh(def){
+  const g=new THREE.Group();
+  const wood=new THREE.MeshLambertMaterial({color:0x8a5a33});
+  const darkWood=new THREE.MeshLambertMaterial({color:0x6b4423});
+  const box=(w,h,d,x,y,z,mat,rz)=>{ const m=new THREE.Mesh(
+    new THREE.BoxGeometry(w,h,d),mat||wood);
+    m.position.set(x,y,z); if(rz)m.rotation.z=rz; m.castShadow=true; g.add(m);
+    return m; };
+  if(def.memorial==='chair'){ // 小椅子
+    box(0.62,0.07,0.55,0,0.46,0);
+    for(const [lx,lz] of [[-0.26,-0.22],[0.26,-0.22],[-0.26,0.22],[0.26,0.22]])
+      box(0.07,0.46,0.07,lx,0.23,lz,darkWood);
+    box(0.62,0.5,0.06,0,0.82,-0.26);
+    box(0.5,0.09,0.04,0,0.98,-0.26,darkWood);
+  }else if(def.memorial==='rod'){ // 钓竿靠岸 + 小板凳
+    const rod=new THREE.Mesh(new THREE.CylinderGeometry(0.015,0.03,2.6,6),darkWood);
+    rod.position.set(0.3,1.05,0.3); rod.rotation.z=0.5; rod.rotation.x=0.35;
+    rod.castShadow=true; g.add(rod);
+    box(0.55,0.07,0.4,-0.35,0.34,0);
+    for(const [lx,lz] of [[-0.55,-0.15],[-0.15,-0.15],[-0.55,0.15],[-0.15,0.15]])
+      box(0.06,0.34,0.06,lx,0.17,lz,darkWood);
+  }else{ // 旧书放在小凳上
+    box(0.55,0.07,0.42,0,0.4,0);
+    for(const [lx,lz] of [[-0.22,-0.16],[0.22,-0.16],[-0.22,0.16],[0.22,0.16]])
+      box(0.06,0.4,0.06,lx,0.2,lz,darkWood);
+    const book=box(0.42,0.09,0.3,0,0.49,0,
+      new THREE.MeshLambertMaterial({color:0x7a4a3a}));
+    book.rotation.y=0.4;
+    const pages=box(0.38,0.05,0.26,0,0.52,0,
+      new THREE.MeshLambertMaterial({color:0xf2ead8}));
+    pages.rotation.y=0.4;
+  }
+  g.position.set(def.x+0.9,0,def.z+0.6);
+  scene.add(g);
+  return g;
+}
+for(const def of WISH_DEFS){
+  Wish.meshes.set(def.id,makeWishMesh(def));
+  Wish.memorials.set(def.id,makeMemorialMesh(def));
+}
+function nearestWish(range){ // 可见且未送别的心愿 NPC，或纪念物痕迹
+  let best=null,bd=range*range;
+  for(const def of WISH_DEFS){
+    const d=dist2(P.x,P.z,def.x,def.z);
+    if(d<bd){ bd=d; best={def,x:def.x,z:def.z,
+      visible:wishVisibleNow()&&!wishIsDone(def.id),done:wishIsDone(def.id)}; }
+  }
+  return best;
+}
+function wishStepTarget(def,step){
+  const st=def.steps[step]; if(!st) return null;
+  const o=st.obj;
+  if(o.type==='visit') return {x:o.x,z:o.z,r:o.r||8};
+  if(o.type==='talk'){ const pos=npcPosAtClient(NPC_BY_ID.get(o.npc));
+    return {x:pos.x,z:pos.z,r:10}; }
+  return null;
+}
+function wishStepReady(def,step){ // deliver 类是否备齐（展示用）
+  const st=def.steps[step]; if(!st) return true;
+  const o=st.obj;
+  if(o.type==='deliver') return itemOwned(o.item)>=o.qty;
+  if(o.type==='deliver_any_fish') return totalFish()>=o.qty;
+  return false;
+}
+/* ---- 送别演出：光点升起（克制，约 60 点 3 秒） ---- */
+function playFarewell(def){
+  const n=60,pos=new Float32Array(n*3),vel=[];
+  for(let i=0;i<n;i++){
+    pos[i*3]=def.x+(Math.random()-0.5)*1.2;
+    pos[i*3+1]=Math.random()*1.8;
+    pos[i*3+2]=def.z+(Math.random()-0.5)*1.2;
+    vel.push({x:(Math.random()-0.5)*0.25,y:0.7+Math.random()*0.7,
+      z:(Math.random()-0.5)*0.25});
+  }
+  const geo=new THREE.BufferGeometry();
+  geo.setAttribute('position',new THREE.BufferAttribute(pos,3));
+  const pts=new THREE.Points(geo,new THREE.PointsMaterial({
+    color:0xf7e8c3,size:0.14,transparent:true,opacity:0.95,depthWrite:false}));
+  scene.add(pts);
+  Wish.particles.push({pts,vel,t:0});
+  const mesh=Wish.meshes.get(def.id);
+  if(mesh) mesh.visible=false;
+}
+function updateWishParticles(dt){
+  for(let i=Wish.particles.length-1;i>=0;i--){
+    const p=Wish.particles[i]; p.t+=dt;
+    const attr=p.pts.geometry.getAttribute('position');
+    for(let j=0;j<p.vel.length;j++){
+      attr.array[j*3]+=p.vel[j].x*dt;
+      attr.array[j*3+1]+=p.vel[j].y*dt;
+      attr.array[j*3+2]+=p.vel[j].z*dt;
+    }
+    attr.needsUpdate=true;
+    p.pts.material.opacity=Math.max(0,0.95*(1-p.t/3));
+    if(p.t>=3){ scene.remove(p.pts);
+      p.pts.geometry.dispose(); p.pts.material.dispose();
+      Wish.particles.splice(i,1); }
+  }
+}
+/* ---- 每帧更新：可见性/面向玩家/单机 visit 推进 ---- */
+function updateWishes(dt){
+  const visible=wishVisibleNow();
+  for(const def of WISH_DEFS){
+    const mesh=Wish.meshes.get(def.id); if(!mesh) continue;
+    const show=visible&&!wishIsDone(def.id);
+    mesh.visible=show;
+    if(show){
+      const d=Math.hypot(P.x-def.x,P.z-def.z);
+      if(started&&d<7) mesh.rotation.y=Math.atan2(P.x-def.x,P.z-def.z);
+      mesh.position.y=Math.sin(Date.now()/900+def.x)*0.04; // 微微浮动
+      const plate=mesh.userData.nameplate;
+      if(plate){ const op=nameplateOpacity(d);
+        plate.visible=op>0; plate.material.opacity=op; }
+    }
+  }
+  updateWishParticles(dt);
+  Wish.timer+=dt;
+  if(Wish.timer>0.3){ Wish.timer=0;
+    if(started&&!Net.connected){ // 单机 visit/talk 到达自动推进
+      const w=wishEnsureLocal(); let changed=false;
+      for(const [wid,st] of Object.entries(w.active)){
+        const def=WISH_BY_ID.get(wid); if(!def) continue;
+        const tp=wishStepTarget(def,st.step); if(!tp) continue;
+        if(Math.hypot(P.x-tp.x,P.z-tp.z)<=tp.r){
+          st.step+=1; changed=true;
+          toast(st.step>=def.steps.length?wt('wishFarewellReady')
+            :wt('wishStepDone')); Sound.ui();
+        }
+      }
+      if(changed){ saveGame(); refreshWishUi(); }
+    }
+  }
+}
+/* ---- 接取/推进/告别（联机发服务端，单机本地同规则） ---- */
+function wishAccept(id){
+  const def=WISH_BY_ID.get(id); if(!def) return;
+  if(Net.connected){
+    if(!Social.account){ toast(wt('wishNeedAccount')); return; }
+    Net.send({type:'wish_accept',wishId:id}); return;
+  }
+  const w=wishEnsureLocal();
+  if(w.done[id]||w.active[id]) return;
+  if(!wishVisibleNow()){ toast(wt('wishNotVisible')); return; }
+  if(Math.hypot(P.x-def.x,P.z-def.z)>10){ toast(wt('wishTooFar')); return; }
+  w.active[id]={step:0,acceptedAt:Date.now()};
+  toast(wt('wishAccepted').replace('{name}',wt('w_'+id+'_name')));
+  Sound.ui(); saveGame(); refreshWishUi();
+}
+function wishAdvance(id){
+  const def=WISH_BY_ID.get(id); if(!def) return;
+  if(Net.connected){
+    if(!Social.account){ toast(wt('wishNeedAccount')); return; }
+    Net.send({type:'wish_advance',wishId:id}); return;
+  }
+  const w=wishEnsureLocal(); const st=w.active[id];
+  if(!st) return;
+  if(!wishVisibleNow()){ toast(wt('wishNotVisible')); return; }
+  if(Math.hypot(P.x-def.x,P.z-def.z)>10){ toast(wt('wishTooFar')); return; }
+  if(st.step>=def.steps.length){ // 告别
+    delete w.active[id]; w.done[id]=Date.now();
+    const first=w.title!=='ferryman'; w.title='ferryman';
+    playFarewell(def); Sound.ui();
+    Wish.dialogMode='farewell'; renderWishDialog();
+    if(first) setTimeout(()=>toast(wt('wishTitleGot')),1200);
+    saveGame(); refreshWishUi(); renderMyId(); refreshSelfNameplate();
+    return;
+  }
+  const o=def.steps[st.step].obj;
+  if(o.type==='deliver'||o.type==='deliver_any_fish'){
+    if(!wishStepReady(def,st.step)){ toast(wt('wishNotReady')); return; }
+    if(o.type==='deliver') addOwned(o.item,-o.qty);
+    else{ let left=o.qty;
+      for(const f of FISH_SPECIES){ const take=Math.min(left,inventory.fish[f.id]|0);
+        inventory.fish[f.id]-=take; left-=take; if(!left)break; } }
+    st.step+=1; Sound.ui();
+    toast(st.step>=def.steps.length?wt('wishFarewellReady'):wt('wishStepDone'));
+    updateHudCounts(); renderBackpack(); saveGame(); refreshWishUi();
+    return;
+  }
+  toast(wt('wishNotReady'));
+}
+/* ---- 心愿对话（NPC 本人 / 纪念物痕迹 / 告别） ---- */
+function openWishDialog(id,mode){
+  Wish.dialogWish=id; Wish.dialogMode=mode||'talk';
+  $('wishDialog').style.display='flex';
+  if(document.pointerLockElement) document.exitPointerLock();
+  Sound.ui(); renderWishDialog();
+}
+function closeWishDialog(){
+  Wish.dialogWish=null; Wish.dialogMode=null;
+  $('wishDialog').style.display='none';
+}
+function renderWishDialog(){
+  const id=Wish.dialogWish; if(!id) return;
+  const def=WISH_BY_ID.get(id);
+  const done=wishIsDone(id), step=wishActiveStep(id);
+  const mode=Wish.dialogMode;
+  $('wishName').textContent='🕯 '+wt('w_'+id+'_name');
+  $('wishRole').textContent=wt('w_'+id+'_role')+' · '+wt('wishTag');
+  let line;
+  if(mode==='farewell'||(done&&mode!=='trace')) line=wt('w_'+id+'_farewell');
+  else if(done) line=wt('w_'+id+'_inscription');
+  else if(mode==='trace'||!wishVisibleNow())
+    line=wt('w_'+id+'_inscription')+'\n'+wt('wishNotVisible');
+  else if(step===null) line=wt('w_'+id+'_intro');
+  else if(step>=def.steps.length) line=wt('w_'+id+'_line2');
+  else line=wt('w_'+id+'_line'+(step%2+1))+'\n'+
+    wt('wishStep').replace('{n}',step+1)+'：'+wt('w_'+id+'_step'+(step+1));
+  $('wishLine').textContent=line;
+  const box=$('wishActions'); box.innerHTML='';
+  const btn=(label,cls,fn,disabled)=>{ const b=document.createElement('button');
+    b.className='act '+(cls||''); b.textContent=label; b.disabled=!!disabled;
+    b.onclick=()=>{ Sound.ui(); fn(); }; box.appendChild(b); };
+  if(mode==='farewell'||done||mode==='trace'||!wishVisibleNow()) return;
+  if(Net.connected&&!Social.account){
+    const d=document.createElement('div'); d.textContent=wt('wishNeedAccount');
+    box.appendChild(d); return;
+  }
+  if(step===null) btn(wt('wishAccept'),'',()=>wishAccept(id));
+  else if(step>=def.steps.length)
+    btn(wt('wishFarewellBtn'),'',()=>wishAdvance(id));
+  else{
+    const o=def.steps[step].obj;
+    if(o.type==='deliver'||o.type==='deliver_any_fish')
+      btn(wt('wishAdvance'),'',()=>wishAdvance(id),!wishStepReady(def,step));
+    else{ const d=document.createElement('div');
+      d.textContent=wt('w_'+id+'_step'+(step+1)); box.appendChild(d); }
+  }
+}
+$('wishClose').onclick=()=>closeWishDialog();
+/* ---- 心愿册（任务面板页签） ---- */
+function wishRowEl(def){
+  const row=document.createElement('div'); row.className='qRow';
+  const done=wishIsDone(def.id), step=wishActiveStep(def.id);
+  const title=document.createElement('div');
+  title.textContent='🕯 '+wt('w_'+def.id+'_name')+' · '+wt('w_'+def.id+'_role')+
+    (done?' · ✓ '+wt('wishDone')
+      :step!==null?' · '+wt('wishProgress')+' '+
+        Math.min(step,3)+'/3':'');
+  row.appendChild(title);
+  const desc=document.createElement('div'); desc.className='qDesc';
+  desc.textContent=done?wt('w_'+def.id+'_story')+' '+wt('w_'+def.id+'_inscription')
+    :step!==null?(step>=def.steps.length?wt('wishFarewellReady')
+      :wt('wishStep').replace('{n}',step+1)+'：'+
+        wt('w_'+def.id+'_step'+(step+1)))
+    :wt('wishNotStarted');
+  row.appendChild(desc);
+  return row;
+}
+function renderWishBook(){
+  const list=$('wishList'); if(!list) return;
+  list.innerHTML='';
+  const hint=document.createElement('div'); hint.className='qDesc';
+  hint.textContent=wt('wishBookHint')+
+    (myTitle()?' · '+wt('wishTitle'):'');
+  list.appendChild(hint);
+  if(Net.connected&&!Social.account){
+    const d=document.createElement('div'); d.textContent=wt('wishNeedAccount');
+    list.appendChild(d);
+  }
+  for(const def of WISH_DEFS) list.appendChild(wishRowEl(def));
+}
+function setQuestTab(tab){
+  Wish.tab=tab;
+  $('tabQuests').classList.toggle('on',tab==='quests');
+  $('tabWishes').classList.toggle('on',tab==='wishes');
+  $('questList').style.display=tab==='quests'?'':'none';
+  $('wishList').style.display=tab==='wishes'?'':'none';
+  $('t-questTitle').textContent=tab==='wishes'
+    ?'📖 '+wt('wishBook'):'📜 '+qt('quests');
+  if(tab==='wishes') renderWishBook(); else renderQuestPanel();
+}
+$('tabQuests').onclick=()=>{ Sound.ui(); setQuestTab('quests'); };
+$('tabWishes').onclick=()=>{ Sound.ui(); setQuestTab('wishes'); };
+function refreshWishUi(){
+  $('tabQuests').textContent='📜 '+qt('quests');
+  $('tabWishes').textContent='📖 '+wt('wishBook');
+  const gb=$('gmResetWishesBtn'); if(gb) gb.textContent=wt('gmResetWishes');
+  for(const def of WISH_DEFS){ const mesh=Wish.meshes.get(def.id);
+    if(mesh) setNameplate(mesh,wt('w_'+def.id+'_name'),
+      {npc:true,wish:true,tagText:wt('wishTag')}); }
+  if(Wish.tab==='wishes') renderWishBook();
+  if(Wish.dialogWish) renderWishDialog();
+  renderQuestTracker();
+}
+function wishTrackerLine(){ // 追踪条心愿行（无进行中返回 null）
+  const st=wishState(); if(!st||!st.active) return null;
+  const id=Object.keys(st.active)[0]; if(!id) return null;
+  const def=WISH_BY_ID.get(id); if(!def) return null;
+  const step=st.active[id].step;
+  const tp=step>=def.steps.length?{x:def.x,z:def.z}
+    :(wishStepTarget(def,step)||{x:def.x,z:def.z});
+  const d=Math.round(Math.hypot(P.x-tp.x,P.z-tp.z));
+  return '🕯 '+wt('w_'+id+'_name')+'：'+
+    (step>=def.steps.length?wt('wishFarewellBtn')
+      :wt('w_'+id+'_step'+(step+1)))+' · '+d+'m';
+}
+/* ---- 联机快照/消息 ---- */
+function applyWishSnapshot(msg){
+  Wish.server=msg.wishes||null;
+  refreshWishUi(); renderMyId(); refreshSelfNameplate();
+}
+function wishOnDisconnect(){ Wish.server=null; wishEnsureLocal();
+  refreshWishUi(); renderMyId(); refreshSelfNameplate(); }
+function handleWishMessage(msg){
+  switch(msg.type){
+    case 'wish_state':
+      Wish.server=msg.wishes||null; refreshWishUi();
+      renderMyId(); refreshSelfNameplate(); return true;
+    case 'wish_result':{
+      const def=WISH_BY_ID.get(msg.wishId);
+      if(msg.action==='accept')
+        toast(wt('wishAccepted').replace('{name}',wt('w_'+msg.wishId+'_name')));
+      else if(msg.action==='step')
+        toast(msg.farewellReady?wt('wishFarewellReady'):wt('wishStepDone'));
+      else if(msg.action==='farewell'&&def){
+        playFarewell(def); Sound.ui();
+        if(Wish.dialogWish===msg.wishId){
+          Wish.dialogMode='farewell'; renderWishDialog(); }
+        if(msg.firstTitle) setTimeout(()=>toast(wt('wishTitleGot')),1200);
+      }
+      refreshWishUi(); renderMyId(); refreshSelfNameplate(); return true; }
+    case 'wish_rejected':
+      toast(msg.reason==='need_account'?wt('wishNeedAccount'):
+        msg.reason==='not_visible'?wt('wishNotVisible'):
+        msg.reason==='too_far'?wt('wishTooFar'):
+        msg.reason==='not_ready'?wt('wishNotReady'):
+        wt('wishFail').replace('{r}',String(msg.reason||'')));
+      refreshWishUi(); return true;
+    case 'player_title':{
+      const r=Net.remotes.get(msg.id);
+      if(r){ r.title=msg.title||null; refreshRemoteNameplate(r); }
+      return true; }
+  }
+  return false;
+}
+
+
 /* ============ 进入游戏 ============ */
 let started=false, playerName='';
 function saveGame(){
@@ -5722,7 +6355,7 @@ function saveGame(){
       bikes:bikes.map(b=>({id:b.id,x:b.x,z:b.z,heading:b.heading})),trees,markers,audio:{...audioSettings},
       land:{plotId:Land.local.plotId,expiresAt:Land.local.expiresAt,
         buildings:Land.local.buildings},
-      quests:Quest.local,saved_at:Date.now()}));
+      quests:Quest.local,wishes:Wish.local,saved_at:Date.now()}));
     $('saveState').textContent=I18N[lang].saved+' '+new Date().toLocaleTimeString();
   }catch(e){}
 }
@@ -5800,6 +6433,7 @@ function start(skipConnect){
       refreshAllPlots();
     }
     if(SAVE.quests) questLoadLocal(SAVE.quests); // 六期单机任务恢复
+    if(SAVE.wishes) wishLoadLocal(SAVE.wishes); // 心愿单机恢复
     updateHudCounts(); renderBackpack(); renderMyId(); refreshSelfNameplate();
     if(SAVE.nodes) for(const n of nodes){ const t=SAVE.nodes[n.id]; if(!t) continue;
       if(t.respawn_at&&Date.now()<t.respawn_at){ n.state='gone'; n.remaining=0; n.respawn_at=t.respawn_at; }
@@ -5814,7 +6448,8 @@ function start(skipConnect){
     trunks.instanceMatrix.needsUpdate=canopies.instanceMatrix.needsUpdate=true;
     toast(I18N[lang].restored);
   }
-  questEnsureLocal(); renderQuestTracker(); // 六期：单机自动接主线第一环
+  questEnsureLocal(); wishEnsureLocal(); refreshWishUi();
+  renderQuestTracker(); // 六期：单机自动接主线第一环
   saveGame();
   if(!skipConnect) Net.maybeConnect();
   if(!isTouchDevice) setTimeout(()=>toast(I18N[lang].clickLook),600);
@@ -5875,6 +6510,7 @@ function animate(){
   Net.tick(dt);
   updateLand(dt);
   updateNpcs(dt); // 六期 NPC 巡逻/面向玩家/追踪条
+  if(typeof updateWishes==='function') updateWishes(dt); // 心愿可见性/送别粒子
   for(const b of bikes) if(!(P.riding&&B===b)){
     b.mesh.position.set(b.x,0,b.z); b.mesh.rotation.set(0,b.heading,0);
   }
@@ -5942,8 +6578,14 @@ function animate(){
     }
     else if(P.riding) msg=I18N[lang].bikeOff+' · '+I18N[lang].speed+' '+Math.abs(B.speed*3.6).toFixed(0)+' km/h';
     else if(fishing) msg=fishing.phase==='bite'?I18N[lang].bite:I18N[lang].waitBite;
+    else if(typeof nearestWish==='function'&&nearestWish(3.6)&&
+        nearestWish(3.6).visible)
+      msg=wt('wishTalk').replace('{name}',
+        wt('w_'+nearestWish(3.6).def.id+'_name'));
     else if(nearestNpc(3.6)) msg=qt('questTalk').replace('{name}',
       qt('npc_'+nearestNpc(3.6).def.id+'_name'));
+    else if(typeof nearestWish==='function'&&nearestWish(3.6))
+      msg=wt('wishTraceHint');
     else if(nearestAnimal(2.6)){ const an=nearestAnimal(2.6).animal;
       const feed=(an.def.kind==='dog'||an.def.kind==='cat')&&totalFishCount()>0;
       msg=et(feed?'animalFeedHint':'animalHint')
@@ -5983,6 +6625,7 @@ window.__maodou={resources,nodes,houses,colliders,inventory,player:P,bikes,Sound
   landPlotState,canBuildPlot,buildTarget,tryPlaceBuilding,tryDemolishBuilding,
   Quest,NPCS,QUEST_DEFS,npcPosAtClient,nearestNpc,openNpcDialog,toggleQuestPanel,
   questProgressClient,questTrackerTarget,
+  Wish,WISH_DEFS,wishVisibleNow,wishState,myTitle,openWishDialog,setQuestTab,
   Env,applyEnvSnapshot,envGameTime,gameTimeAtClient,Animals,ANIMAL_DEFS,
   animalPosAt,nearestAnimal,petAnimal,updateEnv};
 console.log('[毛豆村] 骨架要素',features.length,'道路',roads.length,'民房生成',houses.length,

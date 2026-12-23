@@ -368,7 +368,9 @@ function actBtns(p) { // p: {username, playerId, isGuest}
     h += '<button data-act="ban" data-u="' + u + '">封禁</button>' +
       '<button data-act="coins" data-u="' + u + '">发豆币</button>' +
       '<button data-act="item" data-u="' + u + '">发物资</button>' +
-      '<button data-act="quests" data-u="' + u + '">重置任务</button>';
+      '<button data-act="quests" data-u="' + u + '">重置任务</button>' +
+      '<button data-act="wishes" data-u="' + u + '">重置心愿</button>' +
+      '<button data-act="wishes" data-u="' + u + '">重置心愿</button>';
   }
   if (p.playerId) h += '<button data-act="msg" data-pid="' + pid +
     '" data-name="' + esc(p.name) + '">私聊</button>';
@@ -409,6 +411,7 @@ function renderAccounts() {
       '<button data-act="coins" data-u="' + u + '">发豆币</button>' +
       '<button data-act="item" data-u="' + u + '">发物资</button>' +
       '<button data-act="quests" data-u="' + u + '">重置任务</button>' +
+      '<button data-act="wishes" data-u="' + u + '">重置心愿</button>' +
       '</td></tr>';
   }).join('') || '<tr><td colspan="8" class="mut">暂无账号</td></tr>';
 }
@@ -519,6 +522,9 @@ document.addEventListener('click', e => {
   else if (act === 'quests') openModal('重置任务 ' + u,
     '<p>清空该玩家全部任务进度并重新接主线第一环，确定？</p>',
     () => send({ type:'gm_reset_quests', username:u }), '重置', true);
+  else if (act === 'wishes') openModal('重置心愿 ' + u,
+    '<p>清空该玩家心愿进度与「送行人」称号，确定？</p>',
+    () => send({ type:'gm_reset_wishes', username:u }), '重置', true);
   else if (act === 'msg') openModal('私聊「' + b.dataset.name + '」',
     '<label>内容（对方聊天框以 [GM] 开头显示）</label>' +
     '<textarea id="fText" rows="3" maxlength="200"></textarea>',

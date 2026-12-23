@@ -1,4 +1,4 @@
-// 毛豆村 · 联机服务端（一至七期：采集/公交/社交/经济/租地盖房/NPC任务/昼夜天气，零依赖，Node >= 18）
+// 毛豆村 · 联机服务端（一至七期+心愿任务v1：采集/公交/社交/经济/租地盖房/NPC任务/昼夜天气/心愿送别，零依赖，Node >= 18）
 // 手写 RFC6455 WebSocket（握手/帧编解码/分片/ping-pong/close），不装任何包，
 // 方便直接拷到云服务器 `node server.mjs` 运行。
 //
@@ -19,7 +19,7 @@ import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
 const WS_GUID = '258EAFA5-E914-47DA-95CA-C5AB0DC85B11';
-const SERVER_VERSION = '2026-12-23.7'; // 与游戏 BUILD_VERSION 对齐（GM 总览展示）
+const SERVER_VERSION = '2026-12-23.8'; // 与游戏 BUILD_VERSION 对齐（GM 总览展示）
 const BOUND = 990;                 // 核心区坐标钳制（米）
 const CHOP_RANGE = 6;              // 砍树距离校验（客户端 3.4，放宽容忍延迟）
 const MOUNT_RANGE = 6;             // 上车距离校验（客户端 3.2）
@@ -260,6 +260,35 @@ const QUESTS = [
 ];
 const QUEST_BY_ID = new Map(QUESTS.map(q=>[q.id,q]));
 const MAIN_CHAIN = QUESTS.filter(q=>q.kind==='main').map(q=>q.id);
+/* ================= 心愿任务 v1：还没走的人 =================
+   《灵魂旅途》式情感主线：3 位虚构心愿 NPC，黄昏 17:00~20:00 游戏时间出现，
+   其余时间只留纪念物痕迹。每人 3 步小事（收集/跑腿/互动，复用任务目标类型），
+   做完回其身边告别送别；送别后对该玩家不再出现，纪念物常驻。
+   奖励不是豆币：故事+纪念物+称号「送行人」(title='ferryman')。
+   状态存账号 a.wishes={active:{wid:{step,acceptedAt}},done:{wid:ts},title}。
+   访客可看不可接（need_account）。不提真实逝者，蔡奶奶彩蛋不在本期。 */
+export const WISH_WINDOW = { fromMin: 17 * 60, toMin: 20 * 60 }; // 黄昏出现时段
+export const WISH_NPCS = [
+  { id:'carpenter', x:24, z:26, memorial:'chair', steps:[
+    { obj:{type:'deliver',item:'wood',qty:3} },        // 修风筝骨架要细木条
+    { obj:{type:'talk',npc:'chief'} },                 // 问村长孩子们在哪放风筝
+    { obj:{type:'visit',x:0,z:0,r:8} } ] },            // 村口空地把风筝交出去
+  { id:'river_elder', x:428, z:528, memorial:'rod', steps:[
+    { obj:{type:'deliver_any_fish',qty:1} },           // 最后钓一条浍河的鱼
+    { obj:{type:'talk',npc:'fisher'} },                // 把钓竿的心意传给赵渔翁
+    { obj:{type:'visit',x:455,z:552,r:10} } ] },       // 河边看一次日落
+  { id:'teacher', x:-28, z:22, memorial:'book', steps:[
+    { obj:{type:'deliver',item:'wood',qty:2} },        // 木板夹住散页的旧书
+    { obj:{type:'visit',x:-8,z:-6,r:8} },              // 去收购站取包书的纸
+    { obj:{type:'visit',x:5,z:7,r:10} } ] },           // 村口听孩子读一段书
+];
+const WISH_BY_ID = new Map(WISH_NPCS.map(w=>[w.id,w]));
+const WISH_RANGE = 10; // 接取/交付/告别距心愿 NPC 上限（米）
+export function wishVisibleAt(now = Date.now(), dayMs = DAY_MS_DEFAULT, dayOffsetMs = 0) {
+  const m = gameTimeAt(now, dayMs, dayOffsetMs).minutes;
+  return m >= WISH_WINDOW.fromMin && m < WISH_WINDOW.toMin;
+}
+
 function shanghaiDayKey(now = Date.now()) {
   // Asia/Shanghai 自然日（UTC+8，无夏令时）
   return new Date(now + 8 * 3600 * 1000).toISOString().slice(0, 10);
@@ -562,6 +591,7 @@ function publicPlayer(p) {
   return { id: p.id, uid: p.uid ?? null, name: p.name, username: p.username || null,
            x: p.x, z: p.z, heading: p.heading,
            bikeId: p.bikeId, busId: p.busId || null, teamId: p.teamId || null,
+           title: p.title || null, // 心愿称号（送行人），无则 null
            tools: toolsSummary(p) };
 }
 function publicResource(r) {
@@ -638,6 +668,7 @@ export function createGameServer({ log = console.log, busSpeed = 13, busDwellMs 
     return { active: { [MAIN_CHAIN[0]]: { acceptedAt: Date.now(), counters: {}, visited: false } },
              done: {}, dailyDone: {}, dailyKey: dailyKeyNow() };
   }
+  function freshWishState() { return { active: {}, done: {}, title: null }; }
   function dailyKeyNow(now = Date.now()) {
     return dailyResetMs > 0 ? 'ms:' + Math.floor(now / dailyResetMs) : shanghaiDayKey(now);
   }
@@ -704,6 +735,8 @@ export function createGameServer({ log = console.log, busSpeed = 13, busDwellMs 
         if (typeof a.renameUsed !== 'boolean') { a.renameUsed = false; migrated = true; } // 体验包：老账号补一次免费改名
         if (!a.quests || typeof a.quests !== 'object') { // 六期：老账号补任务状态并自动接主线第一环
           a.quests = freshQuestState(); migrated = true; }
+        if (!a.wishes || typeof a.wishes !== 'object') { // 心愿v1：老账号补心愿状态
+          a.wishes = freshWishState(); migrated = true; }
         const tools = sanitizeTools(a.inventory.tools);
         if (JSON.stringify(a.inventory.tools) !== JSON.stringify(tools)) {
           a.inventory.tools = tools; migrated = true;
@@ -933,6 +966,7 @@ export function createGameServer({ log = console.log, busSpeed = 13, busDwellMs 
         friends: [], friendRequestsIn: [], teamId: null, sessions: [], bannedUntil: 0,
         renameUsed: false, // 每账号一次免费改名（新老账号一致）
         quests: freshQuestState(), // 六期：自动接主线第一环
+        wishes: freshWishState(), // 心愿v1
         coins: COIN_START };
       world.accounts.set(un, a);
       saveDataNow();
@@ -985,6 +1019,7 @@ export function createGameServer({ log = console.log, busSpeed = 13, busDwellMs 
       fish: sanitizeCounts(inv0 ? inv0.fish : msg.fish, FISH_SPECIES.map(f => f.id)),
       ores: sanitizeCounts(inv0 ? inv0.ores : msg.ores, Object.keys(ORE_HP)),
       coins: account ? (account.coins | 0) : 0, // 豆币只认服务端账号，访客无钱包
+      title: account ? (ensureWishes(account).title || null) : null, // 心愿称号
       chatTokens: CHAT_BURST, chatRefillAt: Date.now(),
       fishing: null,      // {spotId, biteAt, windowEnd}
       lastChopAt: 0,
@@ -1023,6 +1058,8 @@ export function createGameServer({ log = console.log, busSpeed = 13, busDwellMs 
       npcs: NPCS, // 六期 NPC 清单（巡逻确定性函数，客户端同公式推算）
       env: envSnapshot(), // 七期昼夜/天气（旧客户端忽略）
       quests: account ? questStateMsg(player).quests : null, // 任务状态（访客 null）
+      wishNpcs: WISH_NPCS, // 心愿 NPC 清单（访客可看）
+      wishes: account ? wishStateMsg(player).wishes : null, // 心愿状态（访客 null）
       x: player.x, z: player.z, heading: player.heading, // 账号玩家以服务端位置为准
     });
     if (account) { // 通知好友/队友我上线了
@@ -1063,6 +1100,7 @@ export function createGameServer({ log = console.log, busSpeed = 13, busDwellMs 
       if (b) { b.x = nx; b.z = nz; b.heading = player.heading; }
     }
     questOnMove(player); // 六期：visit/talk 到达判距
+    wishOnMove(player); // 心愿：visit/talk 步骤到达自动推进
     dirtyMoves.set(player.id, {
       type: 'player_move', id: player.id, uid: player.uid ?? null,
       x: player.x, z: player.z, tools: toolsSummary(player),
@@ -2174,6 +2212,121 @@ export function createGameServer({ log = console.log, busSpeed = 13, busDwellMs 
     return reject('unknown_action');
   }
 
+  /* ---- 心愿任务 v1（服务端权威；访客 need_account） ----
+     步骤目标复用任务类型；deliver 类回心愿 NPC 身边交付推进，
+     visit/talk 类到达自动推进（wishOnMove）；3 步做完后 step=3 为告别，
+     黄昏时段在 NPC 身边 wish_advance 完成送别：记 done、发称号、
+     广播 player_title。送别后对该玩家不再出现（客户端据 done 隐藏）。 */
+  function ensureWishes(a) {
+    if (!a.wishes || typeof a.wishes !== 'object') a.wishes = freshWishState();
+    const w = a.wishes;
+    if (!w.active || typeof w.active !== 'object') w.active = {};
+    if (!w.done || typeof w.done !== 'object') w.done = {};
+    if (w.title !== 'ferryman') w.title = null;
+    for (const id of Object.keys(w.active)) // 清理未知/坏数据
+      if (!WISH_BY_ID.has(id) || !Number.isInteger(w.active[id].step) ||
+          w.active[id].step < 0 || w.active[id].step > 3) delete w.active[id];
+    for (const id of Object.keys(w.done)) if (!WISH_BY_ID.has(id)) delete w.done[id];
+    return w;
+  }
+  function wishStateMsg(player) {
+    const a = accountOf(player);
+    if (!a) return { type:'wish_state', wishes:null, wishNpcs:WISH_NPCS };
+    const w = ensureWishes(a);
+    return { type:'wish_state', wishNpcs:WISH_NPCS,
+      wishes:{ active:w.active, done:Object.keys(w.done), title:w.title } };
+  }
+  function pushWishState(player) { if (player) player.conn.send(wishStateMsg(player)); }
+  function wishStepTarget(def, step) { // visit/talk 目标点，其余 null
+    const st = def.steps[step]; if (!st) return null;
+    const o = st.obj;
+    if (o.type === 'visit') return { x:o.x, z:o.z, r:o.r || 8 };
+    if (o.type === 'talk') {
+      const npc = NPC_BY_ID.get(o.npc); if (!npc) return null;
+      const pos = npcPosAt(npc, Date.now(), dayMs, world.env.dayOffsetMs);
+      return { x:pos.x, z:pos.z, r:QUEST_NPC_RANGE };
+    }
+    return null;
+  }
+  function wishOnMove(player) { // visit/talk 步骤到达自动推进并推送
+    const a = accountOf(player); if (!a) return;
+    const w = ensureWishes(a);
+    for (const [wid, st] of Object.entries(w.active)) {
+      const def = WISH_BY_ID.get(wid); if (!def) continue;
+      const tp = wishStepTarget(def, st.step); if (!tp) continue;
+      if (Math.hypot(player.x - tp.x, player.z - tp.z) <= tp.r) {
+        st.step += 1; saveDataNow();
+        player.conn.send({ type:'wish_result', action:'step', wishId:wid,
+          step:st.step, farewellReady: st.step >= def.steps.length });
+        pushWishState(player);
+      }
+    }
+  }
+  function handleWish(player, msg) {
+    const reject = reason => player.conn.send(
+      { type:'wish_rejected', action:msg.type, wishId:msg.wishId || null, reason });
+    const a = accountOf(player);
+    if (!a) return reject('need_account'); // 访客可看，不可接
+    const w = ensureWishes(a);
+    if (msg.type === 'wish_list') return pushWishState(player);
+    const def = WISH_BY_ID.get(String(msg.wishId || ''));
+    if (!def) return reject('unknown_wish');
+    const near = Math.hypot(player.x - def.x, player.z - def.z) <= WISH_RANGE;
+    const visible = wishVisibleAt(Date.now(), dayMs, world.env.dayOffsetMs);
+    if (msg.type === 'wish_accept') {
+      if (w.done[def.id]) return reject('already_done'); // 已送别，不再出现
+      if (w.active[def.id]) return reject('already_active');
+      if (!visible) return reject('not_visible'); // 只在黄昏出现
+      if (!near) return reject('too_far');
+      w.active[def.id] = { step:0, acceptedAt:Date.now() };
+      saveDataNow();
+      player.conn.send({ type:'wish_result', action:'accept', wishId:def.id, step:0 });
+      return pushWishState(player);
+    }
+    if (msg.type === 'wish_advance') {
+      const st = w.active[def.id];
+      if (!st) return reject(w.done[def.id] ? 'already_done' : 'not_active');
+      if (!visible) return reject('not_visible');
+      if (!near) return reject('too_far');
+      if (st.step >= def.steps.length) { // 告别送别
+        delete w.active[def.id];
+        w.done[def.id] = Date.now();
+        const firstTitle = w.title !== 'ferryman';
+        w.title = 'ferryman'; player.title = 'ferryman';
+        saveDataNow();
+        if (firstTitle) broadcast({ type:'player_title', id:player.id,
+          title:'ferryman' }, player.id);
+        player.conn.send({ type:'wish_result', action:'farewell', wishId:def.id,
+          title:'ferryman', firstTitle });
+        log(`[maodou] ${player.usernameLower} 送别心愿 ${def.id}`);
+        return pushWishState(player);
+      }
+      const o = def.steps[st.step].obj;
+      if (o.type === 'deliver' || o.type === 'deliver_any_fish') {
+        // 交付复检并扣除（与任务交付同规则：任意鱼先扣常见鱼）
+        if (o.type === 'deliver') {
+          if (itemCount(player, o.item) < o.qty) return reject('not_ready');
+          addItemTo(player, o.item, -o.qty);
+        } else {
+          let left = o.qty;
+          for (const f of FISH_SPECIES) {
+            const take = Math.min(left, player.fish[f.id] | 0);
+            player.fish[f.id] -= take; left -= take;
+            if (!left) break;
+          }
+          if (left > 0) return reject('not_ready');
+        }
+        st.step += 1;
+        pushInventory(player); persistPlayer(player); saveDataNow();
+        player.conn.send({ type:'wish_result', action:'step', wishId:def.id,
+          step:st.step, farewellReady: st.step >= def.steps.length });
+        return pushWishState(player);
+      }
+      return reject('not_ready'); // visit/talk 步骤靠到达自动推进
+    }
+    return reject('unknown_action');
+  }
+
   /* ---- GM 后台（名单只认环境变量 MAODOU_GM_USERS，访客/非GM一律 not_gm） ----
      审计落盘 data.gmAudit（封顶 500）；封禁复用现有 bannedUntil 机制；
      MAODOU_ADMIN_TOKEN 接口（handleAdmin）保留不变。 */
@@ -2446,6 +2599,19 @@ export function createGameServer({ log = console.log, busSpeed = 13, busDwellMs 
       return result('reset_quests', true, `quests reset for ${target.username}`,
         { username: target.username, uid: target.uid ?? null });
     }
+    if (msg.type === 'gm_reset_wishes') {
+      const toUn = String(msg.username || '').toLowerCase();
+      const target = world.accounts.get(toUn);
+      if (!target) return result('reset_wishes', false, 'no_such_user');
+      target.wishes = freshWishState(); // 清心愿进度与称号（方便测试）
+      auditGM(player, 'reset_wishes', target.username, 'wishes reset');
+      const on = onlineByUsername.get(toUn);
+      if (on) { on.title = null; pushWishState(on);
+        broadcast({ type:'player_title', id:on.id, title:null }, on.id); }
+      saveDataNow();
+      return result('reset_wishes', true, `wishes reset for ${target.username}`,
+        { username: target.username, uid: target.uid ?? null });
+    }
     if (msg.type === 'gm_set_weather') {
       const weather = String(msg.weather || '');
       if (!WEATHER_TYPES.includes(weather))
@@ -2516,6 +2682,8 @@ export function createGameServer({ log = console.log, busSpeed = 13, busDwellMs 
       case 'market_cancel': handleMarket(player, msg); break;
       case 'quest_list': case 'quest_accept': case 'quest_turnin':
       case 'quest_abandon': handleQuest(player, msg); break;
+      case 'wish_list': case 'wish_accept': case 'wish_advance':
+        handleWish(player, msg); break;
       case 'ping': conn.send({ type: 'pong', t: msg.t }); break;
     }
   }
