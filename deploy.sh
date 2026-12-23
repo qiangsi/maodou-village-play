@@ -16,6 +16,10 @@ node -v
 
 echo "== 安装服务端到 /opt/maodou-village =="
 sudo mkdir -p /opt/maodou-village
+# 三期账号数据文件：systemd User=nobody 需可写（目录+文件 chown nobody，权限 600）
+sudo touch /opt/maodou-village/maodou-data.json
+sudo chown nobody:nogroup /opt/maodou-village /opt/maodou-village/maodou-data.json 2>/dev/null || sudo chown nobody /opt/maodou-village /opt/maodou-village/maodou-data.json
+sudo chmod 700 /opt/maodou-village; sudo chmod 600 /opt/maodou-village/maodou-data.json
 sudo cp "$(dirname "$0")/server.mjs" /opt/maodou-village/server.mjs
 
 sudo tee /etc/systemd/system/maodou-village.service >/dev/null <<UNIT
@@ -25,6 +29,7 @@ After=network.target
 [Service]
 ExecStart=$(command -v node) /opt/maodou-village/server.mjs
 Environment=PORT=8765
+Environment=MAODOU_DATA=/opt/maodou-village/maodou-data.json
 Restart=always
 RestartSec=3
 User=nobody

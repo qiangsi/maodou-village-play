@@ -64,8 +64,8 @@
   #joyKnob{position:absolute;left:50%;top:50%;width:56px;height:56px;border-radius:50%;
     background:rgba(232,163,61,.9);border:2px solid rgba(255,255,255,.85);transform:translate(-50%,-50%)}
   #touchBtns{position:fixed;right:18px;bottom:22px;z-index:7;display:grid;
-    grid-template-columns:repeat(2,64px);gap:12px}
-  #touchBtns button{width:64px;height:64px;border-radius:50%;border:2px solid rgba(255,255,255,.7);
+    grid-template-columns:repeat(3,60px);gap:10px}
+  #touchBtns button{width:60px;height:60px;border-radius:50%;border:2px solid rgba(255,255,255,.7);
     background:rgba(20,32,24,.62);color:#fff;font-size:26px;cursor:pointer;touch-action:none}
   #touchBtns button:active{background:rgba(232,163,61,.9)}
   #btnGather{width:76px!important;height:76px!important;font-size:32px!important}
@@ -77,6 +77,45 @@
   #rotate button{display:block;margin:14px auto 0;padding:12px 30px;border:none;border-radius:10px;
     background:#e8a33d;color:#fff;font-size:16px;cursor:pointer}
   #rotate button.ghost{background:transparent;border:1px solid rgba(255,255,255,.6)}
+
+  /* 三期社交：账号登录 + 聊天/好友/组队面板 */
+  #acctBox{margin-top:14px;border-top:1px solid rgba(255,255,255,.25);padding-top:12px}
+  #acctBox input{display:block;margin:7px auto;width:220px;padding:8px 12px;border-radius:8px;border:none;font-size:15px;text-align:center;box-sizing:border-box}
+  #acctBox .acctBtns{display:flex;gap:8px;justify-content:center;margin-top:9px}
+  #acctBox .acctBtns button{padding:9px 26px;border:none;border-radius:8px;background:#2e7d4f;color:#fff;font-size:15px;cursor:pointer}
+  #acctBox .acctBtns button.alt{background:#3a7bd5}
+  #acctHint{font-size:12px;opacity:.85;margin:8px 0 0}
+  #socialBtn{cursor:pointer;text-decoration:underline}
+  #social{position:fixed;right:14px;bottom:14px;z-index:9;width:min(380px,94vw);max-height:min(72vh,640px);
+    display:none;flex-direction:column;box-sizing:border-box}
+  #social .tabs{display:flex;gap:6px;margin-bottom:8px}
+  #social .tabs button{flex:1;padding:7px 0;border:1px solid rgba(255,255,255,.4);border-radius:8px;
+    background:transparent;color:#fff;cursor:pointer;font-size:14px}
+  #social .tabs button.on{background:#e8a33d;border-color:#e8a33d}
+  #social .pane{display:none;flex-direction:column;min-height:0;flex:1}
+  #social .pane.on{display:flex}
+  #chatMsgs{flex:1;overflow-y:auto;min-height:140px;font-size:14px;line-height:1.55;padding-right:4px}
+  #chatMsgs .ch{opacity:.75;font-size:12px}
+  #chatMsgs .me{color:#ffe9a8}
+  #chatBar{display:flex;gap:6px;margin-top:8px}
+  #chatInput{flex:1;padding:9px 10px;border-radius:8px;border:none;font-size:15px;min-width:0}
+  #chatBar button,#social .act{padding:8px 14px;border:none;border-radius:8px;background:#e8a33d;color:#fff;cursor:pointer;font-size:14px}
+  #social .act{padding:3px 10px;font-size:12px;margin-left:5px}
+  #social .act.alt{background:#3a7bd5}#social .act.danger{background:#c23b2e}
+  #chanBar{display:flex;gap:5px;margin-bottom:7px;flex-wrap:wrap}
+  #chanBar button{padding:4px 12px;border:1px solid rgba(255,255,255,.4);border-radius:12px;background:transparent;color:#fff;cursor:pointer;font-size:13px}
+  #chanBar button.on{background:#2e7d4f;border-color:#2e7d4f}
+  #social .list{overflow-y:auto;font-size:14px;line-height:1.9;min-height:60px}
+  #social .searchRow{display:flex;gap:6px;margin-bottom:8px}
+  #social .searchRow input{flex:1;padding:8px 10px;border-radius:8px;border:none;font-size:14px;min-width:0}
+  #social h4{margin:10px 0 4px;font-size:14px;opacity:.9}
+  #inviteBanner{position:fixed;left:50%;top:12%;transform:translateX(-50%);z-index:11;display:none;text-align:center}
+  #inviteBanner button{margin:8px 5px 0;padding:8px 22px;border:none;border-radius:8px;background:#2e7d4f;color:#fff;cursor:pointer;font-size:15px}
+  #inviteBanner button.no{background:#c23b2e}
+  @media (max-width:820px){
+    #social{right:3vw;bottom:96px;width:94vw;max-height:58vh}
+    #acctBox input{width:min(220px,72vw)}
+  }
   @media (max-width:820px){
     #hud{left:8px;top:8px;padding:8px 10px;max-width:56vw}
     #hud .row{font-size:13px;line-height:1.55}
@@ -110,6 +149,15 @@
     <p id="t-sub">山西侯马 · 乔村（1:1 现实地图原型）</p>
     <input id="nick" maxlength="12" placeholder="昵称">
     <button id="enter">进入村子</button>
+    <div id="acctBox">
+      <input id="acctUser" maxlength="16" autocomplete="username" placeholder="账号">
+      <input id="acctPass" type="password" maxlength="64" autocomplete="current-password" placeholder="密码">
+      <div class="acctBtns">
+        <button id="acctLogin">账号登录</button>
+        <button id="acctRegister" class="alt">注册账号</button>
+      </div>
+      <p id="acctHint"></p>
+    </div>
     <p id="saveHint" style="display:none;opacity:.85;font-size:13px"></p>
     <div class="langbar" id="langLogin"></div>
   </div>
@@ -118,7 +166,7 @@
 <div id="hud" class="panel">
   <div class="row"><b id="hudName"></b> · <span id="hudPlace">乔村</span></div>
   <div class="row">🪵 <span id="t-wood">木材</span> × <b id="woodCount">0</b> · 🎣 <b id="fishCount">0</b> · ⛏ <b id="oreCount">0</b></div>
-  <div class="row"><span id="mapBtn">🗺 <span id="t-map">大地图 (M)</span></span> · <span id="bagBtn">🎒 <span id="t-bag">背包 (B)</span></span></div>
+  <div class="row"><span id="mapBtn">🗺 <span id="t-map">大地图 (M)</span></span> · <span id="bagBtn">🎒 <span id="t-bag">背包 (B)</span></span> · <span id="socialBtn">💬 <span id="t-social">社交</span></span></div>
   <div class="row" id="hudKeys" style="opacity:.85;font-size:13px"></div>
   <div class="row" id="netState" style="font-size:12px;opacity:.9"></div>
   <div class="row" style="font-size:12px;opacity:.85"><span id="saveState"></span> · <a href="#" id="resetSave" style="color:inherit"></a></div>
@@ -141,10 +189,41 @@
   <div id="markerPanel" class="panel"><h3 id="t-markers">我的标注</h3><p id="t-mapHint" style="font-size:13px;opacity:.85"></p><div id="markerList"></div></div>
 </div></div>
 <div id="backpack"><div class="box panel"><h3 id="t-backpack">🎒 背包</h3><div id="bagList"></div></div></div>
+<div id="social" class="panel">
+  <div class="tabs">
+    <button data-pane="chat" class="on" id="tab-chat">💬 聊天</button>
+    <button data-pane="friends" id="tab-friends">👥 好友</button>
+    <button data-pane="team" id="tab-team">🚩 组队</button>
+    <button id="socialClose" style="flex:0 0 42px">✕</button>
+  </div>
+  <div class="pane on" id="pane-chat">
+    <div id="chanBar">
+      <button data-chan="world" class="on" id="chan-world">世界</button>
+      <button data-chan="team" id="chan-team">队伍</button>
+      <button data-chan="friend" id="chan-friend">私聊</button>
+      <select id="dmTarget" style="display:none;border-radius:8px;border:none;padding:4px"></select>
+    </div>
+    <div id="chatMsgs"></div>
+    <div id="chatBar"><input id="chatInput" maxlength="200" placeholder="说点什么…"><button id="chatSend">发送</button></div>
+  </div>
+  <div class="pane" id="pane-friends">
+    <div class="searchRow"><input id="friendQuery" maxlength="16" placeholder="按用户名搜索"><button class="act" id="friendSearchBtn" style="margin:0;padding:8px 16px;font-size:14px">搜索</button></div>
+    <div class="list" id="friendResults"></div>
+    <h4 id="t-friendReqs">好友请求</h4><div class="list" id="friendReqList"></div>
+    <h4 id="t-friendList">我的好友</h4><div class="list" id="friendListEl"></div>
+  </div>
+  <div class="pane" id="pane-team">
+    <div id="teamInfo" class="list"></div>
+    <div class="searchRow" style="margin-top:8px"><input id="teamInviteUser" maxlength="16" placeholder="邀请好友（用户名）"><button class="act" id="teamInviteBtn" style="margin:0;padding:8px 16px;font-size:14px">邀请</button></div>
+    <div id="teamBtns"></div>
+  </div>
+</div>
+<div id="inviteBanner" class="panel"><div id="inviteText"></div>
+  <button id="inviteAccept">接受</button><button id="inviteDecline" class="no">拒绝</button></div>
 <div id="touchUI">
   <div id="joyBase"><div id="joyKnob"></div></div>
   <div id="touchBtns">
-    <button id="btnMap">🗺</button><button id="btnBag">🎒</button>
+    <button id="btnMap">🗺</button><button id="btnBag">🎒</button><button id="btnSocial">💬</button>
     <button id="btnBike">🚲</button><button id="btnGather">✋</button>
   </div>
 </div>
@@ -183,6 +262,7 @@ const I18N = {
     busRiding:'🚌 公交上 · 下一站 {stop} · 到站按 E 下车',busWaitNext:'行驶中，下一站 {stop} 才能下车',
     busStopHint:'🚌 {stop}站 · 下一班约 {s} 秒 · 票价 2 木头全程',busStopLabel:'公交站',
     busFare:'票价 2 木头 · 全程票',busRoute:'毛豆村公交',
+    social:'社交',chat:'聊天',friends:'好友',team:'组队',chanWorld:'世界',chanTeam:'队伍',chanFriend:'私聊',chatPh:'说点什么…',send:'发送',acctUser:'账号（3-16位）',acctPass:'密码（至少6位）',acctLogin:'账号登录',acctRegister:'注册账号',acctHint:'账号登录可云存背包/位置、加好友组队；上方按钮为访客进入',acctSoloHint:'单机模式只能访客进入；联机链接打开后可注册/登录账号',acctNeedFields:'请填账号和密码',acctOk:'登录成功，欢迎回来 {name}',acctRegistered:'注册成功，已登录',acctErr:'账号操作失败：{r}',sessionExpired:'登录已过期，已以访客进入',guestSocial:'访客只能世界聊天；注册账号后可加好友组队',chatTooFast:'发太快了，慢一点',chatNeedTeam:'先加入队伍才能队伍聊天',chatOffline:'对方不在线',friendSearchPh:'按用户名搜索',search:'搜索',friendReqs:'好友请求',friendList:'我的好友',addFriend:'加好友',accept:'接受',decline:'拒绝',online:'在线',offline:'离线',noFriends:'还没有好友，搜个用户名添加吧',friendReqSent:'好友请求已发送',friendAdded:'已成为好友',dm:'私聊',report:'举报',reportDone:'举报已提交',teamCreate:'创建队伍',teamInvitePh:'邀请好友（用户名）',invite:'邀请',teamLeave:'离队',teamDisband:'解散队伍',teamLeader:'队长',teamNone:'还没组队，创建一个再邀请好友吧',teamInviteText:'{name} 邀请你加入队伍',teamInviteSent:'组队邀请已发送',teamJoined:'已加入队伍',banned:'账号被封禁，已下线',nearbyInvite:'邀请附近玩家',
     stop_qiaocun:'乔村',stop_qiaocunbei:'乔村北社区',stop_xintian:'新田路口',
     stop_gongye:'工业区',stop_houhou:'侯后线',stop_huihe:'浍河边'},
   'zh-TW':{title:'毛豆村',sub:'山西侯馬 · 喬村（1:1 現實地圖原型）',nick:'暱稱',enter:'進入村子',wood:'木材',
@@ -200,6 +280,7 @@ const I18N = {
     busRiding:'🚌 公車上 · 下一站 {stop} · 到站按 E 下車',busWaitNext:'行駛中，下一站 {stop} 才能下車',
     busStopHint:'🚌 {stop}站 · 下一班約 {s} 秒 · 票價 2 木頭全程',busStopLabel:'公車站',
     busFare:'票價 2 木頭 · 全程票',busRoute:'毛豆村公車',
+    social:'社交',chat:'聊天',friends:'好友',team:'組隊',chanWorld:'世界',chanTeam:'隊伍',chanFriend:'私聊',chatPh:'說點什麼…',send:'發送',acctUser:'帳號（3-16位）',acctPass:'密碼（至少6位）',acctLogin:'帳號登入',acctRegister:'註冊帳號',acctHint:'帳號登入可雲存背包/位置、加好友組隊；上方按鈕為訪客進入',acctSoloHint:'單機模式只能訪客進入；聯機連結打開後可註冊/登入帳號',acctNeedFields:'請填帳號和密碼',acctOk:'登入成功，歡迎回來 {name}',acctRegistered:'註冊成功，已登入',acctErr:'帳號操作失敗：{r}',sessionExpired:'登入已過期，已以訪客進入',guestSocial:'訪客只能世界聊天；註冊帳號後可加好友組隊',chatTooFast:'發太快了，慢一點',chatNeedTeam:'先加入隊伍才能隊伍聊天',chatOffline:'對方不在線',friendSearchPh:'按使用者名稱搜尋',search:'搜尋',friendReqs:'好友請求',friendList:'我的好友',addFriend:'加好友',accept:'接受',decline:'拒絕',online:'在線',offline:'離線',noFriends:'還沒有好友，搜個使用者名稱新增吧',friendReqSent:'好友請求已發送',friendAdded:'已成為好友',dm:'私聊',report:'檢舉',reportDone:'檢舉已提交',teamCreate:'建立隊伍',teamInvitePh:'邀請好友（使用者名稱）',invite:'邀請',teamLeave:'離隊',teamDisband:'解散隊伍',teamLeader:'隊長',teamNone:'還沒組隊，建立一個再邀請好友吧',teamInviteText:'{name} 邀請你加入隊伍',teamInviteSent:'組隊邀請已發送',teamJoined:'已加入隊伍',banned:'帳號被封禁，已下線',nearbyInvite:'邀請附近玩家',
     stop_qiaocun:'喬村',stop_qiaocunbei:'喬村北社區',stop_xintian:'新田路口',
     stop_gongye:'工業區',stop_houhou:'侯後線',stop_huihe:'澮河邊'},
   'en':{title:'Maodou Village',sub:'Qiaocun, Houma, Shanxi (1:1 real-map prototype)',nick:'Nickname',enter:'Enter village',wood:'Wood',
@@ -218,6 +299,7 @@ const I18N = {
     busWaitNext:'Bus is moving — you can get off at {stop}',
     busStopHint:'🚌 {stop} stop · next bus in ~{s}s · fare 2 wood flat',busStopLabel:'Bus stop',
     busFare:'Fare 2 wood · flat fare',busRoute:'Maodou Village Bus',
+    social:'Social',chat:'Chat',friends:'Friends',team:'Team',chanWorld:'World',chanTeam:'Team',chanFriend:'DM',chatPh:'Say something…',send:'Send',acctUser:'Username (3-16)',acctPass:'Password (6+)',acctLogin:'Log in',acctRegister:'Register',acctHint:'Account saves backpack/position in cloud, friends & teams; button above = guest',acctSoloHint:'Solo mode is guest-only; open the online link to register/log in',acctNeedFields:'Enter username and password',acctOk:'Welcome back, {name}',acctRegistered:'Registered and logged in',acctErr:'Account error: {r}',sessionExpired:'Session expired — entered as guest',guestSocial:'Guests can only world-chat; register for friends & teams',chatTooFast:'Too fast — slow down',chatNeedTeam:'Join a team first',chatOffline:'They are offline',friendSearchPh:'Search by username',search:'Search',friendReqs:'Friend requests',friendList:'My friends',addFriend:'Add',accept:'Accept',decline:'Decline',online:'online',offline:'offline',noFriends:'No friends yet — search a username',friendReqSent:'Friend request sent',friendAdded:'You are now friends',dm:'DM',report:'Report',reportDone:'Report submitted',teamCreate:'Create team',teamInvitePh:'Invite friend (username)',invite:'Invite',teamLeave:'Leave team',teamDisband:'Disband',teamLeader:'Leader',teamNone:'No team yet — create one and invite friends',teamInviteText:'{name} invites you to their team',teamInviteSent:'Team invite sent',teamJoined:'Joined the team',banned:'Account banned — disconnected',nearbyInvite:'Invite nearby',
     stop_qiaocun:'Qiaocun',stop_qiaocunbei:'Qiaocun North',stop_xintian:'Xintian Road',
     stop_gongye:'Industrial Park',stop_houhou:'Houhou Line',stop_huihe:'Hui River'},
   'ja':{title:'毛豆村',sub:'山西省侯馬市・喬村（1:1 実地図プロトタイプ）',nick:'ニックネーム',enter:'村に入る',wood:'木材',
@@ -236,6 +318,7 @@ const I18N = {
     busWaitNext:'走行中。次の{stop}で降りられます',
     busStopHint:'🚌 {stop}バス停 · 次のバスまで約{s}秒 · 運賃 木材2均一',busStopLabel:'バス停',
     busFare:'運賃 木材2・均一',busRoute:'毛豆村バス',
+    social:'ソーシャル',chat:'チャット',friends:'友達',team:'チーム',chanWorld:'世界',chanTeam:'チーム',chanFriend:'DM',chatPh:'何か話そう…',send:'送信',acctUser:'ユーザー名（3-16）',acctPass:'パスワード（6文字以上）',acctLogin:'ログイン',acctRegister:'新規登録',acctHint:'アカウントでリュック/位置をクラウド保存、友達・チーム可。上はゲスト入村',acctSoloHint:'ソロはゲストのみ。オンラインリンクで登録/ログインできます',acctNeedFields:'ユーザー名とパスワードを入力',acctOk:'お帰りなさい、{name}',acctRegistered:'登録してログインしました',acctErr:'アカウントエラー：{r}',sessionExpired:'セッション期限切れ。ゲストで入村',guestSocial:'ゲストは世界チャットのみ。登録で友達・チーム可',chatTooFast:'速すぎます、少し待って',chatNeedTeam:'まずチームに参加を',chatOffline:'相手はオフライン',friendSearchPh:'ユーザー名で検索',search:'検索',friendReqs:'友達リクエスト',friendList:'マイフレンド',addFriend:'追加',accept:'承認',decline:'拒否',online:'オンライン',offline:'オフライン',noFriends:'まだ友達がいません。検索して追加',friendReqSent:'リクエスト送信済み',friendAdded:'友達になりました',dm:'DM',report:'通報',reportDone:'通報しました',teamCreate:'チーム作成',teamInvitePh:'友達を招待（ユーザー名）',invite:'招待',teamLeave:'脱退',teamDisband:'解散',teamLeader:'リーダー',teamNone:'まだチームなし。作成して招待しよう',teamInviteText:'{name} がチームに招待しています',teamInviteSent:'招待を送信',teamJoined:'チームに参加',banned:'アカウント停止。切断されました',nearbyInvite:'近くの人を招待',
     stop_qiaocun:'喬村',stop_qiaocunbei:'喬村北コミュニティ',stop_xintian:'新田路口',
     stop_gongye:'工業区',stop_houhou:'侯後線',stop_huihe:'澮河のほとり'}
 };
@@ -250,6 +333,19 @@ function applyLang(){
   $('t-wood').textContent=t.wood; $('hudPlace').textContent=t.place; $('hudKeys').textContent=t.keys;
   $('resetSave').textContent=t.reset; $('t-map').textContent=t.map;
   $('t-bag').textContent=t.bag; $('t-backpack').textContent=t.backpack;
+  $('t-social').textContent=t.social; $('tab-chat').textContent='💬 '+t.chat;
+  $('tab-friends').textContent='👥 '+t.friends; $('tab-team').textContent='🚩 '+t.team;
+  $('chan-world').textContent=t.chanWorld; $('chan-team').textContent=t.chanTeam;
+  $('chan-friend').textContent=t.chanFriend; $('chatInput').placeholder=t.chatPh;
+  $('chatSend').textContent=t.send; $('acctUser').placeholder=t.acctUser;
+  $('acctPass').placeholder=t.acctPass; $('acctLogin').textContent=t.acctLogin;
+  $('acctRegister').textContent=t.acctRegister;
+  $('acctHint').textContent=new URLSearchParams(location.search).get('server')?t.acctHint:t.acctSoloHint;
+  $('friendQuery').placeholder=t.friendSearchPh; $('friendSearchBtn').textContent=t.search;
+  $('t-friendReqs').textContent=t.friendReqs; $('t-friendList').textContent=t.friendList;
+  $('teamInviteUser').placeholder=t.teamInvitePh; $('teamInviteBtn').textContent=t.invite;
+  $('inviteAccept').textContent=t.accept; $('inviteDecline').textContent=t.decline;
+  try{ renderSocial(); }catch(e){ /* Social 未初始化时跳过 */ }
   $('t-rotateTitle').textContent=t.rotateTitle; $('t-rotateHint').textContent=t.rotateHint;
   $('rotateGo').textContent=t.rotateGo; $('rotateSkip').textContent=t.rotateSkip;
   if(document.body.classList.contains('touch')) $('hudKeys').textContent=t.keysTouch;
@@ -1251,6 +1347,7 @@ function updateNetHud(){
     }
   }
   function onMessage(msg){
+    if(handleSocialMessage(msg)) return;
     switch(msg.type){
       case 'welcome':{
         Net.myId=msg.playerId; Net.connected=true; Net.connecting=false;
@@ -1262,6 +1359,9 @@ function updateNetHud(){
         if(P.busId){ const b=myBus();
           if(!b||!b.passengers.includes(Net.myId)) P.busId=null; } // 单机乘车中途联机：下车回路边
         for(const pl of msg.players||[]) spawnRemote(pl);
+        if(msg.social&&msg.social.account&&isFinite(msg.x)){ P.x=msg.x; P.z=msg.z;
+          if(isFinite(msg.heading)) P.heading=msg.heading; }
+        applySocialSnapshot(msg.social);
         toast(I18N[lang].netOnline.replace('{n}',Net.remotes.size+1));
         updateNetHud(); saveGame();
         break;
@@ -1348,6 +1448,7 @@ function updateNetHud(){
     for(const b of bikes) if(!(P.riding&&B===b)) b.riderId=null;
     for(const bus of Bus.buses) bus.passengers=(P.busId===bus.id)?['me']:[];
     Bus.clockOffset=0; // 回退单机：公交按本地时钟继续跑
+    Social.account=null; Social.team=null; renderSocial();
     updateNetHud();
     if(started) toast(failed&&!wasOnline?I18N[lang].netFail:I18N[lang].netDropped);
     saveGame();
@@ -1358,16 +1459,24 @@ function updateNetHud(){
     Net.connecting=true; updateNetHud();
     try{ ws=new WebSocket(url); }catch(e){ fallbackToSolo(true); return; }
     ws.onopen=()=>{
-      Net.send({type:'hello',name:playerName,x:P.x,z:P.z,heading:P.heading,
-        wood:inventory.items.wood.count, fish:{...inventory.fish}, ores:{...inventory.ores},
-        resources:[
-          ...resources.map(r=>({id:r.id,type:'tree',x:Math.round(r.x*10)/10,z:Math.round(r.z*10)/10})),
-          ...nodes.map(n=>({id:n.id,type:n.type,kind:n.kind,x:Math.round(n.x*10)/10,z:Math.round(n.z*10)/10})),
-        ]});
+      if(Account.pending){ // 先注册/登录，auth_ok 后再 hello（auth_error 回退访客）
+        Net.send(Account.pending); return;
+      }
+      Net.sendHello();
     };
     ws.onmessage=e=>{ try{ onMessage(JSON.parse(e.data)); }catch(err){} };
     ws.onerror=()=>{ /* onclose 统一回退 */ };
     ws.onclose=()=>fallbackToSolo(true);
+  };
+  Net.sendHello=function(){
+    Account.sentToken=!!Account.token;
+    Net.send({type:'hello',name:playerName,token:Account.token||undefined,
+      x:P.x,z:P.z,heading:P.heading,
+      wood:inventory.items.wood.count, fish:{...inventory.fish}, ores:{...inventory.ores},
+      resources:[
+        ...resources.map(r=>({id:r.id,type:'tree',x:Math.round(r.x*10)/10,z:Math.round(r.z*10)/10})),
+        ...nodes.map(n=>({id:n.id,type:n.type,kind:n.kind,x:Math.round(n.x*10)/10,z:Math.round(n.z*10)/10})),
+      ]});
   };
   Net.tick=function(dt){
     // 远程玩家插值
@@ -1430,11 +1539,14 @@ function collide(px,pz,radius){
 
 /* ============ 输入 ============ */
 const keys={};
-addEventListener('keydown',e=>{ keys[e.code]=true;
+addEventListener('keydown',e=>{
+  if(e.target&&(e.target.tagName==='INPUT'||e.target.tagName==='SELECT'||e.target.tagName==='TEXTAREA')) return;
+  keys[e.code]=true;
   if(e.code==='KeyF') tryInteract();
   if(e.code==='KeyE') tryVehicle();
   if(e.code==='KeyM'&&started) toggleBigmap();
   if(e.code==='KeyB'&&started) toggleBackpack();
+  if(e.code==='KeyC'&&started) toggleSocial();
   if(e.code==='Escape'){ if(mapOpen) toggleBigmap(false); if(bagOpen) toggleBackpack(false); }
 });
 addEventListener('keyup',e=>keys[e.code]=false);
@@ -1493,6 +1605,7 @@ const joy={x:0,y:0,mag:0,active:false}; // x 右正，y 下正；mag 0~1，>0.85
   bind('btnBike',()=>{ if(started) tryVehicle(); });
   bind('btnMap',()=>{ if(started){ Sound.ui(); toggleBigmap(); } });
   bind('btnBag',()=>{ if(started){ Sound.ui(); toggleBackpack(); } });
+  bind('btnSocial',()=>{ if(started){ Sound.ui(); toggleSocial(); } });
 }
 /* 横屏：竖屏时引导遮罩；尝试全屏+方向锁定（需用户手势，失败静默） */
 let rotateDismissed=false;
@@ -1754,7 +1867,9 @@ function drawMinimap(){
   mm.fillStyle='#2b7cd3';
   for(const r of Net.remotes.values()){ const x=X(r.x),z=Z(r.z);
     if(x<-4||x>184||z<-4||z>184) continue;
-    mm.beginPath(); mm.arc(x,z,3.5,0,7); mm.fill(); }
+    mm.beginPath(); mm.arc(x,z,3.5,0,7); mm.fill();
+    if(Social.team&&r.username&&Social.team.members.some(m=>m.username===r.username)){
+      mm.strokeStyle='#2ecc71'; mm.lineWidth=2; mm.beginPath(); mm.arc(x,z,6,0,7); mm.stroke(); } }
   mm.save(); mm.translate(X(P.x),Z(P.z)); mm.rotate(Math.PI-P.heading);
   mm.fillStyle='#fff'; mm.strokeStyle='#333'; mm.beginPath();
   mm.moveTo(0,-6); mm.lineTo(4,5); mm.lineTo(-4,5); mm.closePath(); mm.fill(); mm.stroke(); mm.restore();
@@ -1861,7 +1976,10 @@ function drawBigmap(){
     g.lineWidth=1.6; g.strokeStyle='#fff'; g.stroke(); }
   label('🎣 钓鱼点 · ⛏ 矿点',180,700,'#2b5f9e');
   for(const r of Net.remotes.values()){ g.fillStyle='#2b7cd3'; g.beginPath();
-    g.arc(X(r.x),Z(r.z),dotR,0,7); g.fill(); g.lineWidth=2; g.strokeStyle='#fff'; g.stroke(); }
+    g.arc(X(r.x),Z(r.z),dotR,0,7); g.fill(); g.lineWidth=2; g.strokeStyle='#fff'; g.stroke();
+    if(Social.team&&r.username&&Social.team.members.some(m=>m.username===r.username)){
+      g.strokeStyle='#2ecc71'; g.lineWidth=3; g.beginPath(); g.arc(X(r.x),Z(r.z),dotR*1.7,0,7); g.stroke();
+      label('🚩 '+r.name,r.x,r.z-30/Math.sqrt(mapView.zoom),'#1e8449'); } }
   for(const m of markers){
     g.fillStyle='#e83e8c'; g.beginPath(); g.arc(X(m.x),Z(m.z),dotR*1.15,0,7); g.fill();
     g.lineWidth=2.5; g.strokeStyle='#fff'; g.stroke();
@@ -1938,6 +2056,209 @@ function renderMarkerList(){
 }
 
 
+
+/* ============ 三期社交：账号/聊天/好友/组队（联机才有，单机访客可玩） ============ */
+const ACCT_KEY='maodou-village-account-v1';
+const Account={token:null,username:null,pending:null,sentToken:false};
+try{ const savedAcct=JSON.parse(localStorage.getItem(ACCT_KEY)||'null');
+  if(savedAcct&&savedAcct.token){ Account.token=savedAcct.token; Account.username=savedAcct.username;
+    $('acctUser').value=savedAcct.username||''; } }catch(e){}
+const Social={account:null,friends:[],requestsIn:[],team:null,channel:'world',
+  dmTo:null,searchResults:[],pendingInvite:null,open:false};
+function saveAccountToken(){
+  try{ if(Account.token) localStorage.setItem(ACCT_KEY,
+      JSON.stringify({token:Account.token,username:Account.username}));
+    else localStorage.removeItem(ACCT_KEY); }catch(e){}
+}
+function socialEl(tag,text,cls){ const el=document.createElement(tag);
+  if(text!==undefined) el.textContent=text; if(cls) el.className=cls; return el; }
+function actBtn(label,cls,fn){ const b=socialEl('button',label,'act '+(cls||''));
+  b.onclick=()=>{ Sound.ui(); fn(); }; return b; }
+function renderSocial(){
+  const t=I18N[lang];
+  // 私聊目标下拉（好友列表）
+  const sel=$('dmTarget'); const cur=Social.dmTo;
+  sel.innerHTML='';
+  for(const f of Social.friends){ const o=document.createElement('option');
+    o.value=f.username; o.textContent=f.displayName+(f.online?' ●':' ○'); sel.appendChild(o); }
+  if(cur&&Social.friends.some(f=>f.username===cur)) sel.value=cur;
+  Social.dmTo=sel.value||null;
+  sel.style.display=Social.channel==='friend'?'':'none';
+  document.querySelectorAll('#chanBar button').forEach(b=>
+    b.classList.toggle('on',b.dataset.chan===Social.channel));
+  // 搜索结果
+  const res=$('friendResults'); res.innerHTML='';
+  for(const r of Social.searchResults){
+    const row=socialEl('div',`${r.displayName} @${r.username} · ${r.online?t.online:t.offline}`);
+    if(!r.isFriend) row.appendChild(actBtn(t.addFriend,'',()=>{
+      Net.send({type:'friend_request',username:r.username}); }));
+    res.appendChild(row);
+  }
+  // 好友请求
+  const req=$('friendReqList'); req.innerHTML='';
+  for(const r of Social.requestsIn){
+    const row=socialEl('div',`${r.displayName} @${r.username}`);
+    row.appendChild(actBtn(t.accept,'',()=>
+      Net.send({type:'friend_respond',username:r.username,accept:true})));
+    row.appendChild(actBtn(t.decline,'danger',()=>
+      Net.send({type:'friend_respond',username:r.username,accept:false})));
+    req.appendChild(row);
+  }
+  // 好友列表（在线状态+位置提示距离）
+  const fl=$('friendListEl'); fl.innerHTML='';
+  if(!Social.friends.length) fl.appendChild(socialEl('div',t.noFriends));
+  for(const f of Social.friends){
+    const dist=f.online&&f.x!==null?` · ${Math.round(Math.hypot(f.x-P.x,f.z-P.z))}m`:'';
+    const row=socialEl('div',`${f.online?'🟢':'⚪'} ${f.displayName} @${f.username}${dist}`);
+    row.appendChild(actBtn(t.dm,'alt',()=>{ Social.channel='friend'; Social.dmTo=f.username;
+      switchSocialPane('chat'); renderSocial(); $('chatInput').focus(); }));
+    if(Social.team) row.appendChild(actBtn(t.invite,'',()=>
+      Net.send({type:'team_invite',username:f.username})));
+    row.appendChild(actBtn(t.report,'danger',()=>
+      Net.send({type:'report',username:f.username,reason:'chat'})));
+    fl.appendChild(row);
+  }
+  // 队伍
+  const ti=$('teamInfo'); ti.innerHTML='';
+  const tb=$('teamBtns'); tb.innerHTML='';
+  if(!Social.team){
+    ti.appendChild(socialEl('div',Social.account?t.teamNone:t.guestSocial));
+    if(Social.account) tb.appendChild(actBtn(t.teamCreate,'',()=>
+      Net.send({type:'team_create'})));
+  }else{
+    for(const m of Social.team.members){
+      const dist=m.online&&m.x!==null?` · ${Math.round(Math.hypot(m.x-P.x,m.z-P.z))}m`:'';
+      ti.appendChild(socialEl('div',
+        `${m.online?'🟢':'⚪'} ${m.displayName} @${m.username}`+
+        `${m.username.toLowerCase()===Social.team.leader?' 👑'+t.teamLeader:''}${dist}`));
+    }
+    // 邀请附近玩家（30 米内账号玩家）
+    for(const r of Net.remotes.values()){
+      if(!r.username||Social.team.members.some(m=>m.username===r.username)) continue;
+      if(Math.hypot(r.x-P.x,r.z-P.z)>30) continue;
+      const row=socialEl('div',`${r.name} @${r.username}`);
+      row.appendChild(actBtn(t.nearbyInvite,'alt',()=>
+        Net.send({type:'team_invite',playerId:r.id})));
+      ti.appendChild(row);
+    }
+    tb.appendChild(actBtn(t.teamLeave,'danger',()=>Net.send({type:'team_leave'})));
+    if(Social.account&&Social.team.leader===Social.account.username.toLowerCase())
+      tb.appendChild(actBtn(t.teamDisband,'danger',()=>Net.send({type:'team_disband'})));
+  }
+}
+function switchSocialPane(pane){
+  document.querySelectorAll('#social .tabs button[data-pane]').forEach(b=>
+    b.classList.toggle('on',b.dataset.pane===pane));
+  document.querySelectorAll('#social .pane').forEach(el=>
+    el.classList.toggle('on',el.id==='pane-'+pane));
+}
+function toggleSocial(force){
+  Social.open=(force!==undefined)?force:!Social.open;
+  $('social').style.display=Social.open?'flex':'none';
+  if(Social.open){ if(document.pointerLockElement) document.exitPointerLock();
+    if(Net.connected&&Social.account) Net.send({type:'friend_list'});
+    renderSocial(); }
+}
+function appendChat(msg){
+  const t=I18N[lang];
+  const box=$('chatMsgs');
+  const chanLabel=msg.channel==='world'?t.chanWorld:msg.channel==='team'?t.chanTeam:t.chanFriend;
+  const line=socialEl('div');
+  line.appendChild(socialEl('span',`[${chanLabel}] `,'ch'));
+  const who=socialEl('b',msg.from.name+(msg.from.username?` @${msg.from.username}`:'')+'：');
+  if(msg.from.id===Net.myId) who.className='me';
+  line.appendChild(who);
+  line.appendChild(document.createTextNode(msg.text));
+  box.appendChild(line);
+  while(box.children.length>120) box.removeChild(box.firstChild);
+  box.scrollTop=box.scrollHeight;
+  if(!Social.open&&msg.from.id!==Net.myId)
+    toast(`💬 ${msg.from.name}：${msg.text.slice(0,24)}`);
+}
+function sendChat(){
+  const input=$('chatInput'); const text=input.value.trim(); if(!text) return;
+  if(!Net.connected){ toast(I18N[lang].netSolo); return; }
+  if(Social.channel!=='world'&&!Social.account){ toast(I18N[lang].guestSocial); return; }
+  if(Social.channel==='team'&&!Social.team){ toast(I18N[lang].chatNeedTeam); return; }
+  Net.send({type:'chat',channel:Social.channel,text,
+    to:Social.channel==='friend'?Social.dmTo:undefined});
+  input.value='';
+}
+document.querySelectorAll('#social .tabs button[data-pane]').forEach(b=>
+  b.onclick=()=>{ Sound.ui(); switchSocialPane(b.dataset.pane); renderSocial(); });
+$('socialClose').onclick=()=>toggleSocial(false);
+$('socialBtn').onclick=()=>{ Sound.ui(); toggleSocial(); };
+document.querySelectorAll('#chanBar button').forEach(b=>
+  b.onclick=()=>{ Social.channel=b.dataset.chan; renderSocial(); });
+$('dmTarget').onchange=e=>{ Social.dmTo=e.target.value; };
+$('chatSend').onclick=sendChat;
+$('chatInput').addEventListener('keydown',e=>{ if(e.key==='Enter') sendChat(); e.stopPropagation(); });
+$('friendSearchBtn').onclick=()=>{
+  if(!Social.account){ toast(I18N[lang].guestSocial); return; }
+  Net.send({type:'friend_search',query:$('friendQuery').value.trim()}); };
+$('friendQuery').addEventListener('keydown',e=>{ if(e.key==='Enter') $('friendSearchBtn').click(); e.stopPropagation(); });
+$('teamInviteBtn').onclick=()=>{
+  const u=$('teamInviteUser').value.trim(); if(!u) return;
+  Net.send({type:'team_invite',username:u}); $('teamInviteUser').value=''; };
+$('teamInviteUser').addEventListener('keydown',e=>{ if(e.key==='Enter') $('teamInviteBtn').click(); e.stopPropagation(); });
+$('inviteAccept').onclick=()=>{ $('inviteBanner').style.display='none';
+  if(Social.pendingInvite) Net.send({type:'team_respond',
+    teamId:Social.pendingInvite.teamId,accept:true}); Social.pendingInvite=null; };
+$('inviteDecline').onclick=()=>{ $('inviteBanner').style.display='none';
+  if(Social.pendingInvite) Net.send({type:'team_respond',
+    teamId:Social.pendingInvite.teamId,accept:false}); Social.pendingInvite=null; };
+function handleSocialMessage(msg){
+  const t=I18N[lang];
+  switch(msg.type){
+    case 'auth_ok':
+      Account.token=msg.token; Account.username=msg.account.username; saveAccountToken();
+      toast((msg.registered?t.acctRegistered:t.acctOk.replace('{name}',msg.account.displayName)));
+      if(Account.pending){ Account.pending=null; Net.sendHello(); }
+      return true;
+    case 'auth_error':
+      toast(t.acctErr.replace('{r}',msg.reason));
+      if(Account.pending){ Account.pending=null; Net.sendHello(); } // 回退访客进村，不卡死
+      return true;
+    case 'chat_msg': appendChat(msg); return true;
+    case 'chat_rejected':
+      toast(msg.reason==='too_fast'?t.chatTooFast:msg.reason==='offline'?t.chatOffline:
+        msg.reason==='no_team'?t.chatNeedTeam:t.guestSocial); return true;
+    case 'friend_state':
+      Social.friends=msg.friends||[]; Social.requestsIn=msg.requestsIn||[]; renderSocial();
+      return true;
+    case 'friend_search_result': Social.searchResults=msg.results||[]; renderSocial(); return true;
+    case 'friend_request_sent': toast(t.friendReqSent); return true;
+    case 'friend_rejected': toast(t.guestSocial); return true;
+    case 'team_state': {
+      const wasIn=!!Social.team;
+      Social.team=msg.team||null; renderSocial();
+      if(Social.team&&!wasIn) toast(t.teamJoined);
+      return true; }
+    case 'team_invite_received':
+      Social.pendingInvite=msg;
+      $('inviteText').textContent=t.teamInviteText.replace('{name}',msg.fromName||msg.from);
+      $('inviteBanner').style.display='block'; Sound.ui(); return true;
+    case 'team_invite_sent': toast(t.teamInviteSent); return true;
+    case 'team_rejected': case 'team_invite_declined': return true;
+    case 'report_ok': toast(t.reportDone); return true;
+    case 'banned': toast(t.banned); return true;
+  }
+  return false;
+}
+function applySocialSnapshot(social){
+  if(!social) return;
+  Social.account=social.account||null;
+  Social.friends=social.friends||[]; Social.requestsIn=social.requestsIn||[];
+  Social.team=social.team||null;
+  if(Social.account){
+    playerName=Social.account.displayName; $('hudName').textContent=playerName;
+  }else if(Account.sentToken){ // token 已失效/被封：清掉，下次访客
+    Account.token=null; saveAccountToken(); toast(I18N[lang].sessionExpired);
+  }
+  Account.sentToken=false;
+  renderSocial();
+}
+
 /* ============ 进入游戏 ============ */
 let started=false, playerName='';
 function saveGame(){
@@ -1965,6 +2286,19 @@ $('resetSave').onclick=e=>{ e.preventDefault();
   if(confirm(I18N[lang].reset+'?')){ localStorage.removeItem(SAVE_KEY); location.reload(); } };
 $('enter').onclick=start;
 $('nick').addEventListener('keydown',e=>{ if(e.key==='Enter') start(); });
+function startWithAccount(type){
+  const username=$('acctUser').value.trim(), password=$('acctPass').value;
+  if(!username||!password){ toast(I18N[lang].acctNeedFields); return; }
+  if(!new URLSearchParams(location.search).get('server')){
+    toast(I18N[lang].acctSoloHint); return; }
+  Account.pending={type,username,password,
+    displayName:$('nick').value.trim()||username};
+  $('acctPass').value=''; // 密码不留页面
+  start();
+}
+$('acctLogin').onclick=()=>startWithAccount('auth_login');
+$('acctRegister').onclick=()=>startWithAccount('auth_register');
+$('acctPass').addEventListener('keydown',e=>{ if(e.key==='Enter') startWithAccount('auth_login'); });
 function start(){
   if(started) return; started=true;
   playerName=$('nick').value.trim()||I18N[lang].guest;
@@ -2141,7 +2475,7 @@ animate();
 
 /* 调试/自检钩子 */
 window.__maodou={resources,nodes,houses,colliders,inventory,player:P,bikes,Sound,audioSettings,mapView,zoomMapAt,toggleBigmap,joy,Bus,BUS_STOPS,BUS_ROUTE,busStateAt,busEtaToStopMs,boardableBus,tryVehicle,start,get bike(){return B;},
-  get fishing(){return fishing;},Net,MAP_DATA};
+  get fishing(){return fishing;},Net,MAP_DATA,Social,Account,toggleSocial,sendChat};
 console.log('[毛豆村] 骨架要素',features.length,'道路',roads.length,'民房生成',houses.length,
   '树木资源点',resources.length,'钓鱼点',nodes.filter(n=>n.type==='fish').length,
   '矿点',nodes.filter(n=>n.type==='ore').length);

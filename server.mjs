@@ -1,4 +1,4 @@
-// 毛豆村 · 联机服务端（一期砍树/单车 + 二期钓鱼/挖矿 + 公交车，零依赖，Node >= 18）
+// 毛豆村 · 联机服务端（一期砍树/单车 + 二期钓鱼/挖矿 + 公交车 + 三期社交，零依赖，Node >= 18）
 // 手写 RFC6455 WebSocket（握手/帧编解码/分片/ping-pong/close），不装任何包，
 // 方便直接拷到云服务器 `node server.mjs` 运行。
 //
@@ -14,7 +14,9 @@
 // 只收到状态快照。若客户端版本不一致导致清单不同，以先到者为准（见 README 取舍）。
 import http from 'node:http';
 import crypto from 'node:crypto';
-import { pathToFileURL } from 'node:url';
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 
 const WS_GUID = '258EAFA5-E914-47DA-95CA-C5AB0DC85B11';
 const BOUND = 990;                 // 核心区坐标钳制（米）
@@ -53,6 +55,56 @@ const sanitizeCounts = (obj, keys) => {
     out[k] = obj && Number.isInteger(obj[k]) && obj[k] >= 0 && obj[k] <= 100000 ? obj[k] : 0;
   return out;
 };
+
+/* ================= 三期社交：账号/聊天/好友/组队 =================
+   账号密码 scrypt 哈希存储（禁止明文、禁止回传/打日志）；会话 token 只存哈希；
+   背包/位置/好友/队伍服务端权威并持久化到 JSON 文件（MAODOU_DATA）。
+   访客保留：不带 token 的 hello 照旧进村，但背包不云存、不能好友/组队/私聊。 */
+const TOKEN_TTL_MS = 7 * 24 * 3600 * 1000;      // 会话 token 7 天过期
+const AUTH_MAX_FAILS = 8;                        // 同 IP 10 分钟内登录/注册失败上限
+const AUTH_FAIL_WINDOW_MS = 10 * 60 * 1000;
+const CHAT_MAX_LEN = 200;
+const CHAT_BURST = 4;                            // 聊天令牌桶：突发 4 条
+const CHAT_REFILL_MS = 1500;                     // 每 1.5 秒回 1 个令牌，防刷屏
+const TEAM_MAX = 6;
+const INVITE_TTL_MS = 120000;
+// 基础敏感词表（可扩展：环境变量 MAODOU_BADWORDS 逗号分隔追加）；命中替换 ***，服务端为准
+const BADWORDS = ['傻逼','煞笔','操你','草泥马','妈的','他妈','去死','贱人','婊子','混蛋',
+  '赌博','博彩','裸聊','色情','代开发票','刷单','fuck','shit','bitch','porn','casino',
+  ...(process.env.MAODOU_BADWORDS || '').split(',').map(w => w.trim()).filter(Boolean)];
+function filterChat(text) {
+  let out = text;
+  for (const w of BADWORDS) {
+    if (!w) continue;
+    out = out.split(w).join('***');
+    const lw = w.toLowerCase();
+    if (lw !== w) { // 英文词不分大小写
+      let i = out.toLowerCase().indexOf(lw);
+      while (i >= 0) { out = out.slice(0, i) + '***' + out.slice(i + lw.length);
+        i = out.toLowerCase().indexOf(lw, i + 3); }
+    }
+  }
+  return out;
+}
+const USERNAME_RE = /^[\w\u4e00-\u9fff-]{3,16}$/u;
+const sha256hex = v => crypto.createHash('sha256').update(v).digest('hex');
+function scryptHash(password) {
+  return new Promise((resolve, reject) => {
+    const salt = crypto.randomBytes(16).toString('hex');
+    crypto.scrypt(password, salt, 64, (err, key) =>
+      err ? reject(err) : resolve({ salt, hash: key.toString('hex') }));
+  });
+}
+function scryptVerify(password, salt, expectedHex) {
+  return new Promise(resolve => {
+    crypto.scrypt(password, salt, 64, (err, key) => {
+      if (err) return resolve(false);
+      const exp = Buffer.from(expectedHex, 'hex');
+      resolve(exp.length === key.length && crypto.timingSafeEqual(exp, key));
+    });
+  });
+}
+
 const MOVE_TICK_MS = 100;          // 位置广播节流（10Hz 合并）
 const MAX_SPEED = 16;              // m/s，骑行上限 10.5 + 余量，防瞬移
 const MAX_PAYLOAD = 256 * 1024;    // 单帧上限，防滥用
@@ -274,12 +326,19 @@ export function createWorld() {
     buses: [],            // [{id, offsetMs, prevState, prevStop}]，位置由时间线推算
     busEpoch: Date.now(),
     nextPlayerSeq: 1,
+    accounts: new Map(),  // usernameLower -> account（持久化）
+    teams: new Map(),     // teamId -> {id,leader,members:[usernameLower]}（持久化）
+    reports: [],          // 举报记录（持久化，管理员处理）
+    teamInvites: new Map(), // usernameLower -> {teamId,from,exp}（内存）
+    nextAccountSeq: 1,
+    nextTeamSeq: 1,
   };
 }
 
 function publicPlayer(p) {
-  return { id: p.id, name: p.name, x: p.x, z: p.z, heading: p.heading,
-           bikeId: p.bikeId, busId: p.busId || null };
+  return { id: p.id, name: p.name, username: p.username || null,
+           x: p.x, z: p.z, heading: p.heading,
+           bikeId: p.bikeId, busId: p.busId || null, teamId: p.teamId || null };
 }
 function publicResource(r) {
   return { id: r.id, type: r.type, resource_type: r.type, kind: r.kind || null, remaining: r.remaining,
@@ -293,7 +352,11 @@ function publicBike(b) {
   return { id: b.id, x: b.x, z: b.z, heading: b.heading, riderId: b.riderId };
 }
 
-export function createGameServer({ log = console.log, busSpeed = 13, busDwellMs = 7000 } = {}) {
+export function createGameServer({ log = console.log, busSpeed = 13, busDwellMs = 7000,
+  dataFile = process.env.MAODOU_DATA ||
+    path.join(path.dirname(fileURLToPath(import.meta.url)), 'maodou-data.json'),
+  adminToken = process.env.MAODOU_ADMIN_TOKEN || '',
+  tokenTtlMs = TOKEN_TTL_MS } = {}) {
   const world = createWorld();
   const busTimeline = buildBusTimeline(busSpeed, busDwellMs);
   for (let i = 0; i < BUS_COUNT; i++)
@@ -316,6 +379,120 @@ export function createGameServer({ log = console.log, busSpeed = 13, busDwellMs 
     buses: world.buses.map(b => publicBus(b)) });
   const conns = new Set();
   let dirtyMoves = new Map(); // playerId -> 最新位置，tick 时合并广播
+
+  /* ---- 三期持久化：账号/队伍/举报落 JSON（原子写 tmp+rename，防抖） ---- */
+  let saveTimer = null, saveWarned = false;
+  function loadData() {
+    try {
+      const raw = fs.readFileSync(dataFile, 'utf8');
+      if (!raw.trim()) return; // 部署脚本预建的空文件
+      const d = JSON.parse(raw);
+      for (const a of Object.values(d.accounts || {})) {
+        a.sessions = (a.sessions || []).filter(s2 => s2.exp > Date.now());
+        world.accounts.set(a.username.toLowerCase(), a);
+        const n = parseInt(String(a.id).replace(/\D/g, ''), 10);
+        if (n >= world.nextAccountSeq) world.nextAccountSeq = n + 1;
+      }
+      for (const t of Object.values(d.teams || {})) {
+        world.teams.set(t.id, t);
+        const n = parseInt(String(t.id).replace(/\D/g, ''), 10);
+        if (n >= world.nextTeamSeq) world.nextTeamSeq = n + 1;
+      }
+      world.reports = Array.isArray(d.reports) ? d.reports.slice(-500) : [];
+      log(`[maodou] 已载入账号数据 ${world.accounts.size} 个账号（${dataFile}）`);
+    } catch (e) {
+      if (e.code !== 'ENOENT') log(`[maodou] 账号数据载入失败（${e.message}），以空数据启动`);
+    }
+  }
+  function saveDataNow() {
+    try {
+      const data = { v: 1,
+        accounts: Object.fromEntries(world.accounts),
+        teams: Object.fromEntries(world.teams),
+        reports: world.reports.slice(-500) };
+      const tmp = dataFile + '.tmp';
+      fs.writeFileSync(tmp, JSON.stringify(data), { mode: 0o600 });
+      fs.renameSync(tmp, dataFile);
+    } catch (e) {
+      if (!saveWarned) { saveWarned = true;
+        log(`[maodou] 警告：账号数据无法写入 ${dataFile}（${e.message}）。` +
+            '请检查目录权限（systemd User=nobody 需可写，见 server/README.md），本次运行账号仅存内存。'); }
+    }
+  }
+  function saveData() { // 防抖 800ms，避免每次记账都写盘
+    if (saveTimer) return;
+    saveTimer = setTimeout(() => { saveTimer = null; saveDataNow(); }, 800);
+    if (saveTimer.unref) saveTimer.unref();
+  }
+  loadData();
+  const onlineByUsername = new Map(); // usernameLower -> player
+  const authFails = new Map();        // ip -> [失败时间戳]
+  function authRateLimited(ip) {
+    const now = Date.now();
+    const arr = (authFails.get(ip) || []).filter(t => now - t < AUTH_FAIL_WINDOW_MS);
+    authFails.set(ip, arr);
+    return arr.length >= AUTH_MAX_FAILS;
+  }
+  function authFailed(ip) {
+    const arr = authFails.get(ip) || []; arr.push(Date.now()); authFails.set(ip, arr);
+  }
+  function accountOf(player) {
+    return player && player.usernameLower ? world.accounts.get(player.usernameLower) : null;
+  }
+  // 把在线账号玩家的背包/位置同步回账号并落盘（服务端权威记账的持久化出口）
+  function persistPlayer(player) {
+    const a = accountOf(player); if (!a) return;
+    a.inventory = publicInventory(player);
+    a.position = { x: Math.round(player.x * 10) / 10, z: Math.round(player.z * 10) / 10,
+                   heading: player.heading };
+    a.lastSeenAt = Date.now();
+    saveData();
+  }
+  function friendStateFor(a) {
+    const brief = un => {
+      const acc = world.accounts.get(un);
+      const on = onlineByUsername.get(un);
+      return { username: acc ? acc.username : un,
+        displayName: acc ? acc.displayName : un, online: !!on,
+        x: on ? Math.round(on.x) : null, z: on ? Math.round(on.z) : null };
+    };
+    return { type: 'friend_state',
+      friends: (a.friends || []).map(brief),
+      requestsIn: (a.friendRequestsIn || []).map(brief) };
+  }
+  function pushFriendState(usernameLower) {
+    const a = world.accounts.get(usernameLower);
+    const on = onlineByUsername.get(usernameLower);
+    if (a && on) on.conn.send(friendStateFor(a));
+  }
+  function teamStateFor(team) {
+    if (!team) return { type: 'team_state', team: null };
+    return { type: 'team_state', team: { id: team.id, leader: team.leader,
+      members: team.members.map(un => {
+        const acc = world.accounts.get(un);
+        const on = onlineByUsername.get(un);
+        return { username: acc ? acc.username : un,
+          displayName: acc ? acc.displayName : un, online: !!on,
+          x: on ? Math.round(on.x) : null, z: on ? Math.round(on.z) : null };
+      }) } };
+  }
+  function pushTeamState(team) {
+    if (!team) return;
+    const msg = teamStateFor(team);
+    for (const un of team.members) {
+      const on = onlineByUsername.get(un);
+      if (on) on.conn.send(msg);
+    }
+  }
+  function socialSnapshot(player) {
+    const a = accountOf(player);
+    if (!a) return { account: null, friends: [], requestsIn: [], team: null };
+    const fs2 = friendStateFor(a);
+    const team = a.teamId ? world.teams.get(a.teamId) : null;
+    return { account: { id: a.id, username: a.username, displayName: a.displayName },
+      friends: fs2.friends, requestsIn: fs2.requestsIn,
+      team: team ? teamStateFor(team).team : null };
+  }
 
   function broadcast(obj, exceptId = null) {
     for (const p of world.players.values())
@@ -357,21 +534,106 @@ export function createGameServer({ log = console.log, busSpeed = 13, busDwellMs 
     return adoptedTree;
   }
 
+
+  /* ---- 三期：注册/登录/token（密码只进 scrypt，永不回传/打日志） ---- */
+  function issueToken(a) {
+    const token = crypto.randomBytes(32).toString('hex');
+    a.sessions = (a.sessions || []).filter(s2 => s2.exp > Date.now());
+    a.sessions.push({ hash: sha256hex(token), exp: Date.now() + tokenTtlMs });
+    saveData();
+    return { token, expiresAt: Date.now() + tokenTtlMs };
+  }
+  function accountByToken(token) {
+    if (typeof token !== 'string' || token.length < 32) return null;
+    const h = sha256hex(token);
+    for (const a of world.accounts.values()) {
+      a.sessions = (a.sessions || []).filter(s2 => s2.exp > Date.now());
+      if (a.sessions.some(s2 => s2.hash === h)) return a;
+    }
+    return null;
+  }
+  function authOk(conn, a, extra = {}) {
+    conn.send({ type: 'auth_ok', ...issueToken(a),
+      account: { id: a.id, username: a.username, displayName: a.displayName,
+        inventory: a.inventory, position: a.position }, ...extra });
+  }
+  async function handleAuth(conn, msg) {
+    const ip = conn.remoteAddress || 'unknown';
+    const fail = reason => { authFailed(ip); conn.send({ type: 'auth_error', reason }); };
+    if (conn.player) return conn.send({ type: 'auth_error', reason: 'already_in_game' });
+    if (authRateLimited(ip)) return conn.send({ type: 'auth_error', reason: 'rate_limited' });
+    if (msg.type === 'auth_token') {
+      const a = accountByToken(msg.token);
+      if (!a) return fail('bad_token');
+      if (a.bannedUntil && a.bannedUntil > Date.now())
+        return conn.send({ type: 'auth_error', reason: 'banned', bannedUntil: a.bannedUntil });
+      conn.pendingAccount = a;
+      return authOk(conn, a, { viaToken: true });
+    }
+    const username = String(msg.username || '').trim();
+    const password = String(msg.password || '');
+    if (!USERNAME_RE.test(username)) return fail('bad_username');
+    if (password.length < 6 || password.length > 64) return fail('bad_password');
+    const un = username.toLowerCase();
+    if (msg.type === 'auth_register') {
+      if (world.accounts.has(un)) return fail('username_taken');
+      const { salt, hash } = await scryptHash(password);
+      if (world.accounts.has(un)) return fail('username_taken'); // 并发注册竞态
+      const a = { id: 'u' + (world.nextAccountSeq++), username,
+        displayName: String(msg.displayName || username).slice(0, 12) || username,
+        salt, hash, createdAt: Date.now(), lastSeenAt: Date.now(),
+        inventory: { wood: 0, fish: sanitizeCounts(null, FISH_SPECIES.map(f => f.id)),
+                     ores: sanitizeCounts(null, Object.keys(ORE_HP)) },
+        position: { x: 0, z: 0, heading: Math.PI },
+        friends: [], friendRequestsIn: [], teamId: null, sessions: [], bannedUntil: 0 };
+      world.accounts.set(un, a);
+      saveDataNow();
+      conn.pendingAccount = a;
+      log(`[maodou] 新账号注册 ${a.id}「${username}」`);
+      return authOk(conn, a, { registered: true });
+    }
+    // auth_login
+    const a = world.accounts.get(un);
+    if (!a) { await scryptVerify(password, '0'.repeat(32), '0'.repeat(128)); return fail('bad_credentials'); }
+    if (!(await scryptVerify(password, a.salt, a.hash))) return fail('bad_credentials');
+    if (a.bannedUntil && a.bannedUntil > Date.now())
+      return conn.send({ type: 'auth_error', reason: 'banned', bannedUntil: a.bannedUntil });
+    conn.pendingAccount = a;
+    return authOk(conn, a);
+  }
+
   function handleHello(conn, msg) {
     if (conn.player) return; // 重复 hello 忽略
-    const name = String(msg.name || '村民').slice(0, 12) || '村民';
+    // 三期：带有效 token（或刚 auth 成功）= 账号玩家，背包/位置以服务端账号为准，
+    // 忽略客户端上报的 wood/fish/ores（防伪造）；无 token = 访客，照旧采纳本地值。
+    const account = accountByToken(msg.token) || conn.pendingAccount || null;
+    if (account && onlineByUsername.has(account.username.toLowerCase())) {
+      conn.send({ type: 'auth_error', reason: 'already_online' });
+      conn.close(4001); return; // 同账号只许一处在线，防双开刷物资
+    }
+    const name = account ? account.displayName
+      : (String(msg.name || '村民').slice(0, 12) || '村民');
+    const inv0 = account ? account.inventory : null;
+    const pos0 = account && account.position ? account.position : null;
     const player = {
-      id: 'p' + (world.nextPlayerSeq++),
+      id: account ? account.id : 'p' + (world.nextPlayerSeq++), // 账号 player_id 稳定
       name,
-      x: finite(msg.x) ? clamp(msg.x, -BOUND, BOUND) : 0,
-      z: finite(msg.z) ? clamp(msg.z, -BOUND, BOUND) : 0,
-      heading: finite(msg.heading) ? msg.heading : Math.PI,
+      username: account ? account.username : null,
+      usernameLower: account ? account.username.toLowerCase() : null,
+      teamId: account ? (account.teamId || null) : null,
+      x: pos0 && finite(pos0.x) ? clamp(pos0.x, -BOUND, BOUND)
+         : finite(msg.x) ? clamp(msg.x, -BOUND, BOUND) : 0,
+      z: pos0 && finite(pos0.z) ? clamp(pos0.z, -BOUND, BOUND)
+         : finite(msg.z) ? clamp(msg.z, -BOUND, BOUND) : 0,
+      heading: pos0 && finite(pos0.heading) ? pos0.heading
+         : finite(msg.heading) ? msg.heading : Math.PI,
       bikeId: null,
       busId: null,
-      // 一期访客模式：起始木材采纳客户端本地存档值，之后增减以服务端记账为准
-      wood: Number.isInteger(msg.wood) && msg.wood >= 0 && msg.wood <= 100000 ? msg.wood : 0,
-      fish: sanitizeCounts(msg.fish, FISH_SPECIES.map(f => f.id)),
-      ores: sanitizeCounts(msg.ores, Object.keys(ORE_HP)),
+      wood: inv0 ? (inv0.wood | 0)
+        : Number.isInteger(msg.wood) && msg.wood >= 0 && msg.wood <= 100000 ? msg.wood : 0,
+      fish: sanitizeCounts(inv0 ? inv0.fish : msg.fish, FISH_SPECIES.map(f => f.id)),
+      ores: sanitizeCounts(inv0 ? inv0.ores : msg.ores, Object.keys(ORE_HP)),
+      chatTokens: CHAT_BURST, chatRefillAt: Date.now(),
       fishing: null,      // {spotId, biteAt, windowEnd}
       lastChopAt: 0,
       lastMineAt: 0,
@@ -381,6 +643,7 @@ export function createGameServer({ log = console.log, busSpeed = 13, busDwellMs 
     };
     conn.player = player;
     world.players.set(player.id, player);
+    if (player.usernameLower) onlineByUsername.set(player.usernameLower, player);
     const adopted = adoptManifest(msg.resources);
     const all = world.resources ? [...world.resources.values()] : [];
     conn.send({
@@ -395,7 +658,14 @@ export function createGameServer({ log = console.log, busSpeed = 13, busDwellMs 
       busEpoch: world.busEpoch, fareWood: BUS_FARE_WOOD,
       busStops: BUS_STOPS.map(([id, key, x, z]) => ({ id, key, x, z })),
       buses: world.buses.map(b => publicBus(b)),
+      // 三期社交快照（旧客户端忽略）：账号/好友/队伍；访客 account=null
+      social: socialSnapshot(player),
+      x: player.x, z: player.z, heading: player.heading, // 账号玩家以服务端位置为准
     });
+    if (account) { // 通知好友/队友我上线了
+      for (const un of account.friends || []) pushFriendState(un);
+      if (player.teamId) pushTeamState(world.teams.get(player.teamId));
+    }
     broadcast({ type: 'player_join', player: publicPlayer(player) }, player.id);
     log(`[maodou] ${player.id}「${name}」加入，在线 ${world.players.size}`);
   }
@@ -607,8 +877,226 @@ export function createGameServer({ log = console.log, busSpeed = 13, busDwellMs 
     log(`[maodou] ${player.id}「${player.name}」在 ${BUS_STOPS[stopIndex][1]} 站下车`);
   }
 
+
+  /* ---- 三期：世界聊天（world/team/friend 私聊，服务端过滤+限速） ---- */
+  function handleChat(player, msg) {
+    const reject = reason => player.conn.send({ type: 'chat_rejected', reason });
+    const a = accountOf(player);
+    if (a && a.bannedUntil && a.bannedUntil > Date.now()) return reject('banned');
+    const channel = ['world', 'team', 'friend'].includes(msg.channel) ? msg.channel : 'world';
+    let text = String(msg.text || '').replace(/\s+/g, ' ').trim().slice(0, CHAT_MAX_LEN);
+    if (!text) return reject('empty');
+    // 令牌桶限速防刷屏
+    const now = Date.now();
+    const refill = Math.floor((now - player.chatRefillAt) / CHAT_REFILL_MS);
+    if (refill > 0) { player.chatTokens = Math.min(CHAT_BURST, player.chatTokens + refill);
+      player.chatRefillAt += refill * CHAT_REFILL_MS; }
+    if (player.chatTokens < 1) return reject('too_fast');
+    player.chatTokens -= 1;
+    text = filterChat(text); // 敏感词服务端过滤为准
+    const out = { type: 'chat_msg', channel, text, ts: now,
+      from: { id: player.id, name: player.name, username: player.username } };
+    if (channel === 'world') { broadcast(out); return; }
+    if (!a) return reject('need_account');
+    if (channel === 'team') {
+      const team = player.teamId ? world.teams.get(player.teamId) : null;
+      if (!team) return reject('no_team');
+      out.teamId = team.id;
+      for (const un of team.members) {
+        const on = onlineByUsername.get(un); if (on) on.conn.send(out);
+      }
+      return;
+    }
+    // friend 私聊：只能发给好友，对方在线才送达（离线留言后续期）
+    const toUn = String(msg.to || '').toLowerCase();
+    if (!(a.friends || []).includes(toUn)) return reject('not_friend');
+    const target = onlineByUsername.get(toUn);
+    if (!target) return reject('offline');
+    out.to = target.username;
+    target.conn.send(out);
+    player.conn.send(out); // 回显给发送者
+  }
+
+  /* ---- 三期：好友（搜索/请求/同意拒绝/列表在线状态） ---- */
+  function handleFriend(player, msg) {
+    const reject = reason => player.conn.send({ type: 'friend_rejected', reason });
+    const a = accountOf(player);
+    if (!a) return reject('need_account');
+    const me = player.usernameLower;
+    if (msg.type === 'friend_search') {
+      const q = String(msg.query || '').trim().toLowerCase().slice(0, 16);
+      const results = [];
+      if (q) for (const [un, acc] of world.accounts) {
+        if (un === me) continue;
+        if (un.includes(q) || acc.displayName.toLowerCase().includes(q))
+          results.push({ username: acc.username, displayName: acc.displayName,
+            online: onlineByUsername.has(un),
+            isFriend: (a.friends || []).includes(un) });
+        if (results.length >= 10) break;
+      }
+      return player.conn.send({ type: 'friend_search_result', results });
+    }
+    if (msg.type === 'friend_list') return player.conn.send(friendStateFor(a));
+    const toUn = String(msg.username || '').toLowerCase();
+    const target = world.accounts.get(toUn);
+    if (msg.type === 'friend_request') {
+      if (!target || toUn === me) return reject('no_such_user');
+      if ((a.friends || []).includes(toUn)) return reject('already_friend');
+      target.friendRequestsIn = target.friendRequestsIn || [];
+      if (!target.friendRequestsIn.includes(me)) target.friendRequestsIn.push(me);
+      saveData();
+      pushFriendState(toUn);
+      return player.conn.send({ type: 'friend_request_sent', username: target.username });
+    }
+    if (msg.type === 'friend_respond') {
+      a.friendRequestsIn = (a.friendRequestsIn || []).filter(un => un !== toUn);
+      if (msg.accept && target) {
+        a.friends = a.friends || []; target.friends = target.friends || [];
+        if (!a.friends.includes(toUn)) a.friends.push(toUn);
+        if (!target.friends.includes(me)) target.friends.push(me);
+      }
+      saveData();
+      player.conn.send(friendStateFor(a));
+      pushFriendState(toUn);
+      return;
+    }
+    if (msg.type === 'friend_remove') {
+      a.friends = (a.friends || []).filter(un => un !== toUn);
+      if (target) target.friends = (target.friends || []).filter(un => un !== me);
+      saveData();
+      player.conn.send(friendStateFor(a));
+      pushFriendState(toUn);
+    }
+  }
+
+  /* ---- 三期：组队（创建/邀请好友或附近玩家/队长/离队/解散） ---- */
+  function setTeamOf(un, teamId) {
+    const acc = world.accounts.get(un);
+    if (acc) acc.teamId = teamId;
+    const on = onlineByUsername.get(un);
+    if (on) on.teamId = teamId;
+  }
+  function handleTeam(player, msg) {
+    const reject = reason => player.conn.send({ type: 'team_rejected', reason });
+    const a = accountOf(player);
+    if (!a) return reject('need_account');
+    const me = player.usernameLower;
+    if (msg.type === 'team_create') {
+      if (player.teamId) return reject('already_in_team');
+      const team = { id: 't' + (world.nextTeamSeq++), leader: me, members: [me] };
+      world.teams.set(team.id, team);
+      setTeamOf(me, team.id);
+      saveData();
+      return player.conn.send(teamStateFor(team));
+    }
+    if (msg.type === 'team_invite') {
+      const team = player.teamId ? world.teams.get(player.teamId) : null;
+      if (!team) return reject('no_team');
+      if (team.members.length >= TEAM_MAX) return reject('team_full');
+      // 目标：username（好友）或 playerId（附近玩家，须账号且 30 米内）
+      let toUn = String(msg.username || '').toLowerCase();
+      if (!toUn && msg.playerId) {
+        const tp = world.players.get(msg.playerId);
+        if (!tp || !tp.usernameLower) return reject('need_account_target');
+        if (Math.hypot(tp.x - player.x, tp.z - player.z) > 30) return reject('too_far');
+        toUn = tp.usernameLower;
+      }
+      const target = world.accounts.get(toUn);
+      if (!target || toUn === me) return reject('no_such_user');
+      if (target.teamId) return reject('already_in_team');
+      world.teamInvites.set(toUn, { teamId: team.id, from: me, exp: Date.now() + INVITE_TTL_MS });
+      const on = onlineByUsername.get(toUn);
+      if (on) on.conn.send({ type: 'team_invite_received', teamId: team.id,
+        from: player.username, fromName: player.name,
+        leader: (world.accounts.get(team.leader) || {}).username || team.leader,
+        members: team.members.length });
+      return player.conn.send({ type: 'team_invite_sent', username: target.username });
+    }
+    if (msg.type === 'team_respond') {
+      const inv = world.teamInvites.get(me);
+      world.teamInvites.delete(me);
+      if (!inv || inv.exp < Date.now() || inv.teamId !== msg.teamId)
+        return reject('invite_expired');
+      if (!msg.accept) {
+        const fromOn = onlineByUsername.get(inv.from);
+        if (fromOn) fromOn.conn.send({ type: 'team_invite_declined', username: player.username });
+        return;
+      }
+      const team = world.teams.get(inv.teamId);
+      if (!team) return reject('no_team');
+      if (player.teamId) return reject('already_in_team');
+      if (team.members.length >= TEAM_MAX) return reject('team_full');
+      team.members.push(me);
+      setTeamOf(me, team.id);
+      saveData();
+      return pushTeamState(team);
+    }
+    if (msg.type === 'team_leave') {
+      const team = player.teamId ? world.teams.get(player.teamId) : null;
+      if (!team) return reject('no_team');
+      team.members = team.members.filter(un => un !== me);
+      setTeamOf(me, null);
+      if (!team.members.length) world.teams.delete(team.id);
+      else if (team.leader === me) team.leader = team.members[0]; // 队长顺延
+      saveData();
+      player.conn.send({ type: 'team_state', team: null });
+      return pushTeamState(team);
+    }
+    if (msg.type === 'team_disband') {
+      const team = player.teamId ? world.teams.get(player.teamId) : null;
+      if (!team) return reject('no_team');
+      if (team.leader !== me) return reject('not_leader');
+      for (const un of team.members) {
+        setTeamOf(un, null);
+        const on = onlineByUsername.get(un);
+        if (on) on.conn.send({ type: 'team_state', team: null });
+      }
+      world.teams.delete(team.id);
+      saveData();
+    }
+  }
+
+  /* ---- 三期：举报 + 管理员封禁（命令接口预留，见 README） ---- */
+  function handleReport(player, msg) {
+    const toUn = String(msg.username || '').toLowerCase();
+    if (!world.accounts.has(toUn)) 
+      return player.conn.send({ type: 'report_rejected', reason: 'no_such_user' });
+    world.reports.push({ from: player.username || player.name, to: toUn,
+      reason: String(msg.reason || '').slice(0, 200), ts: Date.now() });
+    saveData();
+    player.conn.send({ type: 'report_ok', username: msg.username });
+    log(`[maodou] 收到举报 -> ${toUn}（共 ${world.reports.length} 条待处理）`);
+  }
+  function handleAdmin(conn, msg) {
+    // 需环境变量 MAODOU_ADMIN_TOKEN；未设置则接口关闭。token 不打日志。
+    if (!adminToken || msg.token !== adminToken)
+      return conn.send({ type: 'admin_rejected', reason: 'bad_token' });
+    if (msg.type === 'admin_reports')
+      return conn.send({ type: 'admin_reports_result', reports: world.reports.slice(-100) });
+    const toUn = String(msg.username || '').toLowerCase();
+    const target = world.accounts.get(toUn);
+    if (!target) return conn.send({ type: 'admin_rejected', reason: 'no_such_user' });
+    if (msg.type === 'admin_ban') {
+      const minutes = Math.min(Math.max(Number(msg.minutes) || 60, 1), 60 * 24 * 30);
+      target.bannedUntil = Date.now() + minutes * 60000;
+      saveDataNow();
+      const on = onlineByUsername.get(toUn);
+      if (on) { on.conn.send({ type: 'banned', bannedUntil: target.bannedUntil }); on.conn.close(4003); }
+      log(`[maodou] 管理员封禁账号 ${toUn} ${minutes} 分钟`);
+      return conn.send({ type: 'admin_ok', action: 'ban', username: target.username,
+        bannedUntil: target.bannedUntil });
+    }
+    if (msg.type === 'admin_unban') {
+      target.bannedUntil = 0; saveDataNow();
+      return conn.send({ type: 'admin_ok', action: 'unban', username: target.username });
+    }
+  }
+
   function onMessage(conn, msg) {
     if (msg.type === 'hello') return handleHello(conn, msg);
+    if (msg.type === 'auth_register' || msg.type === 'auth_login' || msg.type === 'auth_token')
+      return void handleAuth(conn, msg);
+    if (msg.type.startsWith('admin_')) return handleAdmin(conn, msg);
     const player = conn.player;
     if (!player) return; // 未 hello 的消息一律忽略
     switch (msg.type) {
@@ -622,6 +1110,12 @@ export function createGameServer({ log = console.log, busSpeed = 13, busDwellMs 
       case 'bus_board': handleBusBoard(player, msg); break;
       case 'bus_alight': handleBusAlight(player); break;
       case 'bike_dismount': handleBikeDismount(player, msg); break;
+      case 'chat': handleChat(player, msg); break;
+      case 'friend_search': case 'friend_request': case 'friend_respond':
+      case 'friend_list': case 'friend_remove': handleFriend(player, msg); break;
+      case 'team_create': case 'team_invite': case 'team_respond':
+      case 'team_leave': case 'team_disband': handleTeam(player, msg); break;
+      case 'report': handleReport(player, msg); break;
       case 'ping': conn.send({ type: 'pong', t: msg.t }); break;
     }
   }
@@ -638,6 +1132,14 @@ export function createGameServer({ log = console.log, busSpeed = 13, busDwellMs 
       }
     }
     const wasBusId = player.busId; player.busId = null;
+    persistPlayer(player); // 账号背包/位置落盘
+    if (player.usernameLower) saveDataNow(); // 断线立即刷盘，不等防抖
+    if (player.usernameLower) {
+      onlineByUsername.delete(player.usernameLower);
+      const a = accountOf(player);
+      if (a) for (const un of a.friends || []) pushFriendState(un);
+      if (player.teamId) pushTeamState(world.teams.get(player.teamId));
+    }
     world.players.delete(player.id);
     dirtyMoves.delete(player.id);
     if (wasBusId) broadcast(busSnapshot());
@@ -659,6 +1161,7 @@ export function createGameServer({ log = console.log, busSpeed = 13, busDwellMs 
       `Sec-WebSocket-Accept: ${accept}\r\n\r\n`);
     socket.setNoDelay(true);
     const conn = new WSConn(socket, msg => onMessage(conn, msg), () => onClose(conn));
+    conn.remoteAddress = socket.remoteAddress || 'unknown';
     conns.add(conn);
   });
 
@@ -686,6 +1189,8 @@ export function createGameServer({ log = console.log, busSpeed = 13, busDwellMs 
       }
     }
     if (tickCount % 5 === 0 && world.players.size) broadcast(busSnapshot());
+    if (tickCount % 50 === 0)
+      for (const p of world.players.values()) if (p.usernameLower) persistPlayer(p);
     if (dirtyMoves.size) {
       for (const m of dirtyMoves.values()) broadcast(m, m.id);
       dirtyMoves = new Map();
@@ -726,6 +1231,8 @@ export function createGameServer({ log = console.log, busSpeed = 13, busDwellMs 
     },
     close() {
       clearInterval(tick); clearInterval(heartbeat);
+      if (saveTimer) { clearTimeout(saveTimer); saveTimer = null; }
+      saveDataNow();
       for (const conn of [...conns]) conn.close(1001);
       return new Promise(resolve => httpServer.close(() => resolve()));
     },
