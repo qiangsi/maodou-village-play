@@ -471,6 +471,10 @@
       <input type="checkbox" id="envParticlesChk"> <span id="t-envParticles">天气粒子（雨）</span></label>
     <label style="display:block;margin:6px 0;font-size:14px;cursor:pointer">
       <input type="checkbox" id="envFixedDayChk"> <span id="t-envFixedDay">固定白天（仅本地画面）</span></label>
+    <h4 id="t-animSettings">动画</h4>
+    <label style="display:block;margin:6px 0;font-size:14px;cursor:pointer">
+      <input type="checkbox" id="animEnabledChk"> <span id="t-animEnabled">人物与动物动画</span></label>
+    <p class="note" id="t-animNote"></p>
     <p class="note" id="t-envNote"></p>
     <div id="keybindBox">
       <h4 id="t-keybindTitle">自定义按键</h4>
@@ -699,6 +703,7 @@ const ENV_I18N={
   animal_chicken:'鸡',animal_duck:'鸭',animal_dog:'狗',animal_cat:'猫',animal_sheep:'羊',animal_cow:'牛',
   animalHint:'按 F 抚摸{name}',animalFeedHint:'按 F 喂{name}一条鱼',
   animalPet:'你摸了摸{name}，它很开心 ❤',animalFed:'{name}吃掉了鱼，尾巴摇个不停 ❤',
+  animSettings:'动画',animEnabled:'人物与动物动画',animNote:'低配设备可关闭肢体动画以省性能；关闭后保留站立/骑行/乘坐姿势。',
   npcNight:'夜深了，村民在休息。明天再来聊吧。'},
  'zh-TW':{w_sunny:'晴',w_cloudy:'多雲',w_rain:'小雨',w_heavy_rain:'大雨',w_fog:'霧',
   weatherChanged:'天氣變了：{w}',rainFish:'雨天魚更活躍，咬鉤更快',fogView:'霧天視距變短，小心慢行',
@@ -708,6 +713,7 @@ const ENV_I18N={
   animal_chicken:'雞',animal_duck:'鴨',animal_dog:'狗',animal_cat:'貓',animal_sheep:'羊',animal_cow:'牛',
   animalHint:'按 F 撫摸{name}',animalFeedHint:'按 F 餵{name}一條魚',
   animalPet:'你摸了摸{name}，它很開心 ❤',animalFed:'{name}吃掉了魚，尾巴搖個不停 ❤',
+  animSettings:'動畫',animEnabled:'人物與動物動畫',animNote:'低配設備可關閉肢體動畫以省效能；關閉後保留站立/騎行/乘坐姿勢。',
   npcNight:'夜深了，村民在休息。明天再來聊吧。'},
  'en':{w_sunny:'Sunny',w_cloudy:'Cloudy',w_rain:'Light rain',w_heavy_rain:'Heavy rain',w_fog:'Fog',
   weatherChanged:'Weather changed: {w}',rainFish:'Fish bite faster in the rain',fogView:'Fog shortens view distance',
@@ -717,6 +723,7 @@ const ENV_I18N={
   animal_chicken:'chicken',animal_duck:'duck',animal_dog:'dog',animal_cat:'cat',animal_sheep:'sheep',animal_cow:'cow',
   animalHint:'Press F to pet the {name}',animalFeedHint:'Press F to feed the {name} a fish',
   animalPet:'You pet the {name}. It looks happy ❤',animalFed:'The {name} ate the fish, tail wagging ❤',
+  animSettings:'Animation',animEnabled:'Character & animal animation',animNote:'Turn off limb animation on low-end devices to save performance; standing/riding/sitting poses remain.',
   npcNight:'It is late; the villagers are resting. Come back tomorrow.'},
  'ja':{w_sunny:'晴れ',w_cloudy:'曇り',w_rain:'小雨',w_heavy_rain:'大雨',w_fog:'霧',
   weatherChanged:'天気が変わりました：{w}',rainFish:'雨の日は魚がよく釣れます',fogView:'霧で視界が短くなります',
@@ -726,10 +733,11 @@ const ENV_I18N={
   animal_chicken:'ニワトリ',animal_duck:'アヒル',animal_dog:'犬',animal_cat:'猫',animal_sheep:'羊',animal_cow:'牛',
   animalHint:'Fキーで{name}をなでる',animalFeedHint:'Fキーで{name}に魚をあげる',
   animalPet:'{name}をなでました。うれしそうです ❤',animalFed:'{name}は魚を食べて尻尾を振っています ❤',
+  animSettings:'アニメーション',animEnabled:'人物と動物のアニメーション',animNote:'低性能端末では肢体アニメーションを切ると軽くなります。立位/騎乗/着席姿勢は残ります。',
   npcNight:'夜も更けました。村民は休んでいます。また明日どうぞ。'}};
 function et(key){ const d=ENV_I18N[lang]||ENV_I18N['zh-CN'];
   return d[key]||ENV_I18N['zh-CN'][key]||key; }
-const BUILD_VERSION='2026-12-23.8'; // 版本标识：登录页/HUD 显示，排查缓存旧版
+const BUILD_VERSION='2026-12-23.9'; // 版本标识：登录页/HUD 显示，排查缓存旧版
 const DEFAULT_SERVER='wss://1-94-255-126.sslip.io';
 // 默认联机：无 ?server= 也连默认服务器（旧版无参数=单机，互相看不见的根因）；
 // ?server= 覆盖，?solo=1 才单机
@@ -759,14 +767,15 @@ const DEFAULT_KEYS={forward:'KeyW',back:'KeyS',left:'KeyA',right:'KeyD',run:'Shi
   quests:'KeyQ',chat:'Enter',buildPlace:'KeyV',buildDemolish:'KeyX',buildRotate:'KeyR',buildLevel:'KeyT'};
 const ARROW_ACTIONS={ArrowUp:'forward',ArrowDown:'back',ArrowLeft:'left',ArrowRight:'right'};
 const SENS_MIN=0.3,SENS_MAX=2.5;
-const Settings={keys:{...DEFAULT_KEYS},sens:{mouse:1,touch:1,zoom:1},
-  env:{particles:true,fixedDay:false}}; // 七期画质/昼夜本地设置
+const Settings={keys:{...DEFAULT_KEYS},sens:{mouse:1,touch:1,zoom:1},anim:true,
+  env:{particles:true,fixedDay:false}}; // 七期画质/昼夜本地设置；anim=肢体动画开关
 try{ const savedSet=JSON.parse(localStorage.getItem(SETTINGS_KEY)||'null');
   if(savedSet){
     if(savedSet.keys) for(const a of KEY_ACTIONS)
       if(typeof savedSet.keys[a]==='string'&&savedSet.keys[a]) Settings.keys[a]=savedSet.keys[a];
     if(savedSet.env){ Settings.env.particles=savedSet.env.particles!==false;
       Settings.env.fixedDay=!!savedSet.env.fixedDay; }
+    if(savedSet.anim!==undefined) Settings.anim=savedSet.anim!==false;
     if(savedSet.sens) for(const k of ['mouse','touch','zoom'])
       if(isFinite(savedSet.sens[k]))
         Settings.sens[k]=Math.max(SENS_MIN,Math.min(SENS_MAX,savedSet.sens[k]));
@@ -840,6 +849,9 @@ function applyLang(){
     $('t-envParticles').textContent=et('envParticles');
     $('t-envFixedDay').textContent=et('envFixedDay');
     $('t-envNote').textContent=et('envNote');
+    $('t-animSettings').textContent=et('animSettings');
+    $('t-animEnabled').textContent=et('animEnabled');
+    $('t-animNote').textContent=et('animNote');
     $('t-gmEnv').textContent=et('gmEnv'); $('gmWeatherBtn').textContent=et('gmWeather');
     $('gmTimeBtn').textContent=et('gmTime'); $('gmHour').placeholder=et('gmTimePh');
     const ws=$('gmWeatherSel'), cur=ws.value; ws.innerHTML='';
@@ -1704,38 +1716,259 @@ function setAvatarTools(avatar,tools){ // tools 值可为耐久数字或布尔
   avatar.userData.toolMeshes.stone_axe.visible=!!has('stone_axe');
   avatar.userData.toolMeshes.stone_pick.visible=!!has('stone_pick');
 }
-function triggerSwing(avatar,kind){
-  if(avatar) avatar.userData.swing={kind,t:0.38};
+/* ============ 动画系统（路线图第五节） ============
+   程序化肢体摆动，不依赖骨骼资产。状态机槽位：
+   idle / walk / run / action(chop|mine|fish_cast|fish_reel|build) /
+   fish(持竿) / ride(骑车踩踏) / sit(公交乘坐)。
+   步态参数数据驱动（GAIT_PARAMS）：新增物种只加参数不改引擎；
+   后期换骨骼模型时，以同一状态机+参数表驱动骨骼 clip 即可，
+   调用方（自己/远程/NPC/心愿/动物）接口不变。
+   防滑步：相位按实际位移速度推进（phaseRate=π·speed/strideLength，
+   一个完整周期=两步=2×步幅距离），脚步频率与地面速度严格匹配；
+   防倒走：朝向取实际速度方向并平滑转身，静止才用网络/逻辑朝向。 */
+/* ANIM_PURE_START */
+const ANIM_STATES=Object.freeze(['idle','walk','run','action','fish','ride','sit']);
+const GAIT_PARAMS=Object.freeze({
+  human:  {baseStride:0.42,strideGain:0.22,minStride:0.4,maxStride:2.0,walkAmp:0.72,runAmp:1.02,bob:0.055,runAt:5.2},
+  chicken:{baseStride:0.10,strideGain:0.10,minStride:0.09,maxStride:0.34,walkAmp:0.85,runAmp:1.0,bob:0.02,runAt:1.6},
+  duck:   {baseStride:0.10,strideGain:0.09,minStride:0.09,maxStride:0.32,walkAmp:0.8,runAmp:0.95,bob:0.02,runAt:1.5},
+  dog:    {baseStride:0.22,strideGain:0.20,minStride:0.2,maxStride:0.85,walkAmp:0.7,runAmp:0.95,bob:0.035,runAt:2.6},
+  cat:    {baseStride:0.18,strideGain:0.18,minStride:0.16,maxStride:0.7,walkAmp:0.68,runAmp:0.92,bob:0.03,runAt:2.4},
+  sheep:  {baseStride:0.24,strideGain:0.18,minStride:0.22,maxStride:0.8,walkAmp:0.55,runAmp:0.8,bob:0.03,runAt:2.2},
+  cow:    {baseStride:0.34,strideGain:0.2,minStride:0.32,maxStride:1.05,walkAmp:0.5,runAmp:0.72,bob:0.028,runAt:2.4}});
+const clampAnim=(v,a,b)=>Math.max(a,Math.min(b,v));
+function gaitForSpeed(speed,kind){
+  const p=GAIT_PARAMS[kind]||GAIT_PARAMS.human;
+  const sp=Math.max(0,Number(speed)||0);
+  const strideLength=clampAnim(p.baseStride+sp*p.strideGain,p.minStride,p.maxStride);
+  const cadence=sp>0.001?sp/strideLength:0; // 步/秒
+  const runBlend=clampAnim((sp-p.runAt*0.72)/Math.max(0.1,p.runAt*0.55),0,1);
+  return {speed:sp,strideLength,cadence,phaseRate:Math.PI*cadence,
+    amp:p.walkAmp+(p.runAmp-p.walkAmp)*runBlend,
+    bob:p.bob*(1+runBlend*0.9),runBlend,
+    state:sp<0.18?'idle':(sp>=p.runAt?'run':'walk')};
 }
-function updateSwing(avatar,dt){
-  const sw=avatar&&avatar.userData.swing; if(!sw) return;
-  sw.t-=dt;
-  const mesh=avatar.userData.toolMeshes&&avatar.userData.toolMeshes[sw.kind];
-  if(mesh){ const k=clamp(1-sw.t/0.38,0,1);
-    mesh.rotation.x=-Math.sin(k*Math.PI)*1.5; }
-  if(sw.t<=0){ if(mesh) mesh.rotation.x=0; avatar.userData.swing=null; }
+function animStateForSpeed(speed,kind){ return gaitForSpeed(speed,kind).state; }
+function angleDelta(a,b){ // b-a 的最短角差，(-π,π]
+  let d=(b-a)%(Math.PI*2);
+  if(d>Math.PI)d-=Math.PI*2; if(d<=-Math.PI)d+=Math.PI*2;
+  return d;
+}
+function turnTowards(current,target,maxStep){
+  const d=angleDelta(current,target);
+  if(Math.abs(d)<=maxStep) return target;
+  return current+Math.sign(d)*maxStep;
+}
+function headingFromVelocity(vx,vz,fallback){
+  return Math.hypot(vx,vz)>0.08?Math.atan2(vx,vz):fallback;
+}
+/* ANIM_PURE_END */
+function createAnimState(seed){
+  return {state:'idle',phase:Math.random()*Math.PI*2,blend:0,acc:0,
+    heading:null,headYaw:0,pedalPhase:0,seed:seed||Math.random()*10,
+    prevX:null,prevZ:null,speed:0,bob:0};
+}
+function triggerAvatarAction(avatar,kind,dur){
+  if(!avatar) return;
+  avatar.userData.action={kind,t:dur||0.42,dur:dur||0.42};
+}
+function triggerSwing(avatar,kind){ // 兼容旧调用：砍树/挖矿挥臂
+  triggerAvatarAction(avatar,kind==='stone_pick'?'mine':'chop',0.42);
+}
+function updateSwing(){ /* 挥臂已并入 updateAvatarAnim，保留空函数兼容旧调用 */ }
+function resetAvatarPose(avatar,posture){
+  const q=avatar&&avatar.userData.parts; if(!q) return;
+  const sit=posture==='sit',ride=posture==='ride';
+  q.legL.rotation.set(sit?-1.35:ride?-0.9:0,0,0.03);
+  q.legR.rotation.set(sit?-1.35:ride?-0.9:0,0,-0.03);
+  q.armL.rotation.set(ride?-0.95:sit?-0.25:0,0,0.14);
+  q.armR.rotation.set(ride?-0.95:sit?-0.25:0,0,-0.14);
+  q.body.position.y=q.base.bodyY; q.body.rotation.set(ride?0.26:0,0,0);
+  q.head.position.y=q.base.headY; q.head.rotation.set(0,0,0);
+  q.cap.position.y=q.base.capY; q.cap.rotation.set(0,0,0);
+  q.brim.position.set(0,q.base.brimY,0.36); q.brim.rotation.set(0,0,0);
+}
+function updateAvatarAnim(avatar,dt,opts){
+  if(!avatar||!avatar.userData.parts) return null;
+  opts=opts||{};
+  const st=avatar.userData.anim||(avatar.userData.anim=createAnimState());
+  const dist=opts.distance===undefined?0:opts.distance;
+  const act=avatar.userData.action;
+  if(dist>120){ // 远处不更新动画（动作计时照常走完，不残留）
+    if(act){ act.t-=dt; if(act.t<=0)avatar.userData.action=null; }
+    return st;
+  }
+  st.acc+=dt;
+  if(dist>60&&st.acc<0.12) return st; // 中远距离降频
+  dt=Math.min(st.acc,0.25); st.acc=0;
+  const posture=opts.riding?'ride':opts.seated?'sit':null;
+  if(Settings.anim===false){ resetAvatarPose(avatar,posture);
+    if(act){ act.t-=dt; if(act.t<=0)avatar.userData.action=null; }
+    st.state=posture||'idle'; st.blend=0; return st; }
+  const q=avatar.userData.parts;
+  const speed=Math.max(0,opts.speed||0);
+  const gait=gaitForSpeed(speed,'human');
+  const moving=speed>0.18&&!posture;
+  st.blend+=( (moving?1:0)-st.blend )*Math.min(1,dt*9);
+  if(moving) st.phase+=gait.phaseRate*dt;
+  const t=performance.now()/1000;
+  const breath=Math.sin(t*1.7+st.seed)*0.012*(1-st.blend);
+  const bob=Math.abs(Math.sin(st.phase))*gait.bob*st.blend;
+  st.bob=bob;
+  const lean=(0.05+gait.runBlend*0.13)*st.blend+(posture==='ride'?0.26:0);
+  q.body.position.y=q.base.bodyY+bob+breath-(posture==='sit'?0.07:0);
+  q.body.rotation.x=lean;
+  q.body.rotation.z=Math.sin(st.phase)*0.045*st.blend;
+  // 头部稳定：反向补偿躯干倾斜，只保留小幅起伏；headYaw 独立转头
+  const wantHeadYaw=clamp(opts.headYaw||0,-0.75,0.75);
+  st.headYaw+=(wantHeadYaw-st.headYaw)*Math.min(1,dt*7);
+  q.head.position.y=q.base.headY+bob*0.55+breath*0.7-(posture==='sit'?0.07:0);
+  q.head.rotation.set(-lean*0.55,st.headYaw,Math.sin(st.phase)*0.02*st.blend);
+  q.cap.position.y=q.base.capY+bob*0.55+breath*0.7-(posture==='sit'?0.07:0);
+  q.cap.rotation.set(-lean*0.55,st.headYaw,0);
+  q.brim.position.set(Math.sin(st.headYaw)*0.36,
+    q.base.brimY+bob*0.55+breath*0.7-(posture==='sit'?0.07:0),
+    Math.cos(st.headYaw)*0.36);
+  q.brim.rotation.set(-lean*0.55,st.headYaw,0);
+  const swing=Math.sin(st.phase)*gait.amp*st.blend;
+  const armSwing=Math.sin(st.phase)*(0.5+gait.runBlend*0.4)*st.blend;
+  let legL=swing,legR=-swing,armL=-armSwing,armR=armSwing;
+  let armLz=0.14+Math.sin(t*1.7+st.seed)*0.02*(1-st.blend);
+  let armRz=-armLz;
+  st.state=act?'action':posture||(opts.fishing?'fish':gait.state);
+  if(posture==='ride'){ // 踩踏：双腿圆周交替，手扶车把
+    st.pedalPhase+=dt*(1.2+speed*1.55);
+    legL=-0.92+Math.sin(st.pedalPhase)*0.58;
+    legR=-0.92+Math.sin(st.pedalPhase+Math.PI)*0.58;
+    armL=armR=-0.95; armLz=0.2; armRz=-0.2;
+  }else if(posture==='sit'){
+    legL=legR=-1.35; armL=armR=-0.25;
+  }else if(opts.fishing){ // 持竿：右手握竿前伸，咬钩时左手摇轮
+    armR=-1.08; armL=-0.78+(opts.fishBite?Math.sin(t*9)*0.22:0);
+    armLz=0.3; armRz=-0.18;
+  }
+  if(act){
+    act.t-=dt;
+    const k=clamp(1-act.t/act.dur,0,1), sCurve=Math.sin(k*Math.PI);
+    if(act.kind==='chop'||act.kind==='mine'){
+      armR=-2.15*sCurve+0.25*Math.sin(k*Math.PI*2);
+      armL=act.kind==='mine'?-1.5*sCurve:-0.35*sCurve;
+      q.body.rotation.x+=0.28*sCurve;
+      q.head.rotation.x-=0.12*sCurve;
+    }else if(act.kind==='fish_cast'){
+      armR=-2.5*sCurve; armL=-0.7*sCurve; q.body.rotation.x+=0.14*sCurve;
+    }else if(act.kind==='fish_reel'){
+      armR=-1.05; armL=-0.8+Math.sin(k*Math.PI*6)*0.3;
+    }else if(act.kind==='build'){
+      armR=-1.3*sCurve; armL=-1.1*sCurve; q.body.rotation.x+=0.18*sCurve;
+    }
+    if(act.t<=0) avatar.userData.action=null;
+  }
+  q.legL.rotation.set(legL,0,0.03);
+  q.legR.rotation.set(legR,0,-0.03);
+  q.armL.rotation.set(armL,0,armLz);
+  q.armR.rotation.set(armR,0,armRz);
+  return st;
+}
+function updateAnimalAnim(a,dt,speed,dist,tSec){
+  const mesh=a.mesh,parts=mesh.userData.parts;
+  if(!parts) return;
+  if(dist>120) return;
+  a.animAcc=(a.animAcc||0)+dt;
+  if(dist>60&&a.animAcc<0.12) return;
+  dt=Math.min(a.animAcc,0.25); a.animAcc=0;
+  const kind=a.def.kind;
+  if(Settings.anim===false){
+    for(const leg of parts.legs) leg.rotation.set(0,0,0);
+    for(const w of parts.wings) w.rotation.set(0,0,w.userData.side*0.12);
+    if(parts.head){ parts.head.rotation.set(0,0,0);
+      parts.head.position.y=parts.headBaseY; }
+    if(parts.tail) parts.tail.rotation.y=0;
+    mesh.rotation.x=0; mesh.rotation.z=0; a.animBob=0; return;
+  }
+  const gait=gaitForSpeed(speed,kind);
+  const moving=speed>0.08;
+  a.animBlend=((a.animBlend||0)+((moving?1:0)-(a.animBlend||0))*Math.min(1,dt*8));
+  if(moving) a.animPhase=(a.animPhase||a.def.phase)+gait.phaseRate*dt;
+  const phase=a.animPhase||0,blend=a.animBlend;
+  const legPhases=parts.legs.length===2?[0,Math.PI]:[0,Math.PI,Math.PI,0];
+  parts.legs.forEach((leg,i)=>{
+    leg.rotation.x=Math.sin(phase+legPhases[i])*gait.amp*blend; });
+  a.animBob=Math.abs(Math.sin(phase))*gait.bob*blend;
+  const bird=kind==='chicken'||kind==='duck';
+  // 翅膀：走动微张、受惊/跳起扑腾
+  const flap=(a.hopT>0?Math.sin(tSec*26)*0.85:
+    Math.sin(phase)*0.18*blend+(moving?0.12:0));
+  for(const w of parts.wings)
+    w.rotation.z=w.userData.side*(0.12+flap);
+  if(parts.head){
+    if(bird){ // 啄食：慢速/静止时低头点地，走动时抬头
+      const peck=moving&&speed>0.35?0:
+        Math.max(0,Math.sin(tSec*2.3+a.def.phase*3))**2;
+      parts.head.rotation.x=peck*0.85;
+      parts.head.position.y=parts.headBaseY-peck*0.17;
+      parts.head.position.z=parts.headBaseZ+peck*0.08;
+    }else if(kind==='sheep'||kind==='cow'){ // 低头吃草（慢周期）
+      const graze=moving?0:Math.max(0,Math.sin(tSec*0.35+a.def.phase))**3;
+      parts.head.rotation.x=graze*0.55;
+      parts.head.position.y=parts.headBaseY-graze*0.22;
+    }else{ // 狗猫：头部小幅左右看
+      parts.head.rotation.y=Math.sin(tSec*0.9+a.def.phase)*0.28*(1-blend*0.6);
+      parts.head.rotation.x=Math.sin(phase*2)*0.05*blend;
+    }
+  }
+  if(parts.tail){
+    if(kind==='dog'||kind==='cat')
+      parts.tail.rotation.y=Math.sin(tSec*(dist<8?11:4)+a.def.phase)*
+        (dist<8?0.65:0.25);
+    else if(bird) parts.tail.rotation.x=-0.6+Math.sin(phase*2)*0.12*blend;
+    else parts.tail.rotation.z=Math.sin(tSec*1.8+a.def.phase)*0.4;
+  }
+  mesh.rotation.order='YXZ';
+  mesh.rotation.z=(bird?Math.sin(phase)*0.09:Math.sin(phase)*0.025)*blend;
+  mesh.rotation.x=Math.sin(phase*2)*0.018*blend;
 }
 function makeAvatar(bodyColor,capColor){
   const g=new THREE.Group();
-  const body=new THREE.Mesh(new THREE.CapsuleGeometry(0.34,0.75,4,10),
-    new THREE.MeshLambertMaterial({color:bodyColor}));
-  body.position.y=0.95; body.castShadow=true; g.add(body);
-  const head=new THREE.Mesh(new THREE.SphereGeometry(0.27,14,12),
-    new THREE.MeshLambertMaterial({color:0xf2c9a0}));
+  const mat=c=>new THREE.MeshLambertMaterial({color:c});
+  const body=new THREE.Mesh(new THREE.CapsuleGeometry(0.34,0.62,4,10),mat(bodyColor));
+  body.position.y=1.02; body.castShadow=true; g.add(body);
+  const head=new THREE.Mesh(new THREE.SphereGeometry(0.27,14,12),mat(0xf2c9a0));
   head.position.y=1.72; head.castShadow=true; g.add(head);
-  const cap=new THREE.Mesh(new THREE.CylinderGeometry(0.29,0.3,0.14,12),
-    new THREE.MeshLambertMaterial({color:capColor}));
+  const cap=new THREE.Mesh(new THREE.CylinderGeometry(0.29,0.3,0.14,12),mat(capColor));
   cap.position.y=1.95; g.add(cap);
-  const brim=new THREE.Mesh(new THREE.BoxGeometry(0.34,0.04,0.3),
-    new THREE.MeshLambertMaterial({color:capColor}));
+  const brim=new THREE.Mesh(new THREE.BoxGeometry(0.34,0.04,0.3),mat(capColor));
   brim.position.set(0,1.9,0.36); g.add(brim);
-  // 手持工具：斧在右手、镐在左手，按 tools 显示
+  // 四肢枢轴：腿在髋部、手臂在肩部，肢体向下延伸，绕 X 前后摆动。
+  // 后期换骨骼模型时，parts 槽位即骨骼节点映射表。
+  const limb=(x,y,r,len,color,shoe)=>{
+    const pivot=new THREE.Group(); pivot.position.set(x,y,0);
+    const seg=new THREE.Mesh(new THREE.CapsuleGeometry(r,len,3,8),mat(color));
+    seg.position.y=-(len/2+r*0.55); seg.castShadow=true; pivot.add(seg);
+    if(shoe){ const foot=new THREE.Mesh(new THREE.BoxGeometry(0.17,0.09,0.3),
+      mat(0x4a3826)); foot.position.set(0,-(len+r*1.15),0.07);
+      foot.castShadow=true; pivot.add(foot); }
+    g.add(pivot); return pivot;
+  };
+  const legL=limb(-0.16,0.8,0.115,0.52,capColor,true);
+  const legR=limb(0.16,0.8,0.115,0.52,capColor,true);
+  const armL=limb(-0.43,1.34,0.095,0.44,bodyColor,false);
+  const armR=limb(0.43,1.34,0.095,0.44,bodyColor,false);
+  for(const arm of [armL,armR]){ // 手
+    const hand=new THREE.Mesh(new THREE.SphereGeometry(0.1,9,7),mat(0xf2c9a0));
+    hand.position.y=-0.62; arm.add(hand);
+  }
+  // 手持工具挂在手上随挥臂动：斧在右手、镐在左手，按 tools 显示
   const axe=makeToolMesh('stone_axe');
-  axe.position.set(0.52,1.02,0.28); axe.rotation.z=-0.5; g.add(axe);
+  axe.position.set(0,-0.62,0.1); axe.rotation.z=-0.35; armR.add(axe);
   const pick=makeToolMesh('stone_pick');
-  pick.position.set(-0.52,1.02,0.28); pick.rotation.z=0.5; g.add(pick);
+  pick.position.set(0,-0.62,0.1); pick.rotation.z=0.35; armL.add(pick);
   g.userData.toolMeshes={stone_axe:axe,stone_pick:pick};
-  g.userData.nameplate=null; g.userData.swing=null;
+  g.userData.parts={body,head,cap,brim,legL,legR,armL,armR,
+    base:{bodyY:1.02,headY:1.72,capY:1.95,brimY:1.9}};
+  g.userData.anim=createAnimState();
+  g.userData.nameplate=null; g.userData.swing=null; g.userData.action=null;
+  resetAvatarPose(g,null);
   return g;
 }
 function updateOwnToolMeshes(){ setAvatarTools(player,inventory.tools); }
@@ -1929,42 +2162,62 @@ function makeAnimalMesh(kind){
   const sph=(r,c,x,y,z,sx=1,sy=1,sz=1)=>{ const m=new THREE.Mesh(
     new THREE.SphereGeometry(r,10,8),mat(c)); m.position.set(x,y,z);
     m.scale.set(sx,sy,sz); m.castShadow=true; g.add(m); return m; };
-  let head=null,tail=null;
+  // 腿枢轴在髋/肩部，腿向下延伸，绕 X 摆动（步态相位见 updateAnimalAnim）
+  const legs=[],wings=[];
+  const leg=(x,y,z,w,h,d,c)=>{
+    const pivot=new THREE.Group(); pivot.position.set(x,y,z);
+    const seg=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),mat(c));
+    seg.position.y=-h/2; seg.castShadow=true; pivot.add(seg);
+    g.add(pivot); legs.push(pivot); return pivot;
+  };
+  const wing=(side,y,z,w,d,c)=>{
+    const pivot=new THREE.Group(); pivot.position.set(side*0.22,y,z);
+    pivot.userData.side=side;
+    const seg=new THREE.Mesh(new THREE.BoxGeometry(w,0.05,d),mat(c));
+    seg.position.x=side*w/2; seg.castShadow=true; pivot.add(seg);
+    pivot.rotation.z=side*0.12; g.add(pivot); wings.push(pivot); return pivot;
+  };
+  let head=null,tail=null,body=null;
   if(kind==='chicken'||kind==='duck'){
     const bodyC=kind==='chicken'?0xf2ead8:0xd8d2c4;
-    sph(0.26,bodyC,0,0.34,0,1,0.9,1.25);
+    body=sph(0.26,bodyC,0,0.34,0,1,0.9,1.25);
     head=sph(0.15,bodyC,0,0.62,0.3);
     box(0.12,0.06,0.2,kind==='chicken'?0xe8a33d:0xf08c1e,0,0.58,0.48);
     if(kind==='chicken') box(0.06,0.14,0.18,0xc23b2e,0,0.8,0.3);
     tail=box(0.2,0.26,0.08,bodyC,0,0.52,-0.32); tail.rotation.x=-0.6;
-    box(0.05,0.24,0.05,0xe8a33d,-0.1,0.12,0); box(0.05,0.24,0.05,0xe8a33d,0.1,0.12,0);
+    wing(-1,0.46,-0.02,0.3,0.42,bodyC); wing(1,0.46,-0.02,0.3,0.42,bodyC);
+    leg(-0.1,0.24,0,0.05,0.24,0.05,0xe8a33d);
+    leg(0.1,0.24,0,0.05,0.24,0.05,0xe8a33d);
   }else if(kind==='dog'||kind==='cat'){
-    const c=kind==='dog'?0xb07a45:0x8a8f98, s=kind==='dog'?1:0.72;
-    sph(0.3*s,c,0,0.42*s,0,0.95,0.85,1.5);
-    head=sph(0.21*s,c,0,0.62*s,0.48*s);
-    box(0.16*s,0.13*s,0.24*s,c,0,0.55*s,0.68*s);
-    box(0.09*s,0.2*s,0.05,c,-0.13*s,0.84*s,0.44*s);
-    box(0.09*s,0.2*s,0.05,c,0.13*s,0.84*s,0.44*s);
-    tail=box(0.07*s,0.07*s,0.42*s,c,0,0.55*s,-0.55*s); tail.rotation.x=0.7;
+    const c=kind==='dog'?0xb07a45:0x8a8f98, sc=kind==='dog'?1:0.72;
+    body=sph(0.3*sc,c,0,0.42*sc,0,0.95,0.85,1.5);
+    head=sph(0.21*sc,c,0,0.62*sc,0.48*sc);
+    box(0.16*sc,0.13*sc,0.24*sc,c,0,0.55*sc,0.68*sc);
+    box(0.09*sc,0.2*sc,0.05,c,-0.13*sc,0.84*sc,0.44*sc);
+    box(0.09*sc,0.2*sc,0.05,c,0.13*sc,0.84*sc,0.44*sc);
+    tail=box(0.07*sc,0.07*sc,0.42*sc,c,0,0.55*sc,-0.55*sc); tail.rotation.x=0.7;
     for(const [lx,lz] of [[-0.16,0.3],[0.16,0.3],[-0.16,-0.3],[0.16,-0.3]])
-      box(0.09*s,0.4*s,0.09*s,c,lx*s,0.2*s,lz*s);
+      leg(lx*sc,0.4*sc,lz*sc,0.09*sc,0.4*sc,0.09*sc,c);
   }else{ // sheep / cow
-    const cow=kind==='cow', c=cow?0x9a6a4a:0xf0ece2, s=cow?1.35:1;
-    sph(0.52*s,c,0,0.82*s,0,1,0.92,1.45);
+    const cow=kind==='cow', c=cow?0x9a6a4a:0xf0ece2, sc=cow?1.35:1;
+    body=sph(0.52*sc,c,0,0.82*sc,0,1,0.92,1.45);
     if(cow){ sph(0.3,0xf2ead8,0.28,0.95,-0.2,1,0.8,1.2);
       sph(0.24,0x6e4a33,-0.3,0.8,0.35,1,0.8,1); }
-    head=sph(0.26*s,cow?0x8a5f40:0x6e6258,0,0.95*s,0.82*s,0.9,0.95,1.1);
-    box(0.34*s,0.16*s,0.1,cow?0xe8d8c8:0x6e6258,0,1.18*s,0.78*s);
-    tail=box(0.07,0.55*s,0.07,c,0,0.72*s,-0.78*s); tail.rotation.x=0.25;
+    head=sph(0.26*sc,cow?0x8a5f40:0x6e6258,0,0.95*sc,0.82*sc,0.9,0.95,1.1);
+    box(0.34*sc,0.16*sc,0.1,cow?0xe8d8c8:0x6e6258,0,1.18*sc,0.78*sc);
+    tail=box(0.07,0.55*sc,0.07,c,0,0.72*sc,-0.78*sc); tail.rotation.x=0.25;
     for(const [lx,lz] of [[-0.3,0.42],[0.3,0.42],[-0.3,-0.42],[0.3,-0.42]])
-      box(0.13*s,0.62*s,0.13*s,cow?0x7a5238:0x8a8078,lx*s,0.31*s,lz*s);
+      leg(lx*sc,0.62*sc,lz*sc,0.13*sc,0.62*sc,0.13*sc,cow?0x7a5238:0x8a8078);
   }
   g.userData.head=head; g.userData.tail=tail;
+  g.userData.parts={body,head,tail,legs,wings,
+    headBaseY:head?head.position.y:0,headBaseZ:head?head.position.z:0};
   return g;
 }
 const Animals=ANIMAL_DEFS.map(def=>{
   const mesh=makeAnimalMesh(def.kind); scene.add(mesh);
-  return {def,mesh,ox:0,oz:0,hopT:0,callT:4+Math.random()*14}; });
+  return {def,mesh,ox:0,oz:0,hopT:0,callT:4+Math.random()*14,
+    prevX:null,prevZ:null,heading:0,animPhase:def.phase,animBlend:0,animAcc:0,animBob:0}; });
 function nearestAnimal(range){
   let best=null,bd=range*range; const now=envNow();
   for(const a of Animals){
@@ -1993,7 +2246,7 @@ function updateAnimals(dt){
     const dx=P.x-(pos.x+a.ox),dz=P.z-(pos.z+a.oz);
     const d=Math.hypot(dx,dz);
     a.mesh.visible=d<120; // 远处不渲染
-    if(d>=160) continue;
+    if(d>=160){ a.prevX=null; continue; }
     // 本地视觉偏移：鸡鸭羊牛靠近躲闪，狗猫亲近
     const shy=a.def.kind!=='dog'&&a.def.kind!=='cat';
     if(started&&shy&&d<2.4&&d>0.01){
@@ -2005,15 +2258,21 @@ function updateAnimals(dt){
     if(om>6){ a.ox*=6/om; a.oz*=6/om; }
     a.hopT=Math.max(0,a.hopT-dt);
     const hop=a.hopT>0?Math.sin(a.hopT/0.45*Math.PI)*0.35:0;
-    const bob=pos.moving?Math.abs(Math.sin(tSec*6+a.def.phase))*0.045:0;
-    a.mesh.position.set(pos.x+a.ox,hop+bob,pos.z+a.oz);
-    a.mesh.rotation.y=(started&&d<5&&!shy)
-      ?Math.atan2(dx,dz):pos.heading;
-    const head=a.mesh.userData.head,tail=a.mesh.userData.tail;
-    if(head&&(a.def.kind==='chicken'||a.def.kind==='duck'))
-      head.position.y=0.62-Math.max(0,Math.sin(tSec*2.2+a.def.phase*3))*0.16; // 啄食
-    if(tail&&(a.def.kind==='dog'||a.def.kind==='cat'))
-      tail.rotation.y=Math.sin(tSec*(d<8?11:4)+a.def.phase)*(d<8?0.65:0.25); // 摇尾
+    const wx=pos.x+a.ox,wz=pos.z+a.oz;
+    // 实际渲染速度驱动步态与朝向（防滑步/倒走）；跳变（远处回场）不计速度
+    let vx=0,vz=0,speed=0;
+    if(a.prevX!==null&&dt>0){
+      vx=(wx-a.prevX)/dt; vz=(wz-a.prevZ)/dt;
+      speed=Math.hypot(vx,vz);
+      if(speed>9){ speed=0; vx=vz=0; }
+    }
+    a.prevX=wx; a.prevZ=wz;
+    updateAnimalAnim(a,dt,speed,d,tSec);
+    a.mesh.position.set(wx,hop+(a.animBob||0),wz);
+    const wantHeading=headingFromVelocity(vx,vz,
+      (started&&d<5&&!shy)?Math.atan2(dx,dz):pos.heading);
+    a.heading=turnTowards(a.heading,wantHeading,dt*(shy?7:5.5));
+    a.mesh.rotation.y=a.heading;
     // 叫声：克制、距离衰减
     a.callT-=dt;
     if(a.callT<=0){ a.callT=9+Math.random()*22;
@@ -2482,7 +2741,8 @@ function updateNetHud(){
     mesh.rotation.y=pl.heading||0;
     scene.add(mesh);
     const remote={...pl,uid:(pl.uid===undefined?null:pl.uid),mesh,
-      tx:pl.x,tz:pl.z,theading:pl.heading||0,busId:pl.busId||null};
+      tx:pl.x,tz:pl.z,theading:pl.heading||0,busId:pl.busId||null,
+      animHeading:pl.heading||0,prevX:pl.x,prevZ:pl.z,animSpeed:0};
     Net.remotes.set(pl.id,remote);
     refreshRemoteNameplate(remote);
     setAvatarTools(mesh,remote.tools);
@@ -2754,12 +3014,11 @@ function updateNetHud(){
       ]});
   };
   Net.tick=function(dt){
-    updateSwing(player,dt);
-    // 远程玩家插值 + 名字牌距离渐隐（>80米隐藏）
+    // 远程玩家插值 + 名字牌距离渐隐（>80米隐藏）+ 步态动画
     for(const r of Net.remotes.values()){
-      updateSwing(r.mesh,dt);
+      const distP=Math.hypot(r.x-P.x,r.z-P.z);
       if(r.mesh.userData.nameplate){
-        const d=Math.hypot(r.x-P.x,r.z-P.z), op=nameplateOpacity(d);
+        const op=nameplateOpacity(distP);
         r.mesh.userData.nameplate.visible=op>0;
         r.mesh.userData.nameplate.material.opacity=op;
       }
@@ -2768,17 +3027,29 @@ function updateNetHud(){
         if(bus&&bus.state){
           const pos=seatWorld(bus.state,Math.max(0,bus.passengers.indexOf(r.id)));
           r.x=pos.x; r.z=pos.z; r.heading=bus.state.heading;
+          r.animHeading=r.heading; r.prevX=r.x; r.prevZ=r.z; r.animSpeed=0;
           r.mesh.position.set(r.x,1.12,r.z); r.mesh.rotation.y=r.heading;
+          updateAvatarAnim(r.mesh,dt,{speed:0,seated:true,distance:distP});
           continue;
         }
       }
+      const oldX=r.x,oldZ=r.z;
       const k=Math.min(1,dt*10);
       r.x+=(r.tx-r.x)*k; r.z+=(r.tz-r.z)*k;
-      let dh=r.theading-r.heading;
-      while(dh>Math.PI)dh-=Math.PI*2; while(dh<-Math.PI)dh+=Math.PI*2;
-      r.heading+=dh*k;
+      // 插值实际速度驱动步态/朝向：无移动数据时速度归零停步，不滑行；
+      // 朝向取速度方向（防倒走），静止才用网络朝向
+      let vx=dt>0?(r.x-oldX)/dt:0, vz=dt>0?(r.z-oldZ)/dt:0;
+      let speed=Math.hypot(vx,vz);
+      if(speed>14){ speed=0; vx=vz=0; r.x=r.tx; r.z=r.tz; } // 传送跳变不播步态
+      r.animSpeed+=(speed-(r.animSpeed||0))*Math.min(1,dt*12);
+      if(r.animHeading===undefined) r.animHeading=r.heading||0;
+      const want=headingFromVelocity(vx,vz,r.theading);
+      r.animHeading=turnTowards(r.animHeading,want,dt*9);
+      r.heading=r.animHeading;
       r.mesh.position.set(r.x,r.bikeId?0.62:0,r.z);
-      r.mesh.rotation.y=r.heading;
+      r.mesh.rotation.y=r.animHeading;
+      updateAvatarAnim(r.mesh,dt,{speed:r.animSpeed,riding:!!r.bikeId,
+        distance:distP});
     }
     // 位置上报节流 10Hz（静止时降到心跳式，避免刷屏）
     if(!Net.connected||!started) return;
@@ -3065,6 +3336,7 @@ function tryCast(spot){
   if(chopCooldown>0) return;
   chopCooldown=0.45;
   P.heading=Math.atan2(spot.x-P.x,spot.z-P.z);
+  triggerAvatarAction(player,'fish_cast',0.5);
   fishing={spot,phase:'casting',biteAt:0,windowEnd:0,ackTimer:null}; Sound.cast();
   if(Net.connected){
     Net.send({type:'fish_cast',resource_id:spot.id});
@@ -3078,6 +3350,7 @@ function tryCast(spot){
 }
 function reelFish(){
   if(!fishing) return;
+  triggerAvatarAction(player,'fish_reel',0.55);
   const spot=fishing.spot;
   if(Net.connected){ Net.send({type:'fish_reel'}); return; } // 等 fish_result
   const now=Date.now(), phase=fishing.phase, windowEnd=fishing.windowEnd;
@@ -3919,9 +4192,10 @@ function renderSettings(){
     if(val) val.textContent=Settings.sens[k].toFixed(2)+'×';
   }
   const touch=isTouchDevice;
-  const pc=$('envParticlesChk'),fd=$('envFixedDayChk');
+  const pc=$('envParticlesChk'),fd=$('envFixedDayChk'),ac=$('animEnabledChk');
   if(pc) pc.checked=Settings.env.particles;
   if(fd) fd.checked=Settings.env.fixedDay;
+  if(ac) ac.checked=Settings.anim!==false;
   $('keybindBox').style.display=touch?'none':'block';
   $('t-keybindTouch').style.display=touch?'block':'none';
   const list=$('keybindList'); if(!list) return;
@@ -3947,11 +4221,13 @@ $('envParticlesChk').addEventListener('change',e=>{
   Settings.env.particles=e.target.checked; saveSettings(); Sound.ui(); });
 $('envFixedDayChk').addEventListener('change',e=>{
   Settings.env.fixedDay=e.target.checked; saveSettings(); Sound.ui(); });
+$('animEnabledChk').addEventListener('change',e=>{
+  Settings.anim=e.target.checked; saveSettings(); Sound.ui(); });
 $('settingsBtn').onclick=()=>toggleSettings();
 $('settingsClose').onclick=()=>toggleSettings(false);
 $('settingsReset').onclick=()=>{
   Settings.keys={...DEFAULT_KEYS}; Settings.sens={mouse:1,touch:1,zoom:1};
-  Settings.env={particles:true,fixedDay:false};
+  Settings.env={particles:true,fixedDay:false}; Settings.anim=true;
   keybindListening=null; saveSettings(); renderSettings();
   toast(I18N[lang].settingsResetDone); Sound.ui();
 };
@@ -5420,8 +5696,25 @@ function updateNpcs(dt){
     const pos=npcPosAtClient(def);
     mesh.position.set(pos.x,0,pos.z);
     const d=Math.hypot(P.x-pos.x,P.z-pos.z);
-    // 靠近玩家时面向玩家（位置仍按确定性巡逻，与服务端判距一致）
-    mesh.rotation.y=(started&&d<6)?Math.atan2(P.x-pos.x,P.z-pos.z):pos.heading;
+    // 巡逻实际速度驱动步态；身体朝移动方向（防倒走），靠近玩家只转头看人，
+    // 夜晚休息/静止时才转身面向玩家。位置仍按确定性巡逻，与服务端判距一致。
+    const ud=mesh.userData;
+    let vx=0,vz=0,speed=0;
+    if(ud.prevX!==undefined&&dt>0){
+      vx=(pos.x-ud.prevX)/dt; vz=(pos.z-ud.prevZ)/dt;
+      speed=Math.hypot(vx,vz);
+      if(speed>4){ speed=0; vx=vz=0; } // 夜休/巡逻端点跳变不播步态
+    }
+    ud.prevX=pos.x; ud.prevZ=pos.z;
+    if(ud.animHeading===undefined) ud.animHeading=pos.heading;
+    const toPlayer=Math.atan2(P.x-pos.x,P.z-pos.z);
+    const want=(pos.resting&&started&&d<6)?toPlayer:
+      headingFromVelocity(vx,vz,pos.heading);
+    ud.animHeading=turnTowards(ud.animHeading,want,dt*6);
+    mesh.rotation.y=ud.animHeading;
+    updateAvatarAnim(mesh,dt,{speed,distance:d,
+      headYaw:(started&&d<6&&!pos.resting)?
+        angleDelta(ud.animHeading,toPlayer):0});
     const plate=mesh.userData.nameplate;
     if(plate){ const op=nameplateOpacity(d);
       plate.visible=op>0; plate.material.opacity=op; }
@@ -6104,8 +6397,14 @@ function updateWishes(dt){
     mesh.visible=show;
     if(show){
       const d=Math.hypot(P.x-def.x,P.z-def.z);
-      if(started&&d<7) mesh.rotation.y=Math.atan2(P.x-def.x,P.z-def.z);
+      const ud=mesh.userData;
+      if(ud.animHeading===undefined) ud.animHeading=mesh.rotation.y;
+      if(started&&d<7)
+        ud.animHeading=turnTowards(ud.animHeading,
+          Math.atan2(P.x-def.x,P.z-def.z),dt*4);
+      mesh.rotation.y=ud.animHeading;
       mesh.position.y=Math.sin(Date.now()/900+def.x)*0.04; // 微微浮动
+      updateAvatarAnim(mesh,dt,{speed:0,distance:d}); // 静立呼吸微动
       const plate=mesh.userData.nameplate;
       if(plate){ const op=nameplateOpacity(d);
         plate.visible=op>0; plate.material.opacity=op; }
@@ -6457,6 +6756,7 @@ function start(skipConnect){
 
 /* ============ 主循环 ============ */
 const clock=new THREE.Clock(); let saveTimer=0;
+const selfAnim={prevX:null,prevZ:null,speed:0,heading:Math.PI};
 function animate(){
   requestAnimationFrame(animate);
   const dt=Math.min(clock.getDelta(),0.05);
@@ -6507,6 +6807,28 @@ function animate(){
     }
   }
 
+  /* 自己步态：实际位移速度驱动步频（防滑步），视觉朝向平滑转身到移动
+     方向（防倒走/瞬间转身）；逻辑朝向 P.heading 不变，建造/交互不受影响 */
+  {
+    if(selfAnim.prevX===null||Math.hypot(P.x-selfAnim.prevX,P.z-selfAnim.prevZ)>25){
+      selfAnim.prevX=P.x; selfAnim.prevZ=P.z; selfAnim.speed=0;
+      selfAnim.heading=P.heading;
+    }
+    const mvx=dt>0?(P.x-selfAnim.prevX)/dt:0, mvz=dt>0?(P.z-selfAnim.prevZ)/dt:0;
+    let mspeed=Math.hypot(mvx,mvz);
+    if(mspeed>16) mspeed=0; // 传送/恢复存档跳变不播步态
+    selfAnim.speed+=(mspeed-selfAnim.speed)*Math.min(1,dt*14);
+    P.speed=selfAnim.speed;
+    const wantHeading=(P.riding||P.busId)?P.heading:
+      headingFromVelocity(mvx,mvz,P.heading);
+    selfAnim.heading=turnTowards(selfAnim.heading,wantHeading,
+      dt*(P.riding||P.busId?20:10));
+    player.rotation.y=selfAnim.heading;
+    updateAvatarAnim(player,dt,{speed:selfAnim.speed,riding:P.riding,
+      seated:!!P.busId,fishing:!!fishing,
+      fishBite:!!(fishing&&fishing.phase==='bite'),distance:0});
+    selfAnim.prevX=P.x; selfAnim.prevZ=P.z;
+  }
   Net.tick(dt);
   updateLand(dt);
   updateNpcs(dt); // 六期 NPC 巡逻/面向玩家/追踪条
@@ -6627,7 +6949,10 @@ window.__maodou={resources,nodes,houses,colliders,inventory,player:P,bikes,Sound
   questProgressClient,questTrackerTarget,
   Wish,WISH_DEFS,wishVisibleNow,wishState,myTitle,openWishDialog,setQuestTab,
   Env,applyEnvSnapshot,envGameTime,gameTimeAtClient,Animals,ANIMAL_DEFS,
-  animalPosAt,nearestAnimal,petAnimal,updateEnv};
+  animalPosAt,nearestAnimal,petAnimal,updateEnv,
+  Anim:{ANIM_STATES,GAIT_PARAMS,gaitForSpeed,animStateForSpeed,angleDelta,
+    turnTowards,headingFromVelocity,updateAvatarAnim,updateAnimalAnim,
+    triggerAvatarAction}};
 console.log('[毛豆村] 骨架要素',features.length,'道路',roads.length,'民房生成',houses.length,
   '树木资源点',resources.length,'钓鱼点',nodes.filter(n=>n.type==='fish').length,
   '矿点',nodes.filter(n=>n.type==='ore').length);
