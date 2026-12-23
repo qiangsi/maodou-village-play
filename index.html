@@ -80,6 +80,10 @@
   #mapZoomCtl{top:64px} #mapClose{top:10px}
   #mapClose button{background:rgba(194,59,46,.9)}
   #soundRow{display:flex;align-items:center;gap:6px}
+  #viewBtn{cursor:pointer;text-decoration:underline}
+  #crosshair{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);z-index:6;
+    color:rgba(255,255,255,.85);font-size:18px;pointer-events:none;display:none;
+    text-shadow:0 0 4px rgba(0,0,0,.7)}
   #soundBtn{background:transparent;border:none;color:inherit;font-size:16px;cursor:pointer;padding:2px}
   #vol{width:74px;accent-color:#e8a33d}
   /* 触屏控件（默认隐藏，触屏设备进入游戏后显示） */
@@ -360,13 +364,14 @@
   <div class="row"><b id="hudName"></b> · <span id="hudPlace">乔村</span></div>
   <div class="row">🪵 <span id="t-wood">木材</span> × <b id="woodCount">0</b> · 🎣 <b id="fishCount">0</b> · ⛏ <b id="oreCount">0</b> · 🫘 <b id="coinCount">0</b></div>
   <div class="row" id="toolHud" style="font-size:13px;opacity:.95"></div>
-  <div class="row"><span id="mapBtn">🗺 <span id="t-map">大地图 (M)</span></span> · <span id="bagBtn">🎒 <span id="t-bag">背包 (B)</span></span> · <span id="socialBtn">💬 <span id="t-social">社交</span></span> · <span id="marketBtn">🛒 <span id="t-market">交易行</span></span> <span id="landBtn">🏡 <span id="t-land">租地盖房</span></span> <span id="questBtn">📜 <span id="t-quests">任务</span></span> <span id="gmBtn">🛡 <span id="t-gm">GM后台</span></span> <span id="settingsBtn">⚙ <span id="t-settings">设置</span></span></div>
+  <div class="row"><span id="mapBtn">🗺 <span id="t-map">大地图 (M)</span></span> · <span id="bagBtn">🎒 <span id="t-bag">背包 (B)</span></span> · <span id="socialBtn">💬 <span id="t-social">社交</span></span> · <span id="marketBtn">🛒 <span id="t-market">交易行</span></span> <span id="landBtn">🏡 <span id="t-land">租地盖房</span></span> <span id="questBtn">📜 <span id="t-quests">任务</span></span> <span id="gmBtn">🛡 <span id="t-gm">GM后台</span></span> <span id="settingsBtn">⚙ <span id="t-settings">设置</span></span> <span id="viewBtn">👁 <span id="t-view">视角</span></span></div>
   <div class="row" id="hudKeys" style="opacity:.85;font-size:13px"></div>
   <div class="row" id="netState" style="font-size:12px;opacity:.9"></div>
   <div class="row" id="saveRow" style="font-size:12px;opacity:.85"><span id="saveState"></span> · <a href="#" id="resetSave" style="color:inherit"></a></div>
   <div class="row" id="soundRow"><button id="soundBtn" title="sound">🔊</button><input id="vol" type="range" min="0" max="100" value="70"></div>
   </div>
 </div>
+<div id="crosshair">＋</div>
 <div id="questTracker" class="panel"></div>
 <div id="hint" class="panel"></div>
 <div id="toast"></div>
@@ -514,6 +519,9 @@
     <h4 id="t-hudSettings">界面</h4>
     <label style="display:block;margin:6px 0;font-size:14px;cursor:pointer">
       <input type="checkbox" id="hudExpandChk"> <span id="t-hudExpand">展开 HUD</span></label>
+    <div style="margin:6px 0"><span id="t-viewMode">视角</span>
+      <button class="act alt" id="viewModeBtn" style="margin:0 0 0 8px;padding:6px 14px">第三人称</button>
+      <span class="note" id="t-viewNote"></span></div>
     <h4 id="t-envSettings">昼夜与天气</h4>
     <label style="display:block;margin:6px 0;font-size:14px;cursor:pointer">
       <input type="checkbox" id="envParticlesChk"> <span id="t-envParticles">天气粒子（雨）</span></label>
@@ -574,7 +582,7 @@
   <div id="joyBase"><div id="joyKnob"></div></div>
   <div id="touchBtns">
     <button id="btnMap">🗺</button><button id="btnBag">🎒</button><button id="btnSocial">💬</button><button id="btnMarket">🛒</button>
-    <button id="btnBike">🚲</button><button id="btnQuest">📜</button><button id="btnGather">✋</button>
+    <button id="btnBike">🚲</button><button id="btnQuest">📜</button><button id="btnView">👁</button><button id="btnGather">✋</button>
   </div>
 </div>
 <div id="rotate"><div>
@@ -598,7 +606,7 @@ import * as THREE from 'three';
 /* ============ 四语 UI ============ */
 const I18N = {
   'zh-CN':{title:'毛豆村',sub:'乔村（虚拟村庄原型）',nick:'昵称',enter:'进入村子',wood:'木材',
-    keys:'WASD 移动 · 点击画面鼠标转视角(ESC释放) · Shift 奔跑 · F 采集 · E 骑车/公交 · M 大地图 · B 背包',chop:'按 F 砍树',bikeOn:'按 E 骑共享单车',bikeOff:'按 E 下车',
+    keys:'WASD 移动 · 点击画面鼠标转视角(ESC释放) · Shift 奔跑 · F 采集 · E 骑车/公交 · M 大地图 · B 背包 · V 视角',chop:'按 F 砍树',bikeOn:'按 E 骑共享单车',bikeOff:'按 E 下车',
     gotWood:'木材 +1',treeDown:'树倒了！',place:'乔村',speed:'速度',guest:'村民',saved:'已存档',restored:'已恢复上次进度',reset:'重置存档',continueHint:'检测到存档，进入后恢复上次位置与物资',map:'大地图 (M)',markers:'我的标注',mapHint:'点按地图添加标注；拖动平移、滚轮/双指缩放；点地图外、✕ 或 M 关闭',markerDefault:'标记',del:'删',clickLook:'点击画面锁定鼠标转视角，ESC 释放',netSolo:'🔴 联机失败（点此重试）',netModeOnline:'🟢 联机模式：进入后与大家同一村庄',netModeSolo:'🟢 联机模式',netConnecting:'联机连接中…',netOnline:'联机中 · 在线 {n} 人',netDropped:'联机已断开，已回退单机',netFail:'联机连接失败，已回退单机',bikeTaken:'这辆车被别人骑走了',bag:'背包 (B)',backpack:'🎒 背包',fish:'鱼',ore:'矿石',
     cast:'按 F 抛竿钓鱼',waitBite:'等待咬钩…（移动取消）',bite:'咬钩了！快按 F 收竿！',
     caughtFish:'钓到{fish}！',fishEscaped:'鱼跑掉了…',fishEarly:'太早了，鱼还没咬钩',
@@ -606,7 +614,7 @@ const I18N = {
     oreGone:'矿点已挖空，过会儿再来',emptyBag:'背包还空着，去砍树、钓鱼、挖矿吧',
     rar_common:'常见',rar_uncommon:'少见',rar_rare:'稀有',rar_epic:'珍稀',
     sp_crucian:'鲫鱼',sp_carp:'鲤鱼',sp_grass:'草鱼',sp_silver:'鲢鱼',sp_catfish:'鲶鱼',sp_yellowhead:'黄颡鱼',sp_mandarin:'鳜鱼',
-    ore_stone:'石头',ore_iron:'铁矿',ore_copper:'铜矿',rotateTitle:'请横屏游玩',rotateHint:'把手机横过来，视野更宽，操作更顺手',rotateGo:'尝试自动横屏',rotateSkip:'继续竖屏',keysTouch:'左摇杆移动 · 滑动屏幕转视角 · ✋采集 · 🚲骑车',gather:'采集',sound:'声音',busBoard:'按 E 上公交（2 木头 · 全程票）',busAlight:'按 E 下车',
+    ore_stone:'石头',ore_iron:'铁矿',ore_copper:'铜矿',rotateTitle:'请横屏游玩',rotateHint:'把手机横过来，视野更宽，操作更顺手',rotateGo:'尝试自动横屏',rotateSkip:'继续竖屏',keysTouch:'左摇杆移动 · 滑动屏幕转视角 · ✋采集 · 🚲骑车 · 👁视角',gather:'采集',sound:'声音',busBoard:'按 E 上公交（2 木头 · 全程票）',busAlight:'按 E 下车',
     busNoWood:'木头不够，车票要 2 木头（去砍树吧）',busTicket:'已买全程票 -2 木头',
     busArrive:'🚌 {stop}站到了',busDepartNext:'🚌 开往下一站：{stop}',
     busRiding:'🚌 公交上 · 下一站 {stop} · 到站按 E 下车',busWaitNext:'行驶中，下一站 {stop} 才能下车',
@@ -625,7 +633,7 @@ const I18N = {
     resetDefaults:'恢复默认',settingsResetDone:'设置已恢复默认',
     act_forward:'前进',act_back:'后退',act_left:'左移',act_right:'右移',act_run:'奔跑',act_interact:'采集/交互',
     act_vehicle:'骑车/公交',act_map:'大地图',act_bag:'背包',act_social:'社交/聊天',act_land:'宅基地',
-    act_chat:'打开聊天',act_buildPlace:'建造：放置',act_buildDemolish:'建造：拆除',act_buildRotate:'建造：旋转',act_buildLevel:'建造：切层',
+    act_chat:'打开聊天',act_buildPlace:'建造：放置',act_buildDemolish:'建造：拆除',act_buildRotate:'建造：旋转',act_buildLevel:'建造：切层',act_view:'切换视角',view:'视角',viewMode:'视角模式',viewFirst:'第一人称',viewThird:'第三人称',viewNote:'V 切换（建造面板打开时 V 为放置）',
     rename:'改名',renamePh:'新昵称（1-12字）',renameFree:'你有一次免费改名机会，改后不可再改',
     renameUsed:'免费改名机会已用完',renameOk:'改名成功：{name}',renameGuest:'注册账号后可改名',
     renameErr:'改名失败：{r}',renameSame:'新昵称与现在相同',renameTaken:'这个昵称已被占用',renameBad:'昵称不合法（1-12字、无敏感词）',
@@ -660,7 +668,7 @@ const I18N = {
     resetDefaults:'恢復預設',settingsResetDone:'設定已恢復預設',
     act_forward:'前進',act_back:'後退',act_left:'左移',act_right:'右移',act_run:'奔跑',act_interact:'採集/互動',
     act_vehicle:'騎車/公車',act_map:'大地圖',act_bag:'背包',act_social:'社交/聊天',act_land:'宅基地',
-    act_chat:'開啟聊天',act_buildPlace:'建造：放置',act_buildDemolish:'建造：拆除',act_buildRotate:'建造：旋轉',act_buildLevel:'建造：切層',
+    act_chat:'開啟聊天',act_buildPlace:'建造：放置',act_buildDemolish:'建造：拆除',act_buildRotate:'建造：旋轉',act_buildLevel:'建造：切層',act_view:'切換視角',view:'視角',viewMode:'視角模式',viewFirst:'第一人稱',viewThird:'第三人稱',viewNote:'V 切換（建造面板開啟時 V 為放置）',
     rename:'改名',renamePh:'新暱稱（1-12字）',renameFree:'你有一次免費改名機會，改後不可再改',
     renameUsed:'免費改名機會已用完',renameOk:'改名成功：{name}',renameGuest:'註冊帳號後可改名',
     renameErr:'改名失敗：{r}',renameSame:'新暱稱與現在相同',renameTaken:'這個暱稱已被佔用',renameBad:'暱稱不合法（1-12字、無敏感詞）',
@@ -696,7 +704,7 @@ const I18N = {
     keyConflict:'Key "{key}" was bound to "{act}" — swapped',resetDefaults:'Reset defaults',settingsResetDone:'Settings reset to defaults',
     act_forward:'Move forward',act_back:'Move back',act_left:'Move left',act_right:'Move right',act_run:'Run',act_interact:'Gather / interact',
     act_vehicle:'Bike / bus',act_map:'Map',act_bag:'Backpack',act_social:'Social / chat',act_land:'Homestead',
-    act_chat:'Open chat',act_buildPlace:'Build: place',act_buildDemolish:'Build: demolish',act_buildRotate:'Build: rotate',act_buildLevel:'Build: switch level',
+    act_chat:'Open chat',act_buildPlace:'Build: place',act_buildDemolish:'Build: demolish',act_buildRotate:'Build: rotate',act_buildLevel:'Build: switch level',act_view:'Toggle view',view:'View',viewMode:'View mode',viewFirst:'First person',viewThird:'Third person',viewNote:'V toggles (V places while build menu is open)',
     rename:'Rename',renamePh:'New nickname (1-12 chars)',renameFree:'You have one free rename. It cannot be changed again after.',
     renameUsed:'Free rename already used',renameOk:'Renamed to {name}',renameGuest:'Register an account to rename',
     renameErr:'Rename failed: {r}',renameSame:'That is already your nickname',renameTaken:'That nickname is taken',renameBad:'Invalid nickname (1-12 chars, no banned words)',
@@ -732,7 +740,7 @@ const I18N = {
     keyConflict:'キー「{key}」は「{act}」に割り当て済みのため交換しました',resetDefaults:'初期設定に戻す',settingsResetDone:'設定を初期値に戻しました',
     act_forward:'前進',act_back:'後退',act_left:'左移動',act_right:'右移動',act_run:'ダッシュ',act_interact:'採集/インタラクト',
     act_vehicle:'自転車/バス',act_map:'地図',act_bag:'リュック',act_social:'ソーシャル/チャット',act_land:'宅地',
-    act_chat:'チャットを開く',act_buildPlace:'建築：配置',act_buildDemolish:'建築：撤去',act_buildRotate:'建築：回転',act_buildLevel:'建築：階層切替',
+    act_chat:'チャットを開く',act_buildPlace:'建築：配置',act_buildDemolish:'建築：撤去',act_buildRotate:'建築：回転',act_buildLevel:'建築：階層切替',act_view:'視点切替',view:'視点',viewMode:'視点モード',viewFirst:'一人称',viewThird:'三人称',viewNote:'Vで切替（建築メニュー中はVで配置）',
     rename:'名前変更',renamePh:'新しいニックネーム（1-12文字）',renameFree:'無料の名前変更が1回あります。変更後は再変更できません。',
     renameUsed:'無料の名前変更は使用済みです',renameOk:'名前を変更しました：{name}',renameGuest:'アカウント登録後に名前変更できます',
     renameErr:'名前変更に失敗：{r}',renameSame:'現在のニックネームと同じです',renameTaken:'そのニックネームは使用中です',renameBad:'ニックネームが不正です（1-12文字、禁止語なし）',
@@ -983,7 +991,7 @@ const FB_I18N={
   gmResetPasswordNeedUser:'アカウントプレイヤーを選ぶかユーザー名を入力してください（ゲストにパスワードなし）'}};
 function ft(key){ const d=FB_I18N[lang]||FB_I18N['zh-CN'];
   return d[key]||FB_I18N['zh-CN'][key]||key; }
-const BUILD_VERSION='2026-12-24.1'; // 版本标识：登录页/HUD 显示，排查缓存旧版
+const BUILD_VERSION='2026-12-24.2'; // 版本标识：登录页/HUD 显示，排查缓存旧版
 const DEFAULT_SERVER='wss://1-94-255-126.sslip.io';
 // 默认联机：无 ?server= 也连默认服务器（旧版无参数=单机，互相看不见的根因）；
 // ?server= 覆盖，?solo=1 才单机
@@ -1007,13 +1015,15 @@ const $ = id => document.getElementById(id);
 /* ---- 体验包：设置（自定义按键/灵敏度）独立存 localStorage，不随存档重置 ---- */
 const SETTINGS_KEY='maodou-village-settings-v1';
 const KEY_ACTIONS=['forward','back','left','right','run','interact','vehicle',
-  'map','bag','social','land','quests','chat','buildPlace','buildDemolish','buildRotate','buildLevel'];
+  'map','bag','social','land','quests','chat','buildPlace','buildDemolish','buildRotate','buildLevel','view'];
 const DEFAULT_KEYS={forward:'KeyW',back:'KeyS',left:'KeyA',right:'KeyD',run:'ShiftLeft',
   interact:'KeyF',vehicle:'KeyE',map:'KeyM',bag:'KeyB',social:'KeyC',land:'KeyG',
-  quests:'KeyQ',chat:'Enter',buildPlace:'KeyV',buildDemolish:'KeyX',buildRotate:'KeyR',buildLevel:'KeyT'};
+  quests:'KeyQ',chat:'Enter',buildPlace:'KeyV',buildDemolish:'KeyX',buildRotate:'KeyR',buildLevel:'KeyT',
+  view:'KeyV'}; // view 与 buildPlace 共用 V：建造面板打开时放置，否则切换视角（C 已被社交占用）
 const ARROW_ACTIONS={ArrowUp:'forward',ArrowDown:'back',ArrowLeft:'left',ArrowRight:'right'};
 const SENS_MIN=0.3,SENS_MAX=2.5;
 const Settings={keys:{...DEFAULT_KEYS},sens:{mouse:1,touch:1,zoom:1},anim:true,
+  viewMode:'third', // 视角偏好：third 第三人称（默认）/ first 第一人称
   hudExpanded:false, // 反馈包：HUD 默认精简（天气/时间/方向），展开状态持久化
   env:{particles:true,fixedDay:false}}; // 七期画质/昼夜本地设置；anim=肢体动画开关
 try{ const savedSet=JSON.parse(localStorage.getItem(SETTINGS_KEY)||'null');
@@ -1024,6 +1034,8 @@ try{ const savedSet=JSON.parse(localStorage.getItem(SETTINGS_KEY)||'null');
       Settings.env.fixedDay=!!savedSet.env.fixedDay; }
     if(savedSet.anim!==undefined) Settings.anim=savedSet.anim!==false;
     Settings.hudExpanded=!!savedSet.hudExpanded;
+    if(savedSet.viewMode==='first'||savedSet.viewMode==='third')
+      Settings.viewMode=savedSet.viewMode;
     if(savedSet.sens) for(const k of ['mouse','touch','zoom'])
       if(isFinite(savedSet.sens[k]))
         Settings.sens[k]=Math.max(SENS_MIN,Math.min(SENS_MAX,savedSet.sens[k]));
@@ -1038,12 +1050,18 @@ function applyHudExpanded(){
 }
 try{ $('hud').addEventListener('click',e=>{
   // 功能按钮/输入/名字牌等交互元素不触发收起，其余点 HUD 展开/收起
-  if(e.target.closest('button,input,a,select,#hudName,#netState,#mapBtn,#bagBtn,#socialBtn,#marketBtn,#landBtn,#questBtn,#gmBtn,#settingsBtn')) return;
+  if(e.target.closest('button,input,a,select,#hudName,#netState,#mapBtn,#bagBtn,#socialBtn,#marketBtn,#landBtn,#questBtn,#gmBtn,#settingsBtn,#viewBtn')) return;
   Settings.hudExpanded=!Settings.hudExpanded; saveSettings(); applyHudExpanded(); Sound.ui();
 }); }catch(e){}
 applyHudExpanded();
-function actionForCode(code){
-  for(const a of KEY_ACTIONS) if(Settings.keys[a]===code) return a;
+function actionForCode(code,buildOpen){
+  const hits=KEY_ACTIONS.filter(a=>Settings.keys[a]===code);
+  if(hits.length>1){ // view/buildPlace 共用一键时按建造面板状态分流
+    if(hits.includes('view')&&hits.includes('buildPlace'))
+      return buildOpen?'buildPlace':'view';
+    return hits[0];
+  }
+  if(hits.length===1) return hits[0];
   return ARROW_ACTIONS[code]||null; // 方向键始终可移动（副键，不可改绑）
 }
 function keyLabel(code){
@@ -1110,7 +1128,8 @@ function applyLang(){
     $('t-sensTouch').textContent=t.sensTouch; $('t-sensZoom').textContent=t.sensZoom;
     $('t-keybindTitle').textContent=t.keybindTitle; $('t-keybindHint').textContent=t.keybindHint;
     $('t-keybindTouch').textContent=t.keybindTouch; $('settingsReset').textContent=t.resetDefaults;
-    renderSettings(); renderRename(); }catch(e){}
+    renderSettings(); renderRename();
+    try{ renderViewUi(); }catch(e2){} }catch(e){}
   try{ $('t-envSettings').textContent=et('envSettings');
     $('t-envParticles').textContent=et('envParticles');
     $('t-envFixedDay').textContent=et('envFixedDay');
@@ -2272,6 +2291,39 @@ function refreshAllNameplates(){
 const player=makeAvatar(0xe8a33d,0x3a7d44);
 player.position.set(0,0,0); scene.add(player);
 const P={x:0,z:0,heading:Math.PI,yaw:Math.PI,pitch:0.32,camDist:11,speed:0,riding:false,busId:null};
+/* ============ 视角切换：第三人称（默认）/ 第一人称 ============
+   blend 0=第三 1=第一，切换时 0.3s 平滑插值；fpPitch 为第一人称俯仰
+   （弧度，+抬头），与第三人称 P.pitch（相机高度角）分开存，互不干扰。 */
+const View={mode:Settings.viewMode==='first'?'first':'third',
+  blend:Settings.viewMode==='first'?1:0,fpPitch:0};
+function isFirstPerson(){ return View.mode==='first'; }
+function renderViewUi(){
+  const t=I18N[lang], label=isFirstPerson()?t.viewFirst:t.viewThird;
+  const vb=$('t-view'); if(vb) vb.textContent=t.view+'·'+label;
+  const vm=$('t-viewMode'); if(vm) vm.textContent=t.viewMode;
+  const btn=$('viewModeBtn'); if(btn) btn.textContent=label;
+  const note=$('t-viewNote'); if(note) note.textContent=t.viewNote;
+  const tv=$('btnView'); if(tv) tv.title=t.view+'·'+label;
+}
+function applySelfVisibility(){ // 第一人称隐藏身体/头/腿/名字牌，只留手臂与工具
+  const hide=View.blend>0.85, q=player.userData.parts; if(!q) return;
+  for(const k of ['body','head','cap','brim','legL','legR'])
+    if(q[k]) q[k].visible=!hide;
+  if(player.userData.nameplate) player.userData.nameplate.visible=!hide;
+}
+function setViewMode(mode,announce){
+  View.mode=(mode==='first')?'first':'third';
+  Settings.viewMode=View.mode; saveSettings(); renderViewUi();
+  if(announce){ toast(I18N[lang][isFirstPerson()?'viewFirst':'viewThird']);
+    try{ Sound.ui(); }catch(e){} }
+}
+function toggleView(){ if(!started) return;
+  setViewMode(isFirstPerson()?'third':'first',true); }
+try{ $('viewBtn').onclick=()=>toggleView();
+  $('viewModeBtn').onclick=()=>{ setViewMode(isFirstPerson()?'third':'first',true); };
+  $('btnView').addEventListener('pointerdown',e=>{ e.preventDefault();
+    e.stopPropagation(); toggleView(); });
+  renderViewUi(); }catch(e){}
 
 /* ============ 七期：昼夜 + 天气 + 动物 ============
    昼夜：游戏内一天 24 分钟真实时间（服务端 dayMs/dayOffsetMs 权威，
@@ -2892,7 +2944,7 @@ function makeBusMesh(){
   }
   const door=new THREE.Mesh(new THREE.BoxGeometry(0.07,1.95,1.15),glass.clone());
   door.material.opacity=0.8; door.position.set(1.32,1.42,3.1); bus.add(door);
-  bus.userData.door=door;
+  bus.userData.door=door; bus.userData.glass=[windows,shield];
   const wheels=[];
   for(const [wx,wz] of [[-1.18,3.1],[1.18,3.1],[-1.18,-3.1],[1.18,-3.1]]){
     const wheel=new THREE.Group(); wheel.position.set(wx,0.48,wz);
@@ -3390,9 +3442,15 @@ addEventListener('keydown',e=>{
     e.preventDefault(); e.stopPropagation();
     const act=keybindListening; keybindListening=null;
     if(e.code!=='Escape'){
-      const conflict=KEY_ACTIONS.find(a=>a!==act&&Settings.keys[a]===e.code);
+      // view 与 buildPlace 允许共用一键（上下文分流），不算冲突
+      const sharedPair=(a,b)=>(a==='view'&&b==='buildPlace')||(a==='buildPlace'&&b==='view');
+      const conflict=KEY_ACTIONS.find(a=>a!==act&&Settings.keys[a]===e.code&&
+        !sharedPair(a,act));
       if(conflict){ // 冲突：与对方交换按键并提示，不产生重复绑定
         Settings.keys[conflict]=Settings.keys[act];
+        if(act!=='view'&&act!=='buildPlace'&&
+           Settings.keys.view===e.code&&Settings.keys.buildPlace===e.code)
+          Settings.keys.view=Settings.keys.buildPlace=Settings.keys[act];
         toast(I18N[lang].keyConflict.replace('{key}',keyLabel(e.code))
           .replace('{act}',I18N[lang]['act_'+conflict]||conflict));
       }
@@ -3401,7 +3459,7 @@ addEventListener('keydown',e=>{
     renderSettings(); return;
   }
   if(e.target&&(e.target.tagName==='INPUT'||e.target.tagName==='SELECT'||e.target.tagName==='TEXTAREA')) return;
-  const act=actionForCode(e.code);
+  const act=actionForCode(e.code,typeof Land!=='undefined'&&Land.buildOpen);
   if(act) keys[act]=true;
   if(act==='run'&&e.code==='ShiftRight') keys.run=true;
   if(e.code==='ShiftRight'&&Settings.keys.run==='ShiftLeft') keys.run=true; // 右Shift副键
@@ -3417,6 +3475,7 @@ addEventListener('keydown',e=>{
   if(act==='buildLevel'&&started&&Land.buildOpen){ Land.level=Land.level?0:1; renderBuild(); }
   if(act==='buildPlace'&&started&&Land.buildOpen) tryPlaceBuilding();
   if(act==='buildDemolish'&&started&&Land.buildOpen) tryDemolishBuilding();
+  if(act==='view'&&started&&!e.repeat) toggleView();
   if(e.code==='Escape'){ if(mapOpen) toggleBigmap(false); if(bagOpen) toggleBackpack(false);
     if(craftOpen) toggleCraft(false); if(GM.open) toggleGm(false);
     if(settingsOpen) toggleSettings(false);
@@ -3425,7 +3484,7 @@ addEventListener('keydown',e=>{
     if(typeof Wish!=='undefined'&&Wish.dialogWish) closeWishDialog(); }
 });
 addEventListener('keyup',e=>{
-  const act=actionForCode(e.code);
+  const act=actionForCode(e.code,typeof Land!=='undefined'&&Land.buildOpen);
   if(act) keys[act]=false;
   if(e.code==='ShiftRight') keys.run=false;
 });
@@ -3458,7 +3517,8 @@ addEventListener('pointercancel',e=>{
 addEventListener('pointermove',e=>{
   if(document.pointerLockElement===renderer.domElement){ // 锁定后移动鼠标直接转视角，ESC 由浏览器释放
     P.yaw-=e.movementX*0.0022*Settings.sens.mouse;
-    P.pitch=clamp(P.pitch+e.movementY*0.0022*Settings.sens.mouse,0.05,1.25);
+    if(isFirstPerson()) View.fpPitch=clamp(View.fpPitch-e.movementY*0.0022*Settings.sens.mouse,-1.35,1.35);
+    else P.pitch=clamp(P.pitch+e.movementY*0.0022*Settings.sens.mouse,0.05,1.25);
     return;
   }
   if(e.pointerType!=='mouse'){
@@ -3466,15 +3526,18 @@ addEventListener('pointermove',e=>{
     const r=touchMove(TouchPtrs,e.pointerId,e.clientX,e.clientY);
     if(r.type==='look'){ // 单指滑动转视角（与摇杆/按钮互不干扰）
       P.yaw-=r.dx*0.005*Settings.sens.touch;
-      P.pitch=clamp(P.pitch+r.dy*0.004*Settings.sens.touch,0.05,1.25);
-    }else if(r.type==='pinch'){ // 双指捏合缩放相机，不转视角
-      P.camDist=pinchCamDist(pinchStartDist,r.dist,pinchStartCam,Settings.sens.zoom);
+      if(isFirstPerson()) View.fpPitch=clamp(View.fpPitch-r.dy*0.004*Settings.sens.touch,-1.35,1.35);
+      else P.pitch=clamp(P.pitch+r.dy*0.004*Settings.sens.touch,0.05,1.25);
+    }else if(r.type==='pinch'){ // 双指捏合缩放相机（第一人称不缩放），不转视角
+      if(!isFirstPerson())
+        P.camDist=pinchCamDist(pinchStartDist,r.dist,pinchStartCam,Settings.sens.zoom);
     }
     return;
   }
   if(!dragging) return;
   P.yaw-=(e.clientX-lastMX)*0.005*Settings.sens.mouse;
-  P.pitch=clamp(P.pitch+(e.clientY-lastMY)*0.004*Settings.sens.mouse,0.05,1.25);
+  if(isFirstPerson()) View.fpPitch=clamp(View.fpPitch-(e.clientY-lastMY)*0.004*Settings.sens.mouse,-1.35,1.35);
+  else P.pitch=clamp(P.pitch+(e.clientY-lastMY)*0.004*Settings.sens.mouse,0.05,1.25);
   lastMX=e.clientX; lastMY=e.clientY;
 });
 addEventListener('wheel',e=>{
@@ -3485,7 +3548,8 @@ addEventListener('wheel',e=>{
   if(bagOpen) return;
   if(e.target!==renderer.domElement&&document.pointerLockElement!==renderer.domElement)
     return; // 面板内滚轮不缩放视角
-  P.camDist=clamp(P.camDist*Math.exp(e.deltaY*0.0011*Settings.sens.zoom),CAM_MIN,CAM_MAX);
+  if(!isFirstPerson()) // 第一人称滚轮不缩放，距离偏好保留给第三人称
+    P.camDist=clamp(P.camDist*Math.exp(e.deltaY*0.0011*Settings.sens.zoom),CAM_MIN,CAM_MAX);
 },{passive:true});
 addEventListener('contextmenu',e=>{ if(started) e.preventDefault(); });
 document.addEventListener('gesturestart',e=>e.preventDefault()); // iOS 双指手势不缩放页面
@@ -4602,6 +4666,7 @@ function renderSettings(){
     if(el) el.value=Math.round(Settings.sens[k]*100);
     if(val) val.textContent=Settings.sens[k].toFixed(2)+'×';
   }
+  try{ renderViewUi(); }catch(e){}
   const touch=isTouchDevice;
   const pc=$('envParticlesChk'),fd=$('envFixedDayChk'),ac=$('animEnabledChk');
   const hc=$('hudExpandChk'); if(hc) hc.checked=!!Settings.hudExpanded;
@@ -4643,6 +4708,7 @@ $('settingsReset').onclick=()=>{
   Settings.keys={...DEFAULT_KEYS}; Settings.sens={mouse:1,touch:1,zoom:1};
   Settings.env={particles:true,fixedDay:false}; Settings.anim=true;
   Settings.hudExpanded=false; applyHudExpanded();
+  setViewMode('third');
   keybindListening=null; saveSettings(); renderSettings();
   toast(I18N[lang].settingsResetDone); Sound.ui();
 };
@@ -7472,6 +7538,7 @@ function animate(){
 
   /* 自己步态：实际位移速度驱动步频（防滑步），视觉朝向平滑转身到移动
      方向（防倒走/瞬间转身）；逻辑朝向 P.heading 不变，建造/交互不受影响 */
+  if(started&&isFirstPerson()&&!P.riding&&!P.busId) P.heading=P.yaw;
   {
     if(selfAnim.prevX===null||Math.hypot(P.x-selfAnim.prevX,P.z-selfAnim.prevZ)>25){
       selfAnim.prevX=P.x; selfAnim.prevZ=P.z; selfAnim.speed=0;
@@ -7483,7 +7550,7 @@ function animate(){
     selfAnim.speed+=(mspeed-selfAnim.speed)*Math.min(1,dt*14);
     P.speed=selfAnim.speed;
     const wantHeading=(P.riding||P.busId)?P.heading:
-      headingFromVelocity(mvx,mvz,P.heading);
+      (isFirstPerson()?P.yaw:headingFromVelocity(mvx,mvz,P.heading));
     selfAnim.heading=turnTowards(selfAnim.heading,wantHeading,
       dt*(P.riding||P.busId?20:10));
     player.rotation.y=selfAnim.heading;
@@ -7542,12 +7609,40 @@ function animate(){
     fishing=null; toast(I18N[lang].fishEscaped); // 服务端结果未到也先释放状态
   }
 
-  /* 相机第三人称跟随 */
-  const tx=P.x-Math.sin(P.yaw)*Math.cos(P.pitch)*P.camDist;
-  const tz=P.z-Math.cos(P.yaw)*Math.cos(P.pitch)*P.camDist;
-  const ty=1.8+Math.sin(P.pitch)*P.camDist;
-  camera.position.lerp(new THREE.Vector3(tx,Math.max(ty,1.2),tz),Math.min(1,dt*8));
-  camera.lookAt(P.x,1.7,P.z);
+  /* 相机：第三人称跟随 / 第一人称头部视角，blend 0.3s 平滑过渡 */
+  {
+    const target=isFirstPerson()?1:0;
+    if(View.blend!==target)
+      View.blend=clamp(View.blend+Math.sign(target-View.blend)*dt/0.3,0,1);
+    const k=View.blend*View.blend*(3-2*View.blend); // smoothstep
+    const baseY=player.position.y||0;
+    // 第三人称：滚轮/捏合距离，相机不穿地（最低 1.2m 简单抬升）
+    const tp=new THREE.Vector3(
+      P.x-Math.sin(P.yaw)*Math.cos(P.pitch)*P.camDist,
+      Math.max(baseY+1.8+Math.sin(P.pitch)*P.camDist,1.2),
+      P.z-Math.cos(P.yaw)*Math.cos(P.pitch)*P.camDist);
+    const tl=new THREE.Vector3(P.x,baseY+1.7,P.z);
+    // 第一人称：步行眼高 1.62m；骑车车把上方 1.85m；公交座位眼高 2.05m
+    const eyeH=P.busId?2.05:(P.riding?1.85:1.62);
+    const fwdOff=P.busId?0.15:(P.riding?0.3:0.12);
+    const fp=new THREE.Vector3(P.x+Math.sin(P.yaw)*fwdOff,eyeH,
+      P.z+Math.cos(P.yaw)*fwdOff);
+    const fl=fp.clone().add(new THREE.Vector3(
+      Math.sin(P.yaw)*Math.cos(View.fpPitch)*10,
+      Math.sin(View.fpPitch)*10,
+      Math.cos(P.yaw)*Math.cos(View.fpPitch)*10));
+    const pos=tp.lerp(fp,k), look=tl.lerp(fl,k);
+    if(k>0) camera.position.copy(pos); // 过渡/第一人称直接定位（blend 已平滑）
+    else camera.position.lerp(pos,Math.min(1,dt*8));
+    camera.lookAt(look);
+    applySelfVisibility();
+    const ch=$('crosshair');
+    if(ch) ch.style.display=(started&&View.blend>0.5)?'block':'none';
+    // 公交第一人称：隐藏自己所在车的玻璃，避免隔着玻璃盒看外面
+    for(const b of Bus.buses) if(b.mesh.userData.glass)
+      for(const g of b.mesh.userData.glass)
+        g.visible=!(View.blend>0.85&&P.busId===b.id);
+  }
   // 太阳位置由 updateEnv 按昼夜轨迹接管
 
   /* 交互提示 */
@@ -7606,7 +7701,7 @@ window.__maodou={resources,nodes,houses,colliders,inventory,player:P,bikes,Sound
   get showMyName(){return showMyName;},setShowMyName,refreshAllNameplates,
   Land,PLOTS,BUILD_PIECES,toggleLand,toggleBuild,renderLand,renderBuild,
   Settings,KEY_ACTIONS,DEFAULT_KEYS,actionForCode,keyLabel,toggleSettings,renderSettings,
-  renderRename,updateResetVisibility,
+  renderRename,updateResetVisibility,View,toggleView,setViewMode,isFirstPerson,renderViewUi,
   landPlotState,canBuildPlot,buildTarget,tryPlaceBuilding,tryDemolishBuilding,
   plotDisplayName,houseModels,rotateBuildings,houseRefund,openProfileCard,
   renderAccountSecurity,applyHudExpanded,compassText,
