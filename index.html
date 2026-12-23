@@ -2,7 +2,7 @@
 <html lang="zh-CN">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
 <title>毛豆村 Maodou Village</title>
 <style>
   html,body{margin:0;padding:0;overflow:hidden;background:#87b5d6;font-family:"PingFang SC","Microsoft YaHei",sans-serif}
@@ -43,6 +43,59 @@
   #backpack .item{display:flex;justify-content:space-between;font-size:15px;line-height:1.9;border-bottom:1px solid rgba(255,255,255,.14)}
   #backpack .rar{font-size:12px;opacity:.8}
   #backpack .empty{opacity:.75;font-size:14px}
+  html,body{touch-action:none;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent}
+  #bigmap{padding:12px;box-sizing:border-box}
+  #bigmap .box{position:relative;align-items:flex-start}
+  #mapWrap{position:relative;line-height:0}
+  #bigmapCanvas{width:min(860px,94vw,88vh);height:min(860px,94vw,88vh);touch-action:none}
+  .mapCtl{position:absolute;right:10px;display:flex;flex-direction:column;gap:8px;z-index:2}
+  .mapCtl button{width:46px;height:46px;border-radius:50%;border:2px solid rgba(255,255,255,.8);
+    background:rgba(20,32,24,.82);color:#fff;font-size:22px;cursor:pointer;line-height:1}
+  #mapZoomCtl{top:64px} #mapClose{top:10px}
+  #mapClose button{background:rgba(194,59,46,.9)}
+  #soundRow{display:flex;align-items:center;gap:6px}
+  #soundBtn{background:transparent;border:none;color:inherit;font-size:16px;cursor:pointer;padding:2px}
+  #vol{width:74px;accent-color:#e8a33d}
+  /* 触屏控件（默认隐藏，触屏设备进入游戏后显示） */
+  #touchUI{display:none}
+  body.touch.started #touchUI{display:block}
+  #joyBase{position:fixed;left:22px;bottom:26px;width:128px;height:128px;border-radius:50%;z-index:7;
+    background:rgba(20,32,24,.35);border:2px solid rgba(255,255,255,.55);touch-action:none}
+  #joyKnob{position:absolute;left:50%;top:50%;width:56px;height:56px;border-radius:50%;
+    background:rgba(232,163,61,.9);border:2px solid rgba(255,255,255,.85);transform:translate(-50%,-50%)}
+  #touchBtns{position:fixed;right:18px;bottom:22px;z-index:7;display:grid;
+    grid-template-columns:repeat(2,64px);gap:12px}
+  #touchBtns button{width:64px;height:64px;border-radius:50%;border:2px solid rgba(255,255,255,.7);
+    background:rgba(20,32,24,.62);color:#fff;font-size:26px;cursor:pointer;touch-action:none}
+  #touchBtns button:active{background:rgba(232,163,61,.9)}
+  #btnGather{width:76px!important;height:76px!important;font-size:32px!important}
+  /* 横屏引导 */
+  #rotate{position:fixed;inset:0;z-index:20;display:none;align-items:center;justify-content:center;
+    background:rgba(10,18,12,.88);color:#f2f5ee;text-align:center;padding:24px;box-sizing:border-box}
+  #rotate .icon{font-size:64px;animation:rotHint 1.6s ease-in-out infinite}
+  @keyframes rotHint{0%,100%{transform:rotate(0)}50%{transform:rotate(90deg)}}
+  #rotate button{display:block;margin:14px auto 0;padding:12px 30px;border:none;border-radius:10px;
+    background:#e8a33d;color:#fff;font-size:16px;cursor:pointer}
+  #rotate button.ghost{background:transparent;border:1px solid rgba(255,255,255,.6)}
+  @media (max-width:820px){
+    #hud{left:8px;top:8px;padding:8px 10px;max-width:56vw}
+    #hud .row{font-size:13px;line-height:1.55}
+    #hudKeys{display:none}
+    #minimapWrap{right:8px;top:8px}
+    #minimap{width:104px;height:104px}
+    #compass{font-size:12px}
+    #credit{display:none}
+    #langHud{left:8px;bottom:8px}
+    body.touch #langHud{display:none}
+    #hint{bottom:118px;font-size:14px;max-width:88vw}
+    #login .card{min-width:0;width:min(92vw,360px);box-sizing:border-box}
+    #login h1{font-size:28px}
+    #nick{width:min(220px,72vw)}
+    #bigmap .box{flex-direction:column;align-items:center;gap:8px}
+    #bigmapCanvas{width:min(94vw,62vh);height:min(94vw,62vh)}
+    #markerPanel{min-width:0;width:min(94vw,520px);max-height:24vh;box-sizing:border-box}
+    #backpack .box{min-width:0;width:92vw;box-sizing:border-box}
+  }
 </style>
 <script type="importmap">
 {"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js"}}
@@ -69,16 +122,39 @@
   <div class="row" id="hudKeys" style="opacity:.85;font-size:13px"></div>
   <div class="row" id="netState" style="font-size:12px;opacity:.9"></div>
   <div class="row" style="font-size:12px;opacity:.85"><span id="saveState"></span> · <a href="#" id="resetSave" style="color:inherit"></a></div>
+  <div class="row" id="soundRow"><button id="soundBtn" title="sound">🔊</button><input id="vol" type="range" min="0" max="100" value="70"></div>
 </div>
 <div id="hint" class="panel"></div>
 <div id="toast"></div>
 <div id="minimapWrap"><canvas id="minimap" width="180" height="180"></canvas><div id="compass">N ↑</div></div>
 <div id="langHud" class="langbar"></div>
 <div id="bigmap"><div class="box">
-  <canvas id="bigmapCanvas" width="860" height="860"></canvas>
+  <div id="mapWrap">
+    <canvas id="bigmapCanvas" width="860" height="860"></canvas>
+    <div class="mapCtl" id="mapClose"><button id="mapCloseBtn" title="close">✕</button></div>
+    <div class="mapCtl" id="mapZoomCtl">
+      <button id="mapZoomIn" title="zoom in">＋</button>
+      <button id="mapZoomOut" title="zoom out">－</button>
+      <button id="mapZoomReset" title="reset">⌂</button>
+    </div>
+  </div>
   <div id="markerPanel" class="panel"><h3 id="t-markers">我的标注</h3><p id="t-mapHint" style="font-size:13px;opacity:.85"></p><div id="markerList"></div></div>
 </div></div>
 <div id="backpack"><div class="box panel"><h3 id="t-backpack">🎒 背包</h3><div id="bagList"></div></div></div>
+<div id="touchUI">
+  <div id="joyBase"><div id="joyKnob"></div></div>
+  <div id="touchBtns">
+    <button id="btnMap">🗺</button><button id="btnBag">🎒</button>
+    <button id="btnBike">🚲</button><button id="btnGather">✋</button>
+  </div>
+</div>
+<div id="rotate"><div>
+  <div class="icon">📱</div>
+  <h2 id="t-rotateTitle">请横屏游玩</h2>
+  <p id="t-rotateHint">把手机横过来，视野更宽，操作更顺手</p>
+  <button id="rotateGo">尝试自动横屏</button>
+  <button id="rotateSkip" class="ghost">继续竖屏</button>
+</div></div>
 <div id="credit">地图数据 © OpenStreetMap contributors (ODbL) · 毛豆村原型</div>
 
 <script>
@@ -94,44 +170,44 @@ import * as THREE from 'three';
 const I18N = {
   'zh-CN':{title:'毛豆村',sub:'山西侯马 · 乔村（1:1 现实地图原型）',nick:'昵称',enter:'进入村子',wood:'木材',
     keys:'WASD 移动 · 点击画面鼠标转视角(ESC释放) · Shift 奔跑 · F 采集 · M 大地图 · B 背包',chop:'按 F 砍树',bikeOn:'按 E 骑共享单车',bikeOff:'按 E 下车',
-    gotWood:'木材 +1',treeDown:'树倒了！',place:'乔村',speed:'速度',guest:'村民',saved:'已存档',restored:'已恢复上次进度',reset:'重置存档',continueHint:'检测到存档，进入后恢复上次位置与物资',map:'大地图 (M)',markers:'我的标注',mapHint:'点击地图任意位置添加标注并写备注；M 或点地图外关闭',markerDefault:'标记',del:'删',clickLook:'点击画面锁定鼠标转视角，ESC 释放',netSolo:'单机模式',netConnecting:'联机连接中…',netOnline:'联机中 · 在线 {n} 人',netDropped:'联机已断开，已回退单机',netFail:'联机连接失败，已回退单机',bikeTaken:'这辆车被别人骑走了',bag:'背包 (B)',backpack:'🎒 背包',fish:'鱼',ore:'矿石',
+    gotWood:'木材 +1',treeDown:'树倒了！',place:'乔村',speed:'速度',guest:'村民',saved:'已存档',restored:'已恢复上次进度',reset:'重置存档',continueHint:'检测到存档，进入后恢复上次位置与物资',map:'大地图 (M)',markers:'我的标注',mapHint:'点按地图添加标注；拖动平移、滚轮/双指缩放；点地图外、✕ 或 M 关闭',markerDefault:'标记',del:'删',clickLook:'点击画面锁定鼠标转视角，ESC 释放',netSolo:'单机模式',netConnecting:'联机连接中…',netOnline:'联机中 · 在线 {n} 人',netDropped:'联机已断开，已回退单机',netFail:'联机连接失败，已回退单机',bikeTaken:'这辆车被别人骑走了',bag:'背包 (B)',backpack:'🎒 背包',fish:'鱼',ore:'矿石',
     cast:'按 F 抛竿钓鱼',waitBite:'等待咬钩…（移动取消）',bite:'咬钩了！快按 F 收竿！',
     caughtFish:'钓到{fish}！',fishEscaped:'鱼跑掉了…',fishEarly:'太早了，鱼还没咬钩',
     spotEmpty:'这个钓点暂时没鱼了，过会儿再来',mine:'按 F 挖矿',gotOre:'{ore} +{n}',
     oreGone:'矿点已挖空，过会儿再来',emptyBag:'背包还空着，去砍树、钓鱼、挖矿吧',
     rar_common:'常见',rar_uncommon:'少见',rar_rare:'稀有',rar_epic:'珍稀',
     sp_crucian:'鲫鱼',sp_carp:'鲤鱼',sp_grass:'草鱼',sp_silver:'鲢鱼',sp_catfish:'鲶鱼',sp_yellowhead:'黄颡鱼',sp_mandarin:'鳜鱼',
-    ore_stone:'石头',ore_iron:'铁矿',ore_copper:'铜矿'},
+    ore_stone:'石头',ore_iron:'铁矿',ore_copper:'铜矿',rotateTitle:'请横屏游玩',rotateHint:'把手机横过来，视野更宽，操作更顺手',rotateGo:'尝试自动横屏',rotateSkip:'继续竖屏',keysTouch:'左摇杆移动 · 滑动屏幕转视角 · ✋采集 · 🚲骑车',gather:'采集',sound:'声音'},
   'zh-TW':{title:'毛豆村',sub:'山西侯馬 · 喬村（1:1 現實地圖原型）',nick:'暱稱',enter:'進入村子',wood:'木材',
     keys:'WASD 移動 · 滑鼠拖動視角 · Shift 奔跑 · F 採集 · M 大地圖 · B 背包',chop:'按 F 砍樹',bikeOn:'按 E 騎共享單車',bikeOff:'按 E 下車',
-    gotWood:'木材 +1',treeDown:'樹倒了！',place:'喬村',speed:'速度',guest:'村民',saved:'已存檔',restored:'已恢復上次進度',reset:'重置存檔',continueHint:'偵測到存檔，進入後恢復上次位置與物資',map:'大地圖 (M)',markers:'我的標註',mapHint:'點擊地圖任意位置新增標註並寫備註；M 或點地圖外關閉',markerDefault:'標記',del:'刪',clickLook:'點擊畫面鎖定滑鼠轉視角，ESC 釋放',netSolo:'單機模式',netConnecting:'聯機連接中…',netOnline:'聯機中 · 在線 {n} 人',netDropped:'聯機已斷開，已回退單機',netFail:'聯機連接失敗，已回退單機',bikeTaken:'這輛車被別人騎走了',bag:'背包 (B)',backpack:'🎒 背包',fish:'魚',ore:'礦石',
+    gotWood:'木材 +1',treeDown:'樹倒了！',place:'喬村',speed:'速度',guest:'村民',saved:'已存檔',restored:'已恢復上次進度',reset:'重置存檔',continueHint:'偵測到存檔，進入後恢復上次位置與物資',map:'大地圖 (M)',markers:'我的標註',mapHint:'點按地圖新增標註；拖動平移、滾輪/雙指縮放；點地圖外、✕ 或 M 關閉',markerDefault:'標記',del:'刪',clickLook:'點擊畫面鎖定滑鼠轉視角，ESC 釋放',netSolo:'單機模式',netConnecting:'聯機連接中…',netOnline:'聯機中 · 在線 {n} 人',netDropped:'聯機已斷開，已回退單機',netFail:'聯機連接失敗，已回退單機',bikeTaken:'這輛車被別人騎走了',bag:'背包 (B)',backpack:'🎒 背包',fish:'魚',ore:'礦石',
     cast:'按 F 拋竿釣魚',waitBite:'等待咬鉤…（移動取消）',bite:'咬鉤了！快按 F 收竿！',
     caughtFish:'釣到{fish}！',fishEscaped:'魚跑掉了…',fishEarly:'太早了，魚還沒咬鉤',
     spotEmpty:'這個釣點暫時沒魚了，過會兒再來',mine:'按 F 挖礦',gotOre:'{ore} +{n}',
     oreGone:'礦點已挖空，過會兒再來',emptyBag:'背包還空著，去砍樹、釣魚、挖礦吧',
     rar_common:'常見',rar_uncommon:'少見',rar_rare:'稀有',rar_epic:'珍稀',
     sp_crucian:'鯽魚',sp_carp:'鯉魚',sp_grass:'草魚',sp_silver:'鰱魚',sp_catfish:'鯰魚',sp_yellowhead:'黃顙魚',sp_mandarin:'鱖魚',
-    ore_stone:'石頭',ore_iron:'鐵礦',ore_copper:'銅礦'},
+    ore_stone:'石頭',ore_iron:'鐵礦',ore_copper:'銅礦',rotateTitle:'請橫屏遊玩',rotateHint:'把手機橫過來，視野更寬，操作更順手',rotateGo:'嘗試自動橫屏',rotateSkip:'繼續豎屏',keysTouch:'左搖桿移動 · 滑動螢幕轉視角 · ✋採集 · 🚲騎車',gather:'採集',sound:'聲音'},
   'en':{title:'Maodou Village',sub:'Qiaocun, Houma, Shanxi (1:1 real-map prototype)',nick:'Nickname',enter:'Enter village',wood:'Wood',
     keys:'WASD move · drag mouse to look · Shift run · F gather · M map · B backpack',chop:'Press F to chop',bikeOn:'Press E to ride a shared bike',bikeOff:'Press E to get off',
-    gotWood:'Wood +1',treeDown:'Timber!',place:'Qiaocun',speed:'Speed',guest:'Villager',saved:'Saved',restored:'Progress restored',reset:'Reset save',continueHint:'Save found — your position and items will be restored',map:'Map (M)',markers:'My markers',mapHint:'Click anywhere on the map to add a marker with a note; M or click outside to close',markerDefault:'Marker',del:'Del',clickLook:'Click the view to lock mouse look, ESC to release',netSolo:'Solo mode',netConnecting:'Connecting…',netOnline:'Online · {n} player(s)',netDropped:'Disconnected — back to solo',netFail:'Connection failed — solo mode',bikeTaken:'That bike was taken',bag:'Backpack (B)',backpack:'🎒 Backpack',fish:'Fish',ore:'Ore',
+    gotWood:'Wood +1',treeDown:'Timber!',place:'Qiaocun',speed:'Speed',guest:'Villager',saved:'Saved',restored:'Progress restored',reset:'Reset save',continueHint:'Save found — your position and items will be restored',map:'Map (M)',markers:'My markers',mapHint:'Tap map to add a marker; drag to pan, wheel/pinch to zoom; click outside, ✕ or M to close',markerDefault:'Marker',del:'Del',clickLook:'Click the view to lock mouse look, ESC to release',netSolo:'Solo mode',netConnecting:'Connecting…',netOnline:'Online · {n} player(s)',netDropped:'Disconnected — back to solo',netFail:'Connection failed — solo mode',bikeTaken:'That bike was taken',bag:'Backpack (B)',backpack:'🎒 Backpack',fish:'Fish',ore:'Ore',
     cast:'Press F to cast',waitBite:'Waiting for a bite… (move to cancel)',bite:'Bite! Press F to reel in!',
     caughtFish:'Caught a {fish}!',fishEscaped:'It got away…',fishEarly:'Too early — no bite yet',
     spotEmpty:'No fish here for now, come back later',mine:'Press F to mine',gotOre:'{ore} +{n}',
     oreGone:'Vein mined out, come back later',emptyBag:'Empty pack — chop, fish or mine something',
     rar_common:'Common',rar_uncommon:'Uncommon',rar_rare:'Rare',rar_epic:'Epic',
     sp_crucian:'Crucian carp',sp_carp:'Carp',sp_grass:'Grass carp',sp_silver:'Silver carp',sp_catfish:'Catfish',sp_yellowhead:'Yellowhead catfish',sp_mandarin:'Mandarin fish',
-    ore_stone:'Stone',ore_iron:'Iron ore',ore_copper:'Copper ore'},
+    ore_stone:'Stone',ore_iron:'Iron ore',ore_copper:'Copper ore',rotateTitle:'Please rotate to landscape',rotateHint:'Turn your phone sideways for a wider view and easier controls',rotateGo:'Try auto-rotate',rotateSkip:'Stay in portrait',keysTouch:'Left stick to move · swipe to look · ✋ gather · 🚲 bike',gather:'Gather',sound:'Sound'},
   'ja':{title:'毛豆村',sub:'山西省侯馬市・喬村（1:1 実地図プロトタイプ）',nick:'ニックネーム',enter:'村に入る',wood:'木材',
     keys:'WASD 移動 · マウスドラッグで視点 · Shift ダッシュ · F 採集 · M 地図 · B リュック',chop:'Fキーで木を切る',bikeOn:'Eキーでシェア自転車に乗る',bikeOff:'Eキーで降りる',
-    gotWood:'木材 +1',treeDown:'木が倒れた！',place:'喬村',speed:'速度',guest:'村人',saved:'保存済み',restored:'前回の進捗を復元',reset:'セーブをリセット',continueHint:'セーブが見つかりました。位置とアイテムを復元します',map:'地図 (M)',markers:'マイマーカー',mapHint:'地図をクリックしてメモ付きマーカーを追加。Mキーか外側クリックで閉じる',markerDefault:'マーカー',del:'削除',clickLook:'画面をクリックでマウス視点、ESCで解除',netSolo:'ソロモード',netConnecting:'接続中…',netOnline:'オンライン · {n} 人',netDropped:'切断されました。ソロに戻ります',netFail:'接続失敗。ソロモードです',bikeTaken:'その自転車は使用中です',bag:'リュック (B)',backpack:'🎒 リュック',fish:'魚',ore:'鉱石',
+    gotWood:'木材 +1',treeDown:'木が倒れた！',place:'喬村',speed:'速度',guest:'村人',saved:'保存済み',restored:'前回の進捗を復元',reset:'セーブをリセット',continueHint:'セーブが見つかりました。位置とアイテムを復元します',map:'地図 (M)',markers:'マイマーカー',mapHint:'タップでマーカー追加。ドラッグ移動、ホイール/ピンチでズーム。外側・✕・Mで閉じる',markerDefault:'マーカー',del:'削除',clickLook:'画面をクリックでマウス視点、ESCで解除',netSolo:'ソロモード',netConnecting:'接続中…',netOnline:'オンライン · {n} 人',netDropped:'切断されました。ソロに戻ります',netFail:'接続失敗。ソロモードです',bikeTaken:'その自転車は使用中です',bag:'リュック (B)',backpack:'🎒 リュック',fish:'魚',ore:'鉱石',
     cast:'Fキーで竿を投げる',waitBite:'当たり待ち…（移動でキャンセル）',bite:'当たった！Fキーで巻き上げ！',
     caughtFish:'{fish}を釣った！',fishEscaped:'逃げられた…',fishEarly:'早すぎる、まだ当たっていない',
     spotEmpty:'この釣り場は今魚がいない、後でまた',mine:'Fキーで採掘',gotOre:'{ore} +{n}',
     oreGone:'鉱脈は掘り尽くした、後でまた',emptyBag:'リュックは空。伐採・釣り・採掘をしよう',
     rar_common:'普通',rar_uncommon:'やや珍しい',rar_rare:'レア',rar_epic:'激レア',
     sp_crucian:'フナ',sp_carp:'コイ',sp_grass:'ソウギョ',sp_silver:'ハクレン',sp_catfish:'ナマズ',sp_yellowhead:'ギギ',sp_mandarin:'ケツギョ',
-    ore_stone:'石',ore_iron:'鉄鉱石',ore_copper:'銅鉱石'}
+    ore_stone:'石',ore_iron:'鉄鉱石',ore_copper:'銅鉱石',rotateTitle:'横向きで遊んでください',rotateHint:'スマホを横にすると視野が広く操作しやすくなります',rotateGo:'自動で横向きにする',rotateSkip:'縦向きのまま',keysTouch:'左スティック移動 · スワイプで視点 · ✋採集 · 🚲自転車',gather:'採集',sound:'サウンド'}
 };
 const SAVE_KEY='maodou-village-save-v1';
 let SAVE=null; try{ SAVE=JSON.parse(localStorage.getItem(SAVE_KEY)||'null'); }catch(e){}
@@ -144,6 +220,9 @@ function applyLang(){
   $('t-wood').textContent=t.wood; $('hudPlace').textContent=t.place; $('hudKeys').textContent=t.keys;
   $('resetSave').textContent=t.reset; $('t-map').textContent=t.map;
   $('t-bag').textContent=t.bag; $('t-backpack').textContent=t.backpack;
+  $('t-rotateTitle').textContent=t.rotateTitle; $('t-rotateHint').textContent=t.rotateHint;
+  $('rotateGo').textContent=t.rotateGo; $('rotateSkip').textContent=t.rotateSkip;
+  if(document.body.classList.contains('touch')) $('hudKeys').textContent=t.keysTouch;
   try{ renderBackpack(); }catch(e){ /* inventory 未初始化（applyLang 首次调用）时跳过 */ } $('t-markers').textContent=t.markers; $('t-mapHint').textContent=t.mapHint; if(SAVE) $('saveHint').textContent=t.continueHint; if(typeof renderMarkerList==='function') renderMarkerList(); if(typeof updateNetHud==='function') updateNetHud();
   document.title=t.title+' Maodou Village';
   document.querySelectorAll('.langbar button').forEach(b=>b.classList.toggle('on',b.dataset.lang===lang));
@@ -151,7 +230,7 @@ function applyLang(){
 for(const bar of [$('langLogin'),$('langHud')]){
   for(const [code,label] of [['zh-CN','简体'],['zh-TW','繁體'],['en','EN'],['ja','日本語']]){
     const b=document.createElement('button'); b.textContent=label; b.dataset.lang=code;
-    b.onclick=()=>{lang=code;applyLang();}; bar.appendChild(b);
+    b.onclick=()=>{lang=code;applyLang(); if(typeof Sound!=='undefined') Sound.ui();}; bar.appendChild(b);
   }
 }
 applyLang();
@@ -204,6 +283,143 @@ function rollFishLocal(){ // 单机判定用，权重同服务端
 }
 // 钓鱼进行中状态：{spot,phase:'casting'|'waiting'|'bite',biteAt,windowEnd,ackTimer}
 let fishing=null;
+
+/* ============ 音乐与音效（WebAudio 原创合成） ============
+   BGM 为本项目原创的夏日钢琴风循环（C 大调 I–vi–IV–V 进行 + 原创五声旋律，
+   钢琴/弦乐垫/贝斯全部由振荡器合成），不复制任何现有影视配乐旋律，
+   不嵌入任何版权音频文件。音效同为程序合成。 */
+const audioSettings={muted:false,volume:0.7};
+if(SAVE&&SAVE.audio){ audioSettings.muted=!!SAVE.audio.muted;
+  if(isFinite(SAVE.audio.volume)) audioSettings.volume=clamp(SAVE.audio.volume,0,1); }
+const Sound={
+  ctx:null,master:null,musicGain:null,sfxGain:null,bgmTimer:null,step:0,nextNote:0,
+  ensure(){ // 首次用户交互后才创建/恢复 AudioContext（浏览器自动播放策略）
+    if(!this.ctx){
+      const AC=window.AudioContext||window.webkitAudioContext; if(!AC) return false;
+      this.ctx=new AC();
+      this.master=this.ctx.createGain(); this.master.connect(this.ctx.destination);
+      this.musicGain=this.ctx.createGain(); this.musicGain.gain.value=0.5; this.musicGain.connect(this.master);
+      this.sfxGain=this.ctx.createGain(); this.sfxGain.gain.value=0.9; this.sfxGain.connect(this.master);
+      this.applySettings(); this.startBgm();
+    }
+    if(this.ctx.state==='suspended') this.ctx.resume();
+    return true;
+  },
+  applySettings(){
+    if(this.master) this.master.gain.value=audioSettings.muted?0:audioSettings.volume;
+    $('soundBtn').textContent=audioSettings.muted||audioSettings.volume===0?'🔇':'🔊';
+    $('vol').value=Math.round(audioSettings.volume*100);
+  },
+  persist(){
+    try{ const cur=JSON.parse(localStorage.getItem(SAVE_KEY)||'null')||{};
+      cur.audio={...audioSettings}; localStorage.setItem(SAVE_KEY,JSON.stringify(cur)); }catch(e){}
+    if(typeof saveGame==='function') saveGame();
+  },
+  tone(freq,dur,{type='sine',vol=0.2,at=0,slideTo=null,dest=null,attack=0.005}={}){
+    if(!this.ctx||audioSettings.muted) return;
+    const t0=this.ctx.currentTime+at, o=this.ctx.createOscillator(), g=this.ctx.createGain();
+    o.type=type; o.frequency.setValueAtTime(freq,t0);
+    if(slideTo) o.frequency.exponentialRampToValueAtTime(Math.max(30,slideTo),t0+dur);
+    g.gain.setValueAtTime(0,t0);
+    g.gain.linearRampToValueAtTime(vol,t0+attack);
+    g.gain.exponentialRampToValueAtTime(0.0001,t0+dur);
+    o.connect(g); g.connect(dest||this.sfxGain); o.start(t0); o.stop(t0+dur+0.05);
+  },
+  noise(dur,{vol=0.2,at=0,freq=1200,q=0.8,type='lowpass',slideTo=null}={}){
+    if(!this.ctx||audioSettings.muted) return;
+    const t0=this.ctx.currentTime+at, len=Math.max(1,this.ctx.sampleRate*dur);
+    const buf=this.ctx.createBuffer(1,len,this.ctx.sampleRate), d=buf.getChannelData(0);
+    for(let i=0;i<len;i++) d[i]=(Math.random()*2-1)*(1-i/len);
+    const src=this.ctx.createBufferSource(); src.buffer=buf;
+    const f=this.ctx.createBiquadFilter(); f.type=type; f.Q.value=q;
+    f.frequency.setValueAtTime(freq,t0);
+    if(slideTo) f.frequency.exponentialRampToValueAtTime(Math.max(40,slideTo),t0+dur);
+    const g=this.ctx.createGain(); g.gain.value=vol;
+    src.connect(f); f.connect(g); g.connect(this.sfxGain); src.start(t0);
+  },
+  /* ---- 音效 ---- */
+  ui(){ this.tone(880,0.07,{type:'triangle',vol:0.08}); },
+  marker(){ this.tone(660,0.1,{type:'sine',vol:0.14}); this.tone(990,0.14,{type:'sine',vol:0.12,at:0.07}); },
+  chop(){ this.noise(0.09,{vol:0.35,freq:900}); this.tone(140,0.09,{type:'triangle',vol:0.22,slideTo:80}); },
+  treeFall(){ this.noise(0.9,{vol:0.3,freq:1600,slideTo:180}); this.tone(90,0.7,{type:'triangle',vol:0.2,at:0.45,slideTo:45}); },
+  cast(){ this.noise(0.35,{vol:0.14,freq:600,type:'bandpass',q:2,slideTo:2400});
+    this.tone(420,0.18,{type:'sine',vol:0.1,at:0.32,slideTo:180}); },
+  bite(){ this.tone(1175,0.09,{type:'sine',vol:0.18}); this.tone(1568,0.12,{type:'sine',vol:0.18,at:0.1}); },
+  reel(){ [659,784,988,1319].forEach((f,i)=>this.tone(f,0.22,{type:'triangle',vol:0.14,at:i*0.08})); },
+  escape(){ this.tone(520,0.3,{type:'sine',vol:0.12,slideTo:260}); },
+  mine(){ this.noise(0.06,{vol:0.25,freq:2600,type:'highpass'});
+    this.tone(2093,0.16,{type:'triangle',vol:0.1}); this.tone(1568,0.12,{type:'sine',vol:0.07,at:0.01}); },
+  oreGot(){ [784,988,1175].forEach((f,i)=>this.tone(f,0.2,{type:'triangle',vol:0.13,at:i*0.07})); },
+  bell(){ this.tone(2093,0.35,{type:'sine',vol:0.12}); this.tone(2637,0.3,{type:'sine',vol:0.08,at:0.02});
+    this.tone(2093,0.35,{type:'sine',vol:0.1,at:0.22}); },
+  mount(){ this.tone(523,0.1,{type:'triangle',vol:0.12}); this.bell(); },
+  dismount(){ this.tone(392,0.12,{type:'triangle',vol:0.12}); },
+  /* ---- BGM：原创夏日钢琴循环 ----
+     8 小节，92 BPM，C 大调：Cmaj7–Am7–Fmaj7–G6 ×2。
+     旋律为原创五声音阶乐句（非任何现有作品），钢琴音色=三角波+谐波衰减，
+     弦乐垫=双失谐锯齿波过低通慢起音，贝斯=根音正弦。 */
+  startBgm(){
+    if(this.bgmTimer||!this.ctx) return;
+    const SPB=60/92/2; // 八分音符时长
+    const chords=[ // [贝斯根音, 和弦音(midi)]
+      [48,[60,64,67,71]],[45,[57,60,64,67]],[41,[53,57,60,64]],[43,[55,59,62,64]],
+      [48,[60,64,67,71]],[45,[57,60,64,67]],[41,[53,57,60,64]],[43,[55,59,62,64]]];
+    // 原创旋律：每小节 8 个八分音符位，0=休止（midi 音高）
+    const melody=[
+      [76,0,79,76, 74,0,72,74],[76,0,0,74, 72,0,69,0],
+      [72,0,76,79, 81,0,79,76],[74,0,71,74, 79,0,0,0],
+      [76,0,79,81, 79,0,76,74],[72,0,74,76, 69,0,0,0],
+      [77,0,76,74, 72,0,74,76],[79,0,74,0, 72,0,0,0]];
+    const mf=m=>440*Math.pow(2,(m-69)/12);
+    const piano=(midi,at,vol,dur)=>{
+      const f=mf(midi);
+      this.tone(f,dur,{type:'triangle',vol,at,dest:this.musicGain,attack:0.003});
+      this.tone(f*2,dur*0.6,{type:'sine',vol:vol*0.35,at,dest:this.musicGain,attack:0.003});
+      this.tone(f*3,dur*0.3,{type:'sine',vol:vol*0.12,at,dest:this.musicGain,attack:0.003});
+    };
+    const pad=(midis,at,dur)=>{
+      for(const m of midis) for(const det of [-4,4]){
+        if(!this.ctx) return;
+        const t0=this.ctx.currentTime+at,o=this.ctx.createOscillator(),
+          f=this.ctx.createBiquadFilter(),g=this.ctx.createGain();
+        o.type='sawtooth'; o.frequency.value=mf(m); o.detune.value=det;
+        f.type='lowpass'; f.frequency.value=900;
+        g.gain.setValueAtTime(0,t0);
+        g.gain.linearRampToValueAtTime(0.016,t0+dur*0.35);
+        g.gain.linearRampToValueAtTime(0,t0+dur);
+        o.connect(f); f.connect(g); g.connect(this.musicGain);
+        o.start(t0); o.stop(t0+dur+0.05);
+      }
+    };
+    this.step=0; this.nextNote=this.ctx.currentTime+0.1;
+    const tick=()=>{
+      if(!this.ctx) return;
+      while(this.nextNote<this.ctx.currentTime+0.35){
+        const bar=Math.floor(this.step/8)%8, beat=this.step%8;
+        const at=this.nextNote-this.ctx.currentTime;
+        if(!audioSettings.muted){
+          if(beat===0){ pad(chords[bar][1],at,SPB*8);
+            this.tone(mf(chords[bar][0]),SPB*3.5,{type:'sine',vol:0.16,at,dest:this.musicGain}); }
+          if(beat===4) this.tone(mf(chords[bar][0]+7),SPB*3,{type:'sine',vol:0.1,at,dest:this.musicGain});
+          if(beat%2===0){ const c=chords[bar][1];
+            piano(c[(beat/2)%c.length]+12,at,0.045,SPB*1.8); } // 琶音伴奏
+          const m=melody[bar][beat];
+          if(m) piano(m,at,0.13,SPB*2.6); // 主旋律
+        }
+        this.step++; this.nextNote+=SPB;
+      }
+    };
+    tick(); this.bgmTimer=setInterval(tick,120);
+  }
+};
+addEventListener('pointerdown',()=>Sound.ensure(),{capture:true});
+addEventListener('keydown',()=>Sound.ensure(),{capture:true});
+$('soundBtn').onclick=()=>{ Sound.ensure(); audioSettings.muted=!audioSettings.muted;
+  Sound.applySettings(); Sound.persist(); if(!audioSettings.muted) Sound.ui(); };
+$('vol').addEventListener('input',e=>{ Sound.ensure();
+  audioSettings.volume=e.target.value/100; audioSettings.muted=false;
+  Sound.applySettings(); Sound.persist(); });
+Sound.applySettings();
 
 /* ============ 联机（默认单机；URL 带 ?server=ws://host:port 时连服务端） ============
    协议见 server/README.md：客户端只发请求（hello/move/chop/bike_mount/bike_dismount），
@@ -692,7 +908,7 @@ function updateNetHud(){
     const r=resources[i];
     r.remaining=st.remaining; r.respawn_at=st.respawn_at;
     if(st.respawned){ r.state='growing'; r.fallT=0; }
-    else if(st.felled){ r.state='falling'; r.fallT=0; r.shakeT=0;
+    else if(st.felled){ r.state='falling'; r.fallT=0; r.shakeT=0; Sound.treeFall();
       if(st.by===Net.myId) toast(I18N[lang].treeDown+' '+I18N[lang].gotWood); }
     else if(snapshot){ r.state=st.respawn_at?'gone':'alive'; r.fallT=0; }
     else r.shakeT=0.35; // 别人/自己砍了一斧的摇晃反馈
@@ -704,6 +920,7 @@ function updateNetHud(){
     n.remaining=st.remaining; n.respawn_at=st.respawn_at;
     n.state=st.respawn_at?'gone':'alive';
     if(!snapshot&&st.by&&st.by!==Net.myId) n.shakeT=0.35; // 别人采集的反馈
+    if(st.mined&&st.by===Net.myId) Sound.oreGot();
     if(st.mined&&st.by===Net.myId)
       toast(I18N[lang].gotOre.replace('{ore}',I18N[lang]['ore_'+st.mined.kind]).replace('{n}',st.mined.count));
     updateNodeVisual(n);
@@ -721,7 +938,7 @@ function updateNetHud(){
     const b=bikes.find(b=>b.id===st.id); if(!b) return;
     const wasMine=b.riderId===Net.myId;
     b.x=st.x; b.z=st.z; b.heading=st.heading; b.riderId=st.riderId;
-    if(st.riderId===Net.myId&&!P.riding){ B=b; P.riding=true; B.speed=0; } // 服务端确认上车
+    if(st.riderId===Net.myId&&!P.riding){ B=b; P.riding=true; B.speed=0; Sound.mount(); } // 服务端确认上车
     if(wasMine&&st.riderId!==Net.myId&&P.riding&&B===b) P.riding=false;    // 被服务端释放
   }
   function onMessage(msg){
@@ -760,10 +977,11 @@ function updateNetHud(){
       case 'fish_bite':
         if(fishing){ fishing.phase='bite';
           fishing.windowEnd=Date.now()+(msg.window_ms||1500);
-          toast(I18N[lang].bite); }
+          toast(I18N[lang].bite); Sound.bite(); }
         break;
       case 'fish_result':{
         const wasFishing=!!fishing; fishing=null;
+        if(msg.caught) Sound.reel(); else if(wasFishing) Sound.escape();
         if(msg.caught) toast(I18N[lang].caughtFish.replace('{fish}',I18N[lang]['sp_'+msg.species]||msg.species));
         else if(wasFishing) toast(msg.reason==='too_early'?I18N[lang].fishEarly:I18N[lang].fishEscaped);
         break;
@@ -865,11 +1083,12 @@ addEventListener('keydown',e=>{ keys[e.code]=true;
   if(e.code==='KeyE') toggleBike();
   if(e.code==='KeyM'&&started) toggleBigmap();
   if(e.code==='KeyB'&&started) toggleBackpack();
+  if(e.code==='Escape'){ if(mapOpen) toggleBigmap(false); if(bagOpen) toggleBackpack(false); }
 });
 addEventListener('keyup',e=>keys[e.code]=false);
 let dragging=false,lastMX=0,lastMY=0;
 renderer.domElement.addEventListener('pointerdown',e=>{
-  if(started&&!mapOpen&&document.pointerLockElement!==renderer.domElement){
+  if(e.pointerType==='mouse'&&started&&!mapOpen&&document.pointerLockElement!==renderer.domElement){
     const pr=renderer.domElement.requestPointerLock({unadjustedMovement:true});
     if(pr&&pr.catch) pr.catch(()=>{ try{renderer.domElement.requestPointerLock();}catch(_){} });
   }
@@ -887,11 +1106,62 @@ addEventListener('pointermove',e=>{
   P.pitch=clamp(P.pitch+(e.clientY-lastMY)*0.004,0.05,1.25);
   lastMX=e.clientX; lastMY=e.clientY;
 });
-addEventListener('wheel',e=>{ P.camDist=clamp(P.camDist+e.deltaY*0.02,5,26); });
+addEventListener('wheel',e=>{ if(mapOpen||bagOpen) return; P.camDist=clamp(P.camDist+e.deltaY*0.02,5,26); });
 addEventListener('resize',()=>{
   camera.aspect=innerWidth/innerHeight; camera.updateProjectionMatrix();
   renderer.setSize(innerWidth,innerHeight);
+  if(mapOpen){ fitBigmapCanvas(); drawBigmap(); }
 });
+
+/* ============ 移动端：触屏摇杆/按钮/横屏引导 ============ */
+const isTouchDevice=matchMedia('(pointer:coarse)').matches||'ontouchstart' in window;
+if(isTouchDevice) document.body.classList.add('touch');
+addEventListener('touchstart',()=>document.body.classList.add('touch'),{once:true,passive:true});
+const joy={x:0,y:0,mag:0,active:false}; // x 右正，y 下正；mag 0~1，>0.85 视为奔跑
+{
+  const base=$('joyBase'),knob=$('joyKnob'); let joyId=null;
+  const setKnob=(dx,dy)=>{ knob.style.transform=
+    'translate(calc(-50% + '+dx+'px),calc(-50% + '+dy+'px))'; };
+  const move=e=>{ const r=base.getBoundingClientRect();
+    let dx=e.clientX-(r.left+r.width/2), dy=e.clientY-(r.top+r.height/2);
+    const d=Math.hypot(dx,dy), max=r.width/2-8;
+    if(d>max){ dx*=max/d; dy*=max/d; }
+    joy.x=dx/max; joy.y=dy/max; joy.mag=Math.min(1,d/max);
+    if(joy.mag<0.12){ joy.x=0; joy.y=0; joy.mag=0; } // 死区
+    setKnob(dx,dy); };
+  base.addEventListener('pointerdown',e=>{ e.preventDefault();
+    base.setPointerCapture(e.pointerId); joyId=e.pointerId; joy.active=true; move(e); });
+  base.addEventListener('pointermove',e=>{ if(e.pointerId===joyId) move(e); });
+  const end=e=>{ if(e.pointerId!==joyId) return;
+    joyId=null; joy.active=false; joy.x=joy.y=joy.mag=0; setKnob(0,0); };
+  base.addEventListener('pointerup',end); base.addEventListener('pointercancel',end);
+  const bind=(id,fn)=>{ const el=$(id);
+    el.addEventListener('pointerdown',e=>{ e.preventDefault(); e.stopPropagation(); fn(); }); };
+  bind('btnGather',()=>{ if(started) tryInteract(); });
+  bind('btnBike',()=>{ if(started) toggleBike(); });
+  bind('btnMap',()=>{ if(started){ Sound.ui(); toggleBigmap(); } });
+  bind('btnBag',()=>{ if(started){ Sound.ui(); toggleBackpack(); } });
+}
+/* 横屏：竖屏时引导遮罩；尝试全屏+方向锁定（需用户手势，失败静默） */
+let rotateDismissed=false;
+function tryLandscape(){
+  const go=()=>{ try{ const pr=screen.orientation&&screen.orientation.lock
+      ? screen.orientation.lock('landscape') : null;
+      if(pr&&pr.catch) pr.catch(()=>{}); }catch(e){} };
+  try{ const fs=document.documentElement.requestFullscreen
+      ? document.documentElement.requestFullscreen() : null;
+    if(fs&&fs.then) fs.then(go).catch(go); else go();
+  }catch(e){ go(); }
+}
+function checkOrientation(){
+  const portrait=innerHeight>innerWidth;
+  const show=isTouchDevice&&portrait&&started&&!rotateDismissed;
+  $('rotate').style.display=show?'flex':'none';
+}
+$('rotateGo').onclick=()=>{ Sound.ui(); tryLandscape(); };
+$('rotateSkip').onclick=()=>{ Sound.ui(); rotateDismissed=true; checkOrientation(); };
+addEventListener('resize',checkOrientation);
+addEventListener('orientationchange',()=>setTimeout(checkOrientation,200));
 
 /* ============ 玩法：砍树 / 骑车 ============ */
 let toastTimer=null;
@@ -934,7 +1204,7 @@ function tryCast(spot){
   if(chopCooldown>0) return;
   chopCooldown=0.45;
   P.heading=Math.atan2(spot.x-P.x,spot.z-P.z);
-  fishing={spot,phase:'casting',biteAt:0,windowEnd:0,ackTimer:null};
+  fishing={spot,phase:'casting',biteAt:0,windowEnd:0,ackTimer:null}; Sound.cast();
   if(Net.connected){
     Net.send({type:'fish_cast',resource_id:spot.id});
     // 服务端无响应（旧版服务端不懂钓鱼）则取消，不卡死在抛竿状态
@@ -951,13 +1221,13 @@ function reelFish(){
   if(Net.connected){ Net.send({type:'fish_reel'}); return; } // 等 fish_result
   const now=Date.now(), phase=fishing.phase, windowEnd=fishing.windowEnd;
   fishing=null;
-  if(phase!=='bite'){ toast(I18N[lang].fishEarly); return; }
-  if(now>windowEnd){ toast(I18N[lang].fishEscaped); return; }
+  if(phase!=='bite'){ toast(I18N[lang].fishEarly); Sound.escape(); return; }
+  if(now>windowEnd){ toast(I18N[lang].fishEscaped); Sound.escape(); return; }
   const species=rollFishLocal();
   inventory.fish[species]++; updateHudCounts(); renderBackpack();
   spot.remaining--;
   if(spot.remaining<=0){ spot.remaining=0; spot.state='gone'; spot.respawn_at=now+FISH_RESPAWN_MS; }
-  updateNodeVisual(spot); saveGame();
+  updateNodeVisual(spot); saveGame(); Sound.reel();
   toast(I18N[lang].caughtFish.replace('{fish}',I18N[lang]['sp_'+species]));
 }
 function cancelFishing(){
@@ -969,14 +1239,14 @@ function tryMine(ore){
   if(chopCooldown>0) return;
   chopCooldown=0.45;
   P.heading=Math.atan2(ore.x-P.x,ore.z-P.z);
-  ore.shakeT=0.35;
+  ore.shakeT=0.35; Sound.mine();
   if(Net.connected){ Net.send({type:'mine',resource_id:ore.id}); return; }
   ore.remaining--;
   if(ore.remaining<=0){
     ore.remaining=0; ore.state='gone'; ore.respawn_at=Date.now()+ORE_RESPAWN_MS;
     const n=1+(Math.random()<0.35?1:0);
     inventory.ores[ore.kind]+=n; updateHudCounts(); renderBackpack(); saveGame();
-    toast(I18N[lang].gotOre.replace('{ore}',I18N[lang]['ore_'+ore.kind]).replace('{n}',n));
+    Sound.oreGot(); toast(I18N[lang].gotOre.replace('{ore}',I18N[lang]['ore_'+ore.kind]).replace('{n}',n));
   }
   updateNodeVisual(ore);
 }
@@ -984,14 +1254,14 @@ function tryChop(){
   if(!started||P.riding||chopCooldown>0) return;
   const i=nearestTree(); if(i===null) return;
   chopCooldown=0.45;
-  const r=resources[i];
+  const r=resources[i]; Sound.chop();
   P.heading=Math.atan2(r.x-P.x,r.z-P.z);
   if(Net.connected){ Net.send({type:'chop',resource_id:r.id}); return; } // 联机：服务端结算后广播
   r.remaining--; r.shakeT=0.35;
   if(r.remaining<=0){
     r.state='falling'; r.fallT=0;
     r.respawn_at=Date.now()+60000;
-    addItem('wood',1); saveGame();
+    addItem('wood',1); saveGame(); Sound.treeFall();
     toast(I18N[lang].treeDown+' '+I18N[lang].gotWood);
   }
 }
@@ -1003,12 +1273,12 @@ function toggleBike(){
       x:Math.round(B.x*100)/100,z:Math.round(B.z*100)/100,heading:B.heading});
     B.riderId=null;
     P.x=B.x+Math.cos(B.heading)*1.1; P.z=B.z-Math.sin(B.heading)*1.1;
-    const c=collide(P.x,P.z,0.45); P.x=c.x; P.z=c.z; saveGame();
+    const c=collide(P.x,P.z,0.45); P.x=c.x; P.z=c.z; saveGame(); Sound.dismount();
   }else{
     const b=nearestBike();
     if(!b) return;
     if(Net.connected) Net.send({type:'bike_mount',bike_id:b.id}); // 等服务端 bike 广播确认
-    else { B=b; P.riding=true; B.speed=0; }
+    else { B=b; P.riding=true; B.speed=0; Sound.mount(); }
   }
 }
 
@@ -1019,7 +1289,7 @@ function toggleBackpack(force){
   $('backpack').style.display=bagOpen?'flex':'none';
   if(bagOpen){ if(document.pointerLockElement) document.exitPointerLock(); renderBackpack(); }
 }
-$('bagBtn').onclick=()=>toggleBackpack();
+$('bagBtn').onclick=()=>{ Sound.ui(); toggleBackpack(); };
 $('backpack').addEventListener('pointerdown',e=>{ if(e.target.id==='backpack') toggleBackpack(false); });
 function renderBackpack(){
   const el=$('bagList'); if(!el) return;
@@ -1057,20 +1327,36 @@ const mmBase=document.createElement('canvas'); mmBase.width=mmBase.height=180;
   g.fillStyle='#0aa5c4'; for(const d of [[3,3],[-336,-628],[252,472],[478,556],[-766,-914],[648,-296]]){
     g.beginPath(); g.arc(X(d[0]),Z(d[1]),2.6,0,7); g.fill(); } // 共享单车站点
 }
+let mmZoom=1;
+$('minimap').addEventListener('pointerdown',e=>{ e.stopPropagation();
+  mmZoom=mmZoom>=4?1:mmZoom*2; Sound.ui(); drawMinimap(); });
 function drawMinimap(){
-  mm.drawImage(mmBase,0,0);
+  const S=180/2000*mmZoom;
+  const X=x=>(x-P.x)*S+90, Z=z=>(z-P.z)*S+90;
+  if(mmZoom===1) mm.drawImage(mmBase,0,0);
+  else{ // 从全图底图裁玩家周边放大
+    const src=180/mmZoom, sx=clamp((P.x+1000)*180/2000-src/2,0,180-src),
+          sy=clamp((P.z+1000)*180/2000-src/2,0,180-src);
+    mm.fillStyle='#a8bf82'; mm.fillRect(0,0,180,180);
+    mm.drawImage(mmBase,sx,sy,src,src,0,0,180,180);
+  }
   for(const n of nodes){ if(n.state!=='alive'||n.remaining<=0) continue;
+    const x=X(n.x),z=Z(n.z); if(x<-4||x>184||z<-4||z>184) continue;
     mm.fillStyle=n.type==='fish'?'#2b9fd8':'#e08a3c'; mm.beginPath();
-    mm.arc((n.x+1000)*180/2000,(n.z+1000)*180/2000,2.2,0,7); mm.fill(); }
+    mm.arc(x,z,2.2,0,7); mm.fill(); }
   mm.fillStyle='#e83e8c';
-  for(const m of markers){ mm.beginPath(); mm.arc((m.x+1000)*180/2000,(m.z+1000)*180/2000,3,0,7); mm.fill(); }
+  for(const m of markers){ const x=X(m.x),z=Z(m.z);
+    if(x<-4||x>184||z<-4||z>184) continue;
+    mm.beginPath(); mm.arc(x,z,3,0,7); mm.fill(); }
   mm.fillStyle='#2b7cd3';
-  for(const r of Net.remotes.values()){ mm.beginPath();
-    mm.arc((r.x+1000)*180/2000,(r.z+1000)*180/2000,3.5,0,7); mm.fill(); }
-  const S=180/2000,x=(P.x+1000)*S,z=(P.z+1000)*S;
-  mm.save(); mm.translate(x,z); mm.rotate(Math.PI-P.heading);
+  for(const r of Net.remotes.values()){ const x=X(r.x),z=Z(r.z);
+    if(x<-4||x>184||z<-4||z>184) continue;
+    mm.beginPath(); mm.arc(x,z,3.5,0,7); mm.fill(); }
+  mm.save(); mm.translate(X(P.x),Z(P.z)); mm.rotate(Math.PI-P.heading);
   mm.fillStyle='#fff'; mm.strokeStyle='#333'; mm.beginPath();
   mm.moveTo(0,-6); mm.lineTo(4,5); mm.lineTo(-4,5); mm.closePath(); mm.fill(); mm.stroke(); mm.restore();
+  if(mmZoom>1){ mm.fillStyle='rgba(0,0,0,.55)'; mm.font='bold 12px sans-serif';
+    mm.textAlign='left'; mm.fillText(mmZoom+'×',5,15); }
   const dirs=['N ↑','NE ↗','E →','SE ↘','S ↓','SW ↙','W ←','NW ↖'];
   const bearing=((Math.PI-P.heading)%(Math.PI*2)+Math.PI*2)%(Math.PI*2); // 0=北 顺时针
   $('compass').textContent=dirs[Math.round(bearing/(Math.PI/4))%8];
@@ -1080,74 +1366,159 @@ function drawMinimap(){
 /* ============ 大地图与标注 ============ */
 let markers=(SAVE&&Array.isArray(SAVE.markers))?SAVE.markers:[];
 let mapOpen=false;
+/* 大地图视图：zoom=1 全图，中心点为世界坐标；缩放以鼠标/双指中心为锚 */
+const mapView={zoom:1,cx:0,cz:0};
+function mapScale(){ const cv=$('bigmapCanvas'); return cv.width/2000*mapView.zoom; }
+function mapXY(x,z){ const cv=$('bigmapCanvas'),S=mapScale();
+  return [(x-mapView.cx)*S+cv.width/2,(z-mapView.cz)*S+cv.height/2]; }
+function mapWorld(px,py){ const cv=$('bigmapCanvas'),S=mapScale();
+  return [(px-cv.width/2)/S+mapView.cx,(py-cv.height/2)/S+mapView.cz]; }
+function clampMapView(){
+  mapView.zoom=clamp(mapView.zoom,1,8);
+  const half=1000/mapView.zoom;
+  mapView.cx=clamp(mapView.cx,-1000+half*0.6,1000-half*0.6);
+  mapView.cz=clamp(mapView.cz,-1000+half*0.6,1000-half*0.6);
+  if(mapView.zoom<=1.01){ mapView.cx=0; mapView.cz=0; }
+}
+function zoomMapAt(factor,px,py){
+  const cv=$('bigmapCanvas');
+  px=(px===undefined)?cv.width/2:px; py=(py===undefined)?cv.height/2:py;
+  const [wx,wz]=mapWorld(px,py); // 缩放前锚点世界坐标
+  mapView.zoom=clamp(mapView.zoom*factor,1,8);
+  const S=mapScale();             // 让锚点仍落在同一像素
+  mapView.cx=wx-(px-cv.width/2)/S; mapView.cz=wz-(py-cv.height/2)/S;
+  clampMapView(); drawBigmap();
+}
 function toggleBigmap(force){
   mapOpen=(force!==undefined)?force:!mapOpen;
   $('bigmap').style.display=mapOpen?'flex':'none';
-  if(mapOpen){ if(document.pointerLockElement) document.exitPointerLock(); drawBigmap(); renderMarkerList(); }
+  if(mapOpen){ if(document.pointerLockElement) document.exitPointerLock();
+    fitBigmapCanvas(); drawBigmap(); renderMarkerList(); }
 }
-$('mapBtn').onclick=()=>toggleBigmap();
-$('bigmap').addEventListener('pointerdown',e=>{ if(e.target.id==='bigmap') toggleBigmap(false); });
+function fitBigmapCanvas(){ // 按显示尺寸设画布分辨率，避免手机上糊/溢出
+  const cv=$('bigmapCanvas'), r=cv.getBoundingClientRect();
+  const size=Math.round(clamp(Math.max(r.width,320)*Math.min(devicePixelRatio||1,2),320,1400));
+  if(cv.width!==size){ cv.width=size; cv.height=size; }
+}
+$('mapBtn').onclick=()=>{ Sound.ui(); toggleBigmap(); };
+$('mapCloseBtn').onclick=()=>{ Sound.ui(); toggleBigmap(false); };
+$('mapZoomIn').onclick=()=>{ Sound.ui(); zoomMapAt(1.4); };
+$('mapZoomOut').onclick=()=>{ Sound.ui(); zoomMapAt(1/1.4); };
+$('mapZoomReset').onclick=()=>{ Sound.ui(); mapView.zoom=1; mapView.cx=0; mapView.cz=0; drawBigmap(); };
+/* 点地图外关闭：遮罩层本身或 box 空白处（画布/面板/按钮不算） */
+$('bigmap').addEventListener('pointerdown',e=>{
+  if(e.target.id==='bigmap'||e.target.classList.contains('box')) toggleBigmap(false);
+});
 function drawBigmap(){
-  const cv=$('bigmapCanvas'),g=cv.getContext('2d'),W=cv.width,S=W/2000;
-  const X=x=>(x+1000)*S, Z=z=>(z+1000)*S;
+  const cv=$('bigmapCanvas'),g=cv.getContext('2d'),W=cv.width,S=mapScale();
+  const X=x=>(x-mapView.cx)*S+W/2, Z=z=>(z-mapView.cz)*S+W/2;
+  const fs=Math.max(13,20/Math.sqrt(mapView.zoom))*(W/860);
   g.fillStyle='#a8bf82'; g.fillRect(0,0,W,W);
   for(const f of features.filter(f=>f.kind==='landuse')){
     g.fillStyle='#'+(landColors[f.subtype]||0xcac29a).toString(16).padStart(6,'0');
     for(const path of f.paths){ g.beginPath(); path.forEach((p,i)=>i?g.lineTo(X(p[0]),Z(p[1])):g.moveTo(X(p[0]),Z(p[1]))); g.closePath(); g.fill(); }
   }
-  if(river){ g.strokeStyle='#3f7fbf'; g.lineWidth=7; g.lineJoin='round'; g.beginPath();
+  if(river){ g.strokeStyle='#3f7fbf'; g.lineWidth=Math.max(3,7*Math.sqrt(mapView.zoom))*(W/860); g.lineJoin='round'; g.beginPath();
     for(const path of river.paths) path.forEach((p,i)=>i?g.lineTo(X(p[0]),Z(p[1])):g.moveTo(X(p[0]),Z(p[1]))); g.stroke(); }
   for(const f of roads){
     g.strokeStyle=f.subtype==='primary'?'#555':'#f0ead8';
-    g.lineWidth=f.subtype==='primary'?6:3; g.lineJoin='round'; g.beginPath();
+    g.lineWidth=(f.subtype==='primary'?6:3)*Math.sqrt(mapView.zoom)*(W/860); g.lineJoin='round'; g.beginPath();
     for(const path of f.paths) path.forEach((p,i)=>i?g.lineTo(X(p[0]),Z(p[1])):g.moveTo(X(p[0]),Z(p[1]))); g.stroke();
   }
-  g.font='bold 20px "PingFang SC","Microsoft YaHei",sans-serif'; g.textAlign='center';
-  const label=(txt,x,z,color)=>{ g.lineWidth=4; g.strokeStyle='rgba(255,255,255,.85)';
+  g.textAlign='center';
+  const label=(txt,x,z,color)=>{ g.font='bold '+fs+'px "PingFang SC","Microsoft YaHei",sans-serif';
+    g.lineWidth=4; g.strokeStyle='rgba(255,255,255,.85)';
     g.strokeText(txt,X(x),Z(z)); g.fillStyle=color||'#333'; g.fillText(txt,X(x),Z(z)); };
   label('乔村·出生点',0,-26,'#c23b2e'); label('乔村北社区',-336,-662);
   label('侯后线',300,430,'#8a5a00'); label('新田路',-760,-950,'#8a5a00');
   label('浍河',180,640,'#2b5f9e'); label('工业区',700,-330);
+  const dotR=Math.max(4,7*(W/860));
   g.fillStyle='#0aa5c4';
-  for(const d of BIKE_DOCKS){ g.beginPath(); g.arc(X(d[0]),Z(d[1]),7,0,7); g.fill();
+  for(const d of BIKE_DOCKS){ g.beginPath(); g.arc(X(d[0]),Z(d[1]),dotR,0,7); g.fill();
     g.lineWidth=2; g.strokeStyle='#fff'; g.stroke(); }
-  g.font='16px sans-serif'; label('🚲 共享单车站',252,512,'#077a94');
+  label('🚲 共享单车站',252,512,'#077a94');
   for(const n of nodes){ if(n.state!=='alive'||n.remaining<=0) continue;
     g.fillStyle=n.type==='fish'?'#2b9fd8':'#e08a3c'; g.beginPath();
-    g.arc(X(n.x),Z(n.z),5,0,7); g.fill();
+    g.arc(X(n.x),Z(n.z),dotR*0.72,0,7); g.fill();
     g.lineWidth=1.6; g.strokeStyle='#fff'; g.stroke(); }
   label('🎣 钓鱼点 · ⛏ 矿点',180,700,'#2b5f9e');
+  for(const r of Net.remotes.values()){ g.fillStyle='#2b7cd3'; g.beginPath();
+    g.arc(X(r.x),Z(r.z),dotR,0,7); g.fill(); g.lineWidth=2; g.strokeStyle='#fff'; g.stroke(); }
   for(const m of markers){
-    g.fillStyle='#e83e8c'; g.beginPath(); g.arc(X(m.x),Z(m.z),8,0,7); g.fill();
+    g.fillStyle='#e83e8c'; g.beginPath(); g.arc(X(m.x),Z(m.z),dotR*1.15,0,7); g.fill();
     g.lineWidth=2.5; g.strokeStyle='#fff'; g.stroke();
-    g.font='bold 17px "PingFang SC","Microsoft YaHei",sans-serif'; label(m.note,m.x,m.z-30,'#b01e63');
+    label(m.note,m.x,m.z-30/Math.sqrt(mapView.zoom),'#b01e63');
   }
   g.save(); g.translate(X(P.x),Z(P.z)); g.rotate(Math.PI-P.heading);
+  const ps=Math.max(9,15*(W/860));
   g.fillStyle='#fff'; g.strokeStyle='#222'; g.lineWidth=2; g.beginPath();
-  g.moveTo(0,-15); g.lineTo(10,12); g.lineTo(-10,12); g.closePath(); g.fill(); g.stroke(); g.restore();
-  g.font='bold 22px sans-serif'; label('北 ↑',930,-940);
-  g.fillStyle='#333'; g.fillRect(X(-950),Z(940),500*S,6);
-  g.font='16px sans-serif'; label('500 米',-700,985);
+  g.moveTo(0,-ps); g.lineTo(ps*0.66,ps*0.8); g.lineTo(-ps*0.66,ps*0.8); g.closePath(); g.fill(); g.stroke(); g.restore();
+  g.font='bold '+Math.max(14,22*(W/860))+'px sans-serif'; g.textAlign='right';
+  g.fillStyle='#333'; g.fillText('北 ↑',W-14,30*(W/860)); g.textAlign='center';
+  const barM=mapView.zoom>=4?100:mapView.zoom>=2?200:500;
+  g.fillRect(16,W-22,barM*S,5);
+  g.font=Math.max(12,16*(W/860))+'px sans-serif';
+  g.fillText(barM+' 米',16+barM*S/2,W-28);
 }
 function renderMarkerList(){
   const el=$('markerList'); if(!el) return; try{ markers.length; }catch(e){ return; } el.innerHTML='';
   markers.forEach((m,i)=>{
     const div=document.createElement('div'); div.className='mk';
     const btn=document.createElement('button'); btn.textContent=I18N[lang].del;
-    btn.onclick=()=>{ markers.splice(i,1); saveGame(); drawBigmap(); renderMarkerList(); };
+    btn.onclick=()=>{ markers.splice(i,1); saveGame(); Sound.ui(); drawBigmap(); renderMarkerList(); };
     div.appendChild(btn);
     div.appendChild(document.createTextNode('📍 '+m.note+' ('+Math.round(m.x)+', '+Math.round(m.z)+')'));
     el.appendChild(div);
   });
 }
-$('bigmapCanvas').addEventListener('pointerdown',e=>{
-  const r=e.target.getBoundingClientRect();
-  const x=((e.clientX-r.left)/r.width)*2000-1000, z=((e.clientY-r.top)/r.height)*2000-1000;
-  const note=prompt(I18N[lang].markers,I18N[lang].markerDefault+' '+(markers.length+1));
-  if(note===null) return;
-  markers.push({x:Math.round(x),z:Math.round(z),note:note.trim()||I18N[lang].markerDefault,ts:Date.now()});
-  saveGame(); drawBigmap(); renderMarkerList();
-});
+/* 大地图手势：拖动平移、双指捏合缩放、滚轮缩放；轻点（不拖动）才加标注，避免冲突 */
+{
+  const cv=$('bigmapCanvas'), ptrs=new Map();
+  let downAt=0,downX=0,downY=0,moved=false,pinchD=0;
+  const toCanvas=e=>{ const r=cv.getBoundingClientRect();
+    return [(e.clientX-r.left)/r.width*cv.width,(e.clientY-r.top)/r.height*cv.height]; };
+  cv.addEventListener('pointerdown',e=>{
+    cv.setPointerCapture(e.pointerId);
+    ptrs.set(e.pointerId,toCanvas(e));
+    if(ptrs.size===1){ downAt=Date.now(); downX=e.clientX; downY=e.clientY; moved=false; }
+    if(ptrs.size===2){ const [a,b]=[...ptrs.values()];
+      pinchD=Math.hypot(a[0]-b[0],a[1]-b[1]); moved=true; }
+  });
+  cv.addEventListener('pointermove',e=>{
+    if(!ptrs.has(e.pointerId)) return;
+    const prev=ptrs.get(e.pointerId), cur=toCanvas(e);
+    ptrs.set(e.pointerId,cur);
+    if(Math.hypot(e.clientX-downX,e.clientY-downY)>7) moved=true;
+    if(ptrs.size===1&&moved){ const S=mapScale();
+      mapView.cx-=(cur[0]-prev[0])/S; mapView.cz-=(cur[1]-prev[1])/S;
+      clampMapView(); drawBigmap(); }
+    else if(ptrs.size===2){ const [a,b]=[...ptrs.values()];
+      const d=Math.hypot(a[0]-b[0],a[1]-b[1]);
+      if(pinchD>0&&d>0) zoomMapAt(d/pinchD,(a[0]+b[0])/2,(a[1]+b[1])/2);
+      pinchD=d; }
+  });
+  const up=e=>{
+    const wasTap=ptrs.size===1&&!moved&&Date.now()-downAt<450;
+    const [px,py]=toCanvas(e);
+    ptrs.delete(e.pointerId); pinchD=0;
+    if(wasTap){ // 轻点加标注
+      const [x,z]=mapWorld(px,py);
+      if(Math.abs(x)>1000||Math.abs(z)>1000) return;
+      const note=prompt(I18N[lang].markers,I18N[lang].markerDefault+' '+(markers.length+1));
+      if(note===null) return;
+      markers.push({x:Math.round(x),z:Math.round(z),note:note.trim()||I18N[lang].markerDefault,ts:Date.now()});
+      saveGame(); Sound.marker(); drawBigmap(); renderMarkerList();
+    }
+  };
+  cv.addEventListener('pointerup',up);
+  cv.addEventListener('pointercancel',e=>{ ptrs.delete(e.pointerId); pinchD=0; });
+  cv.addEventListener('wheel',e=>{ e.preventDefault();
+    const [px,py]=toCanvas(e);
+    zoomMapAt(e.deltaY<0?1.18:1/1.18,px,py);
+  },{passive:false});
+  cv.addEventListener('dblclick',e=>{ const [px,py]=toCanvas(e); zoomMapAt(1.6,px,py); });
+}
+
 
 /* ============ 进入游戏 ============ */
 let started=false, playerName='';
@@ -1163,7 +1534,7 @@ function saveGame(){
     localStorage.setItem(SAVE_KEY,JSON.stringify({v:1,name:playerName,lang,
       x:P.x,z:P.z,heading:P.heading,yaw:P.yaw,wood:inventory.items.wood.count,
       fish:{...inventory.fish},ores:{...inventory.ores},nodes:nodeSave,
-      bikes:bikes.map(b=>({id:b.id,x:b.x,z:b.z,heading:b.heading})),trees,markers,saved_at:Date.now()}));
+      bikes:bikes.map(b=>({id:b.id,x:b.x,z:b.z,heading:b.heading})),trees,markers,audio:{...audioSettings},saved_at:Date.now()}));
     $('saveState').textContent=I18N[lang].saved+' '+new Date().toLocaleTimeString();
   }catch(e){}
 }
@@ -1179,6 +1550,9 @@ function start(){
   $('hudName').textContent=playerName;
   player.add(makeNameSprite(playerName));
   $('login').style.display='none';
+  document.body.classList.add('started');
+  Sound.ensure(); Sound.ui();
+  if(isTouchDevice){ applyLang(); tryLandscape(); checkOrientation(); }
   $('hud').style.display='block'; $('minimapWrap').style.display='block'; $('langHud').style.display='block';
   if(SAVE){ /* 恢复上次进度：位置/木材/共享单车位置/砍过的树 */
     if(isFinite(SAVE.x)&&isFinite(SAVE.z)){ const c=collide(SAVE.x,SAVE.z,0.45); P.x=c.x; P.z=c.z; }
@@ -1205,7 +1579,7 @@ function start(){
   }
   saveGame();
   Net.maybeConnect();
-  setTimeout(()=>toast(I18N[lang].clickLook),600);
+  if(!isTouchDevice) setTimeout(()=>toast(I18N[lang].clickLook),600);
 }
 
 /* ============ 主循环 ============ */
@@ -1219,11 +1593,11 @@ function animate(){
   if(started){
     if(P.riding){
       /* 骑行：W加速 S刹车/倒车 A/D转向，速度越快转向越钝，车身倾斜 */
-      if(keys.KeyW) B.speed+=7*dt;
-      else if(keys.KeyS) B.speed-= (B.speed>0.3?11:3)*dt;
+      if(keys.KeyW||joy.y<-0.25) B.speed+=7*dt*(joy.active?Math.max(0.4,-joy.y):1);
+      else if(keys.KeyS||joy.y>0.35) B.speed-= (B.speed>0.3?11:3)*dt;
       else B.speed-=B.speed*0.55*dt;
       B.speed=clamp(B.speed,-2.5,10.5);
-      const steer=(keys.KeyA?1:0)-(keys.KeyD?1:0);
+      const steer=((keys.KeyA?1:0)-(keys.KeyD?1:0))-(joy.active?joy.x:0);
       if(Math.abs(B.speed)>0.05)
         B.heading+=steer*dt*1.5/(1+Math.abs(B.speed)*0.12)*Math.sign(B.speed);
       B.lean+=((-steer*clamp(Math.abs(B.speed)/12,0,1)*0.38)-B.lean)*Math.min(1,dt*7);
@@ -1240,15 +1614,16 @@ function animate(){
       /* 步行：WASD 相对视角 */
       let mx=0,mz=0;
       if(keys.KeyW)mz+=1; if(keys.KeyS)mz-=1; if(keys.KeyA)mx-=1; if(keys.KeyD)mx+=1;
+      if(joy.active&&joy.mag>0){ mx+=joy.x; mz+=-joy.y; } // 摇杆上推=前进
       if(fishing&&(mx||mz)) cancelFishing(); // 移动收竿
-      const run=keys.ShiftLeft||keys.ShiftRight;
+      const run=keys.ShiftLeft||keys.ShiftRight||joy.mag>0.85;
       if(mx||mz){
         const fx=Math.sin(P.yaw),fz=Math.cos(P.yaw);       // 视角前方
         const rx=-Math.cos(P.yaw),rz=Math.sin(P.yaw);      // 视角右方
         let vx=fx*mz+rx*mx, vz=fz*mz+rz*mx;
         const vl=Math.hypot(vx,vz); vx/=vl; vz/=vl;
         const ang=Math.atan2(vx,vz);
-        const sp=run?8.5:4.6;
+        const sp=(run?8.5:4.6)*(joy.active&&!(keys.KeyW||keys.KeyA||keys.KeyS||keys.KeyD)?Math.max(0.35,joy.mag):1);
         const c=collide(P.x+vx*sp*dt,P.z+vz*sp*dt,0.45);
         P.x=c.x; P.z=c.z; P.heading=ang;
       }
@@ -1295,7 +1670,7 @@ function animate(){
   }
   if(fishing&&!Net.connected){
     if(fishing.phase==='waiting'&&nowMs>=fishing.biteAt){
-      fishing.phase='bite'; fishing.windowEnd=nowMs+1500; toast(I18N[lang].bite);
+      fishing.phase='bite'; fishing.windowEnd=nowMs+1500; toast(I18N[lang].bite); Sound.bite();
     }else if(fishing.phase==='bite'&&nowMs>fishing.windowEnd){
       fishing=null; toast(I18N[lang].fishEscaped);
     }
@@ -1329,7 +1704,7 @@ function animate(){
 animate();
 
 /* 调试/自检钩子 */
-window.__maodou={resources,nodes,houses,colliders,inventory,player:P,bikes,get bike(){return B;},
+window.__maodou={resources,nodes,houses,colliders,inventory,player:P,bikes,Sound,audioSettings,mapView,zoomMapAt,toggleBigmap,joy,get bike(){return B;},
   get fishing(){return fishing;},Net,MAP_DATA};
 console.log('[毛豆村] 骨架要素',features.length,'道路',roads.length,'民房生成',houses.length,
   '树木资源点',resources.length,'钓鱼点',nodes.filter(n=>n.type==='fish').length,
