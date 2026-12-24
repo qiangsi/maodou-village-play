@@ -794,7 +794,7 @@ function publicPlayer(p) {
            tools: toolsSummary(p) };
 }
 function publicResource(r) {
-  return { id: r.id, type: r.type, resource_type: r.type, kind: r.kind || null, remaining: r.remaining,
+  return { id: r.id, type: r.type, resource_type: r.type, kind: r.kind || null, x: r.x, z: r.z, remaining: r.remaining, // x/z 供毛豆镇 Godot 按村坐标渲染资源（旧客户端忽略）
            respawn_at: r.respawn_at, state: r.respawn_at ? 'gone' : 'alive' };
 }
 const publicTree = publicResource; // 一期字段兼容
