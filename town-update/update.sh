@@ -6,7 +6,7 @@ EXPECTED_SIZE=316020
 EXPECTED_SHA256=7f4a623315eaad35f0f1b689490d5f022befd835d1c263b30ea2681c80cc5ef7
 TMP="$(mktemp)"
 curl -fsSL --connect-timeout 15 --max-time 180 \
-  "https://cdn.jsdelivr.net/gh/qiangsi/maodou-village-play@main/town-update/index.pck.b64" \
+  "https://raw.githubusercontent.com/qiangsi/maodou-village-play/main/town-update/index.pck.b64" \
   | base64 -d > "$TMP"
 SIZE="$(stat -c %s "$TMP")"
 echo "pck size: $SIZE (expected $EXPECTED_SIZE)"
