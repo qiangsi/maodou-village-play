@@ -43,6 +43,18 @@
   #profileCard .act{padding:6px 14px;border:none;border-radius:8px;background:#e8a33d;
     color:#fff;cursor:pointer;font-size:13px;margin:8px 6px 0 0}
   #profileCard .act.alt{background:#3a7bd5}
+  #reportPanel{position:fixed;left:50%;top:22%;transform:translateX(-50%);z-index:15;
+    width:min(360px,92vw);display:none;box-sizing:border-box}
+  #reportPanel h3{margin:0 0 6px;font-size:17px}
+  #reportPanel .note{font-size:13px;opacity:.9;margin-bottom:8px}
+  #reportPanel .rtype{display:block;width:100%;text-align:left;margin:6px 0;padding:9px 12px;
+    border:1px solid rgba(255,255,255,.4);border-radius:8px;background:rgba(255,255,255,.08);
+    color:#fff;cursor:pointer;font-size:15px}
+  #reportPanel .rtype.on{background:#c23b2e;border-color:#c23b2e;font-weight:bold}
+  #reportPanel .act{padding:7px 16px;border:none;border-radius:8px;background:#c23b2e;
+    color:#fff;cursor:pointer;font-size:14px;margin:10px 8px 0 0}
+  #reportPanel .act.alt{background:#3a7bd5}
+  #reportPanel .act:disabled{background:#666;opacity:.55;cursor:not-allowed}
   #landDetail input,#landDetail select{padding:7px 9px;border-radius:8px;border:none;font-size:14px;min-width:0}
   #houseBox{border-top:1px solid rgba(255,255,255,.25);padding-top:8px;margin-top:8px}
   #houseBox .houseRow{border:1px solid rgba(255,255,255,.22);border-radius:10px;
@@ -441,6 +453,7 @@
   </div>
 </div>
 <div id="profileCard" class="panel"></div>
+<div id="reportPanel" class="panel"></div>
 <div id="economy" class="panel">
   <div class="tabs">
     <button data-epane="shop" class="on" id="etab-shop">🏪 收购站</button>
@@ -614,13 +627,13 @@ const I18N = {
     oreGone:'矿点已挖空，过会儿再来',emptyBag:'背包还空着，去砍树、钓鱼、挖矿吧',
     rar_common:'常见',rar_uncommon:'少见',rar_rare:'稀有',rar_epic:'珍稀',
     sp_crucian:'鲫鱼',sp_carp:'鲤鱼',sp_grass:'草鱼',sp_silver:'鲢鱼',sp_catfish:'鲶鱼',sp_yellowhead:'黄颡鱼',sp_mandarin:'鳜鱼',
-    ore_stone:'石头',ore_iron:'铁矿',ore_copper:'铜矿',rotateTitle:'请横屏游玩',rotateHint:'把手机横过来，视野更宽，操作更顺手',rotateGo:'尝试自动横屏',rotateSkip:'继续竖屏',keysTouch:'左摇杆移动 · 滑动屏幕转视角 · ✋采集 · 🚲骑车 · 👁视角',gather:'采集',sound:'声音',busBoard:'按 E 上公交（2 木头 · 全程票）',busAlight:'按 E 下车',
-    busNoWood:'木头不够，车票要 2 木头（去砍树吧）',busTicket:'已买全程票 -2 木头',
+    ore_stone:'石头',ore_iron:'铁矿',ore_copper:'铜矿',rotateTitle:'请横屏游玩',rotateHint:'把手机横过来，视野更宽，操作更顺手',rotateGo:'尝试自动横屏',rotateSkip:'继续竖屏',keysTouch:'左摇杆移动 · 滑动屏幕转视角 · ✋采集 · 🚲骑车 · 👁视角',gather:'采集',sound:'声音',busBoard:'按 E 上公交（0.5 豆币 · 全程票）',busAlight:'按 E 下车',
+    busNoCoins:'豆币不够，车票要 0.5 豆币（去收购站卖点物资吧）',busTicket:'已买全程票 -0.5 豆币',busGuestFree:'访客免费乘车，注册账号后正常购票（0.5 豆币）',
     busArrive:'🚌 {stop}站到了',busDepartNext:'🚌 开往下一站：{stop}',
     busRiding:'🚌 公交上 · 下一站 {stop} · 到站按 E 下车',busWaitNext:'行驶中，下一站 {stop} 才能下车',
-    busStopHint:'🚌 {stop}站 · 下一班约 {s} 秒 · 票价 2 木头全程',busStopLabel:'公交站',
-    busFare:'票价 2 木头 · 全程票',busRoute:'毛豆村公交',
-    social:'社交',chat:'聊天',friends:'好友',team:'组队',chanWorld:'世界',chanTeam:'队伍',chanFriend:'私聊',chatPh:'说点什么…',send:'发送',acctUser:'账号（3-16位）',acctPass:'密码（至少6位）',acctLogin:'账号登录',acctRegister:'注册账号',acctHint:'账号登录可云存背包/位置、加好友组队；上方按钮为访客进入',acctSoloHint:'单机模式只能访客进入；联机链接打开后可注册/登录账号',acctNeedFields:'请填账号和密码',acctOk:'登录成功，欢迎回来 {name}',acctRegistered:'注册成功，已登录',acctErr:'账号操作失败：{r}',sessionExpired:'登录已过期，已以访客进入',guestSocial:'访客只能看世界聊天；注册账号后可发言、加好友组队',chatTooFast:'发太快了，慢一点',chatNeedTeam:'先加入队伍才能队伍聊天',chatOffline:'对方不在线',friendSearchPh:'搜用户名或 #ID（如 #10001）',search:'搜索',friendReqs:'好友请求',friendList:'我的好友',addFriend:'加好友',accept:'接受',decline:'拒绝',online:'在线',offline:'离线',noFriends:'还没有好友，搜个用户名添加吧',friendReqSent:'好友请求已发送',friendAdded:'已成为好友',dm:'私聊',report:'举报',reportDone:'举报已提交',teamCreate:'创建队伍',teamInvitePh:'邀请好友（用户名）',invite:'邀请',teamLeave:'离队',teamDisband:'解散队伍',teamLeader:'队长',teamNone:'还没组队，创建一个再邀请好友吧',teamInviteText:'{name} 邀请你加入队伍',teamInviteSent:'组队邀请已发送',teamJoined:'已加入队伍',banned:'账号被封禁，已下线',nearbyInvite:'邀请附近玩家',
+    busStopHint:'🚌 {stop}站 · 下一班约 {s} 秒 · 票价 0.5 豆币全程',busStopLabel:'公交站',
+    busFare:'票价 0.5 豆币 · 全程票',busRoute:'毛豆村公交',
+    social:'社交',chat:'聊天',friends:'好友',team:'组队',chanWorld:'世界',chanTeam:'队伍',chanFriend:'私聊',chatPh:'说点什么…',send:'发送',acctUser:'账号（3-16位）',acctPass:'密码（至少6位）',acctLogin:'账号登录',acctRegister:'注册账号',acctHint:'账号登录可云存背包/位置、加好友组队；上方按钮为访客进入',acctSoloHint:'单机模式只能访客进入；联机链接打开后可注册/登录账号',acctNeedFields:'请填账号和密码',acctOk:'登录成功，欢迎回来 {name}',acctRegistered:'注册成功，已登录',acctErr:'账号操作失败：{r}',sessionExpired:'登录已过期，已以访客进入',guestSocial:'访客只能看世界聊天；注册账号后可发言、加好友组队',chatTooFast:'发太快了，慢一点',chatNeedTeam:'先加入队伍才能队伍聊天',chatOffline:'对方不在线',friendSearchPh:'搜用户名或 #ID（如 #10001）',search:'搜索',friendReqs:'好友请求',friendList:'我的好友',addFriend:'加好友',accept:'接受',decline:'拒绝',online:'在线',offline:'离线',noFriends:'还没有好友，搜个用户名添加吧',friendReqSent:'好友请求已发送',friendAdded:'已成为好友',dm:'私聊',report:'举报',reportDone:'举报已提交',reportTitle:'举报 {name}',reportPickType:'请选择举报类型',reportType_abuse:'辱骂',reportType_hack:'开挂',reportType_cheat:'作弊',reportType_other:'其他',reportSubmit:'提交举报',reportCancel:'取消',reportNeedType:'请先选择举报类型',reportRejected:'举报未提交：{r}',teamCreate:'创建队伍',teamInvitePh:'邀请好友（用户名）',invite:'邀请',teamLeave:'离队',teamDisband:'解散队伍',teamLeader:'队长',teamNone:'还没组队，创建一个再邀请好友吧',teamInviteText:'{name} 邀请你加入队伍',teamInviteSent:'组队邀请已发送',teamJoined:'已加入队伍',banned:'账号被封禁，已下线',nearbyInvite:'邀请附近玩家',
     coins:'豆币',market:'交易行',shop:'收购站',trade:'交易',guestLimit:'访客可逛村、采集、骑车坐公交、看世界聊天；发言/好友/组队/交易/交易行/豆币钱包/云存档/租地盖房需注册账号。访客与注册玩家在同一村庄互相可见。',guestChatReadonly:'访客只能看世界聊天，注册账号后可发言',needAccountFeature:'注册账号后可用',coinNote:'豆币是游戏内货币，只在游戏内使用，不可兑换人民币、不可提现、不可用真实货币购买',sell:'出售',sellAll:'全卖',shopFar:'到乔村收购站旁才能出售（出生点旁）',shopSold:'出售成功 +{n} 豆币',tradeReq:'发起交易',tradeWith:'与 {name} 交易',offerMine:'我的报价',offerOther:'对方报价',confirmTrade:'确认交易',cancel:'取消',confirmed:'已确认',waitingConfirm:'等待对方确认',updateOffer:'更新报价',tradeDone:'交易完成',tradeClosed:'交易已关闭',tradeIncoming:'{name} 想与你交易',acceptTrade:'接受交易',marketCreate:'挂单出售',marketMine:'我的挂单',marketAll:'全部挂单',unitPrice:'单价（豆币）',qty:'数量',duration:'有效期',buy:'购买',feeNote:'成交手续费 5%（豆币回收）',marketSold:'你的挂单成交 +{n} 豆币',marketBought:'购买成功',notEnoughCoins:'豆币不足',notEnoughItem:'物资不足',econNeedOnline:'玩家交易/交易行需联机并登录账号；单机可在收购站出售',nearbyTrade:'附近可交易玩家',tradeTargetPh:'交易对象用户名',hours:'{n}小时',days:'{n}天',prevPage:'上一页',nextPage:'下一页',allItems:'全部物资',wallet:'钱包',
     guestTag:'访客',localTag:'单机',copied:'已复制 ID',copyIdHint:'点击复制 ID',showMyName:'显示我的名字牌',
     gm:'GM后台',gmOnline:'在线玩家',gmReports:'举报列表',gmTarget:'目标（用户名）',gmKick:'踢下线',gmBan:'封禁',gmUnban:'解封',gmBanMinutes:'分钟',gmGrantCoins:'发豆币',gmGrantItem:'发物资',gmRefresh:'刷新',gmNoReports:'暂无举报',gmNoOnline:'暂无在线玩家',gmPickTarget:'先点选一位在线玩家或填用户名',gmDone:'GM操作完成',gmFail:'GM操作失败：{r}',announceTitle:'📣 公告',announcePh:'公告内容…',gmSendAnnounce:'发送公告',
@@ -649,13 +662,13 @@ const I18N = {
     oreGone:'礦點已挖空，過會兒再來',emptyBag:'背包還空著，去砍樹、釣魚、挖礦吧',
     rar_common:'常見',rar_uncommon:'少見',rar_rare:'稀有',rar_epic:'珍稀',
     sp_crucian:'鯽魚',sp_carp:'鯉魚',sp_grass:'草魚',sp_silver:'鰱魚',sp_catfish:'鯰魚',sp_yellowhead:'黃顙魚',sp_mandarin:'鱖魚',
-    ore_stone:'石頭',ore_iron:'鐵礦',ore_copper:'銅礦',rotateTitle:'請橫屏遊玩',rotateHint:'把手機橫過來，視野更寬，操作更順手',rotateGo:'嘗試自動橫屏',rotateSkip:'繼續豎屏',keysTouch:'左搖桿移動 · 滑動螢幕轉視角 · ✋採集 · 🚲騎車',gather:'採集',sound:'聲音',busBoard:'按 E 上公車（2 木頭 · 全程票）',busAlight:'按 E 下車',
-    busNoWood:'木頭不夠，車票要 2 木頭（去砍樹吧）',busTicket:'已買全程票 -2 木頭',
+    ore_stone:'石頭',ore_iron:'鐵礦',ore_copper:'銅礦',rotateTitle:'請橫屏遊玩',rotateHint:'把手機橫過來，視野更寬，操作更順手',rotateGo:'嘗試自動橫屏',rotateSkip:'繼續豎屏',keysTouch:'左搖桿移動 · 滑動螢幕轉視角 · ✋採集 · 🚲騎車',gather:'採集',sound:'聲音',busBoard:'按 E 上公車（0.5 豆幣 · 全程票）',busAlight:'按 E 下車',
+    busNoCoins:'豆幣不夠，車票要 0.5 豆幣（去收購站賣點物資吧）',busTicket:'已買全程票 -0.5 豆幣',busGuestFree:'訪客免費乘車，註冊帳號後正常購票（0.5 豆幣）',
     busArrive:'🚌 {stop}站到了',busDepartNext:'🚌 開往下一站：{stop}',
     busRiding:'🚌 公車上 · 下一站 {stop} · 到站按 E 下車',busWaitNext:'行駛中，下一站 {stop} 才能下車',
-    busStopHint:'🚌 {stop}站 · 下一班約 {s} 秒 · 票價 2 木頭全程',busStopLabel:'公車站',
-    busFare:'票價 2 木頭 · 全程票',busRoute:'毛豆村公車',
-    social:'社交',chat:'聊天',friends:'好友',team:'組隊',chanWorld:'世界',chanTeam:'隊伍',chanFriend:'私聊',chatPh:'說點什麼…',send:'發送',acctUser:'帳號（3-16位）',acctPass:'密碼（至少6位）',acctLogin:'帳號登入',acctRegister:'註冊帳號',acctHint:'帳號登入可雲存背包/位置、加好友組隊；上方按鈕為訪客進入',acctSoloHint:'單機模式只能訪客進入；聯機連結打開後可註冊/登入帳號',acctNeedFields:'請填帳號和密碼',acctOk:'登入成功，歡迎回來 {name}',acctRegistered:'註冊成功，已登入',acctErr:'帳號操作失敗：{r}',sessionExpired:'登入已過期，已以訪客進入',guestSocial:'訪客只能看世界聊天；註冊帳號後可發言、加好友組隊',chatTooFast:'發太快了，慢一點',chatNeedTeam:'先加入隊伍才能隊伍聊天',chatOffline:'對方不在線',friendSearchPh:'搜使用者名稱或 #ID（如 #10001）',search:'搜尋',friendReqs:'好友請求',friendList:'我的好友',addFriend:'加好友',accept:'接受',decline:'拒絕',online:'在線',offline:'離線',noFriends:'還沒有好友，搜個使用者名稱新增吧',friendReqSent:'好友請求已發送',friendAdded:'已成為好友',dm:'私聊',report:'檢舉',reportDone:'檢舉已提交',teamCreate:'建立隊伍',teamInvitePh:'邀請好友（使用者名稱）',invite:'邀請',teamLeave:'離隊',teamDisband:'解散隊伍',teamLeader:'隊長',teamNone:'還沒組隊，建立一個再邀請好友吧',teamInviteText:'{name} 邀請你加入隊伍',teamInviteSent:'組隊邀請已發送',teamJoined:'已加入隊伍',banned:'帳號被封禁，已下線',nearbyInvite:'邀請附近玩家',
+    busStopHint:'🚌 {stop}站 · 下一班約 {s} 秒 · 票價 0.5 豆幣全程',busStopLabel:'公車站',
+    busFare:'票價 0.5 豆幣 · 全程票',busRoute:'毛豆村公車',
+    social:'社交',chat:'聊天',friends:'好友',team:'組隊',chanWorld:'世界',chanTeam:'隊伍',chanFriend:'私聊',chatPh:'說點什麼…',send:'發送',acctUser:'帳號（3-16位）',acctPass:'密碼（至少6位）',acctLogin:'帳號登入',acctRegister:'註冊帳號',acctHint:'帳號登入可雲存背包/位置、加好友組隊；上方按鈕為訪客進入',acctSoloHint:'單機模式只能訪客進入；聯機連結打開後可註冊/登入帳號',acctNeedFields:'請填帳號和密碼',acctOk:'登入成功，歡迎回來 {name}',acctRegistered:'註冊成功，已登入',acctErr:'帳號操作失敗：{r}',sessionExpired:'登入已過期，已以訪客進入',guestSocial:'訪客只能看世界聊天；註冊帳號後可發言、加好友組隊',chatTooFast:'發太快了，慢一點',chatNeedTeam:'先加入隊伍才能隊伍聊天',chatOffline:'對方不在線',friendSearchPh:'搜使用者名稱或 #ID（如 #10001）',search:'搜尋',friendReqs:'好友請求',friendList:'我的好友',addFriend:'加好友',accept:'接受',decline:'拒絕',online:'在線',offline:'離線',noFriends:'還沒有好友，搜個使用者名稱新增吧',friendReqSent:'好友請求已發送',friendAdded:'已成為好友',dm:'私聊',report:'檢舉',reportDone:'檢舉已提交',reportTitle:'檢舉 {name}',reportPickType:'請選擇檢舉類型',reportType_abuse:'辱罵',reportType_hack:'開掛',reportType_cheat:'作弊',reportType_other:'其他',reportSubmit:'提交檢舉',reportCancel:'取消',reportNeedType:'請先選擇檢舉類型',reportRejected:'檢舉未提交：{r}',teamCreate:'建立隊伍',teamInvitePh:'邀請好友（使用者名稱）',invite:'邀請',teamLeave:'離隊',teamDisband:'解散隊伍',teamLeader:'隊長',teamNone:'還沒組隊，建立一個再邀請好友吧',teamInviteText:'{name} 邀請你加入隊伍',teamInviteSent:'組隊邀請已發送',teamJoined:'已加入隊伍',banned:'帳號被封禁，已下線',nearbyInvite:'邀請附近玩家',
     coins:'豆幣',market:'交易行',shop:'收購站',trade:'交易',guestLimit:'訪客可逛村、採集、騎車坐公車、看世界聊天；發言/好友/組隊/交易/交易行/豆幣錢包/雲存檔/租地蓋房需註冊帳號。訪客與註冊玩家在同一村莊互相可見。',guestChatReadonly:'訪客只能看世界聊天，註冊帳號後可發言',needAccountFeature:'註冊帳號後可用',coinNote:'豆幣是遊戲內貨幣，只在遊戲內使用，不可兌換人民幣、不可提現、不可用真實貨幣購買',sell:'出售',sellAll:'全賣',shopFar:'到喬村收購站旁才能出售（出生點旁）',shopSold:'出售成功 +{n} 豆幣',tradeReq:'發起交易',tradeWith:'與 {name} 交易',offerMine:'我的報價',offerOther:'對方報價',confirmTrade:'確認交易',cancel:'取消',confirmed:'已確認',waitingConfirm:'等待對方確認',updateOffer:'更新報價',tradeDone:'交易完成',tradeClosed:'交易已關閉',tradeIncoming:'{name} 想與你交易',acceptTrade:'接受交易',marketCreate:'掛單出售',marketMine:'我的掛單',marketAll:'全部掛單',unitPrice:'單價（豆幣）',qty:'數量',duration:'有效期',buy:'購買',feeNote:'成交手續費 5%（豆幣回收）',marketSold:'你的掛單成交 +{n} 豆幣',marketBought:'購買成功',notEnoughCoins:'豆幣不足',notEnoughItem:'物資不足',econNeedOnline:'玩家交易/交易行需聯機並登入帳號；單機可在收購站出售',nearbyTrade:'附近可交易玩家',tradeTargetPh:'交易對象使用者名稱',hours:'{n}小時',days:'{n}天',prevPage:'上一頁',nextPage:'下一頁',allItems:'全部物資',wallet:'錢包',
     guestTag:'訪客',localTag:'單機',copied:'已複製 ID',copyIdHint:'點擊複製 ID',showMyName:'顯示我的名字牌',
     gm:'GM後台',gmOnline:'在線玩家',gmReports:'檢舉列表',gmTarget:'目標（使用者名稱）',gmKick:'踢下線',gmBan:'封禁',gmUnban:'解封',gmBanMinutes:'分鐘',gmGrantCoins:'發豆幣',gmGrantItem:'發物資',gmRefresh:'重新整理',gmNoReports:'暫無檢舉',gmNoOnline:'暫無在線玩家',gmPickTarget:'先點選一位在線玩家或填使用者名稱',gmDone:'GM操作完成',gmFail:'GM操作失敗：{r}',announceTitle:'📣 公告',announcePh:'公告內容…',gmSendAnnounce:'發送公告',
@@ -684,14 +697,14 @@ const I18N = {
     oreGone:'Vein mined out, come back later',emptyBag:'Empty pack — chop, fish or mine something',
     rar_common:'Common',rar_uncommon:'Uncommon',rar_rare:'Rare',rar_epic:'Epic',
     sp_crucian:'Crucian carp',sp_carp:'Carp',sp_grass:'Grass carp',sp_silver:'Silver carp',sp_catfish:'Catfish',sp_yellowhead:'Yellowhead catfish',sp_mandarin:'Mandarin fish',
-    ore_stone:'Stone',ore_iron:'Iron ore',ore_copper:'Copper ore',rotateTitle:'Please rotate to landscape',rotateHint:'Turn your phone sideways for a wider view and easier controls',rotateGo:'Try auto-rotate',rotateSkip:'Stay in portrait',keysTouch:'Left stick to move · swipe to look · ✋ gather · 🚲 bike',gather:'Gather',sound:'Sound',busBoard:'Press E to board the bus (2 wood · flat fare)',busAlight:'Press E to get off',
-    busNoWood:'Not enough wood — fare is 2 wood (go chop a tree)',busTicket:'Flat-fare ticket -2 wood',
+    ore_stone:'Stone',ore_iron:'Iron ore',ore_copper:'Copper ore',rotateTitle:'Please rotate to landscape',rotateHint:'Turn your phone sideways for a wider view and easier controls',rotateGo:'Try auto-rotate',rotateSkip:'Stay in portrait',keysTouch:'Left stick to move · swipe to look · ✋ gather · 🚲 bike',gather:'Gather',sound:'Sound',busBoard:'Press E to board the bus (0.5 coins · flat fare)',busAlight:'Press E to get off',
+    busNoCoins:'Not enough bean coins — fare is 0.5 (sell something at the buy-back stall)',busTicket:'Flat-fare ticket -0.5 coins',busGuestFree:'Guests ride free; register an account to buy tickets (0.5 coins)',
     busArrive:'🚌 Arriving at {stop}',busDepartNext:'🚌 Next stop: {stop}',
     busRiding:'🚌 On the bus · next stop {stop} · press E at a stop to get off',
     busWaitNext:'Bus is moving — you can get off at {stop}',
-    busStopHint:'🚌 {stop} stop · next bus in ~{s}s · fare 2 wood flat',busStopLabel:'Bus stop',
-    busFare:'Fare 2 wood · flat fare',busRoute:'Maodou Village Bus',
-    social:'Social',chat:'Chat',friends:'Friends',team:'Team',chanWorld:'World',chanTeam:'Team',chanFriend:'DM',chatPh:'Say something…',send:'Send',acctUser:'Username (3-16)',acctPass:'Password (6+)',acctLogin:'Log in',acctRegister:'Register',acctHint:'Account saves backpack/position in cloud, friends & teams; button above = guest',acctSoloHint:'Solo mode is guest-only; open the online link to register/log in',acctNeedFields:'Enter username and password',acctOk:'Welcome back, {name}',acctRegistered:'Registered and logged in',acctErr:'Account error: {r}',sessionExpired:'Session expired — entered as guest',guestSocial:'Guests can only read world chat; register to speak, add friends & team up',chatTooFast:'Too fast — slow down',chatNeedTeam:'Join a team first',chatOffline:'They are offline',friendSearchPh:'Search username or #ID (e.g. #10001)',search:'Search',friendReqs:'Friend requests',friendList:'My friends',addFriend:'Add',accept:'Accept',decline:'Decline',online:'online',offline:'offline',noFriends:'No friends yet — search a username',friendReqSent:'Friend request sent',friendAdded:'You are now friends',dm:'DM',report:'Report',reportDone:'Report submitted',teamCreate:'Create team',teamInvitePh:'Invite friend (username)',invite:'Invite',teamLeave:'Leave team',teamDisband:'Disband',teamLeader:'Leader',teamNone:'No team yet — create one and invite friends',teamInviteText:'{name} invites you to their team',teamInviteSent:'Team invite sent',teamJoined:'Joined the team',banned:'Account banned — disconnected',nearbyInvite:'Invite nearby',
+    busStopHint:'🚌 {stop} stop · next bus in ~{s}s · fare 0.5 coins flat',busStopLabel:'Bus stop',
+    busFare:'Fare 0.5 coins · flat fare',busRoute:'Maodou Village Bus',
+    social:'Social',chat:'Chat',friends:'Friends',team:'Team',chanWorld:'World',chanTeam:'Team',chanFriend:'DM',chatPh:'Say something…',send:'Send',acctUser:'Username (3-16)',acctPass:'Password (6+)',acctLogin:'Log in',acctRegister:'Register',acctHint:'Account saves backpack/position in cloud, friends & teams; button above = guest',acctSoloHint:'Solo mode is guest-only; open the online link to register/log in',acctNeedFields:'Enter username and password',acctOk:'Welcome back, {name}',acctRegistered:'Registered and logged in',acctErr:'Account error: {r}',sessionExpired:'Session expired — entered as guest',guestSocial:'Guests can only read world chat; register to speak, add friends & team up',chatTooFast:'Too fast — slow down',chatNeedTeam:'Join a team first',chatOffline:'They are offline',friendSearchPh:'Search username or #ID (e.g. #10001)',search:'Search',friendReqs:'Friend requests',friendList:'My friends',addFriend:'Add',accept:'Accept',decline:'Decline',online:'online',offline:'offline',noFriends:'No friends yet — search a username',friendReqSent:'Friend request sent',friendAdded:'You are now friends',dm:'DM',report:'Report',reportDone:'Report submitted',reportTitle:'Report {name}',reportPickType:'Choose a report type',reportType_abuse:'Abusive language',reportType_hack:'Hacking',reportType_cheat:'Cheating',reportType_other:'Other',reportSubmit:'Submit report',reportCancel:'Cancel',reportNeedType:'Please choose a report type first',reportRejected:'Report not submitted: {r}',teamCreate:'Create team',teamInvitePh:'Invite friend (username)',invite:'Invite',teamLeave:'Leave team',teamDisband:'Disband',teamLeader:'Leader',teamNone:'No team yet — create one and invite friends',teamInviteText:'{name} invites you to their team',teamInviteSent:'Team invite sent',teamJoined:'Joined the team',banned:'Account banned — disconnected',nearbyInvite:'Invite nearby',
     coins:'Bean coins',market:'Market',shop:'Buy-back stall',trade:'Trade',guestLimit:'Guests can explore, gather, ride bikes/bus and read world chat. Speaking, friends, teams, trading, market, wallet and cloud save need an account. Guests and registered players share the same village and can see each other.',guestChatReadonly:'Guests can only read world chat — register to speak',needAccountFeature:'Register an account to use this',coinNote:'Bean coins are in-game only: no exchange for real money, no withdrawal, no real-money purchase',sell:'Sell',sellAll:'Sell all',shopFar:'Go to the buy-back stall in Qiaocun (near spawn) to sell',shopSold:'Sold +{n} bean coins',tradeReq:'Request trade',tradeWith:'Trading with {name}',offerMine:'My offer',offerOther:'Their offer',confirmTrade:'Confirm trade',cancel:'Cancel',confirmed:'Confirmed',waitingConfirm:'Waiting for them to confirm',updateOffer:'Update offer',tradeDone:'Trade complete',tradeClosed:'Trade closed',tradeIncoming:'{name} wants to trade with you',acceptTrade:'Accept trade',marketCreate:'List for sale',marketMine:'My listings',marketAll:'All listings',unitPrice:'Unit price (coins)',qty:'Qty',duration:'Duration',buy:'Buy',feeNote:'5% sale fee (coins are burned)',marketSold:'Your listing sold +{n} coins',marketBought:'Purchase complete',notEnoughCoins:'Not enough bean coins',notEnoughItem:'Not enough items',econNeedOnline:'Player trading/market need online account; solo you can sell at the stall',nearbyTrade:'Nearby players',tradeTargetPh:'Trade partner username',hours:'{n}h',days:'{n}d',prevPage:'Prev',nextPage:'Next',allItems:'All items',wallet:'Wallet',
     guestTag:'Guest',localTag:'Solo',copied:'ID copied',copyIdHint:'Click to copy ID',showMyName:'Show my nameplate',
     gm:'GM panel',gmOnline:'Online players',gmReports:'Reports',gmTarget:'Target (username)',gmKick:'Kick',gmBan:'Ban',gmUnban:'Unban',gmBanMinutes:'minutes',gmGrantCoins:'Grant coins',gmGrantItem:'Grant item',gmRefresh:'Refresh',gmNoReports:'No reports',gmNoOnline:'No players online',gmPickTarget:'Pick an online player or enter a username',gmDone:'GM action done',gmFail:'GM action failed: {r}',announceTitle:'📣 Announcement',announcePh:'Announcement…',gmSendAnnounce:'Broadcast',
@@ -720,14 +733,14 @@ const I18N = {
     oreGone:'鉱脈は掘り尽くした、後でまた',emptyBag:'リュックは空。伐採・釣り・採掘をしよう',
     rar_common:'普通',rar_uncommon:'やや珍しい',rar_rare:'レア',rar_epic:'激レア',
     sp_crucian:'フナ',sp_carp:'コイ',sp_grass:'ソウギョ',sp_silver:'ハクレン',sp_catfish:'ナマズ',sp_yellowhead:'ギギ',sp_mandarin:'ケツギョ',
-    ore_stone:'石',ore_iron:'鉄鉱石',ore_copper:'銅鉱石',rotateTitle:'横向きで遊んでください',rotateHint:'スマホを横にすると視野が広く操作しやすくなります',rotateGo:'自動で横向きにする',rotateSkip:'縦向きのまま',keysTouch:'左スティック移動 · スワイプで視点 · ✋採集 · 🚲自転車',gather:'採集',sound:'サウンド',busBoard:'Eキーでバスに乗る（木材2・均一運賃）',busAlight:'Eキーで降りる',
-    busNoWood:'木材が足りない。運賃は木材2（木を切ろう）',busTicket:'均一運賃チケット -木材2',
+    ore_stone:'石',ore_iron:'鉄鉱石',ore_copper:'銅鉱石',rotateTitle:'横向きで遊んでください',rotateHint:'スマホを横にすると視野が広く操作しやすくなります',rotateGo:'自動で横向きにする',rotateSkip:'縦向きのまま',keysTouch:'左スティック移動 · スワイプで視点 · ✋採集 · 🚲自転車',gather:'採集',sound:'サウンド',busBoard:'Eキーでバスに乗る（豆コイン0.5・均一運賃）',busAlight:'Eキーで降りる',
+    busNoCoins:'豆コイン不足。運賃は0.5（買取所で物を売ろう）',busTicket:'均一運賃チケット -豆コイン0.5',busGuestFree:'ゲストは無料。登録後は通常運賃（豆コイン0.5）',
     busArrive:'🚌 {stop}に到着',busDepartNext:'🚌 次は{stop}',
     busRiding:'🚌 バス乗車中 · 次は{stop} · 停車中にEキーで降車',
     busWaitNext:'走行中。次の{stop}で降りられます',
-    busStopHint:'🚌 {stop}バス停 · 次のバスまで約{s}秒 · 運賃 木材2均一',busStopLabel:'バス停',
-    busFare:'運賃 木材2・均一',busRoute:'毛豆村バス',
-    social:'ソーシャル',chat:'チャット',friends:'友達',team:'チーム',chanWorld:'世界',chanTeam:'チーム',chanFriend:'DM',chatPh:'何か話そう…',send:'送信',acctUser:'ユーザー名（3-16）',acctPass:'パスワード（6文字以上）',acctLogin:'ログイン',acctRegister:'新規登録',acctHint:'アカウントでリュック/位置をクラウド保存、友達・チーム可。上はゲスト入村',acctSoloHint:'ソロはゲストのみ。オンラインリンクで登録/ログインできます',acctNeedFields:'ユーザー名とパスワードを入力',acctOk:'お帰りなさい、{name}',acctRegistered:'登録してログインしました',acctErr:'アカウントエラー：{r}',sessionExpired:'セッション期限切れ。ゲストで入村',guestSocial:'ゲストは世界チャット閲覧のみ。登録で発言・友達・チーム可',chatTooFast:'速すぎます、少し待って',chatNeedTeam:'まずチームに参加を',chatOffline:'相手はオフライン',friendSearchPh:'ユーザー名か #ID で検索（例 #10001）',search:'検索',friendReqs:'友達リクエスト',friendList:'マイフレンド',addFriend:'追加',accept:'承認',decline:'拒否',online:'オンライン',offline:'オフライン',noFriends:'まだ友達がいません。検索して追加',friendReqSent:'リクエスト送信済み',friendAdded:'友達になりました',dm:'DM',report:'通報',reportDone:'通報しました',teamCreate:'チーム作成',teamInvitePh:'友達を招待（ユーザー名）',invite:'招待',teamLeave:'脱退',teamDisband:'解散',teamLeader:'リーダー',teamNone:'まだチームなし。作成して招待しよう',teamInviteText:'{name} がチームに招待しています',teamInviteSent:'招待を送信',teamJoined:'チームに参加',banned:'アカウント停止。切断されました',nearbyInvite:'近くの人を招待',
+    busStopHint:'🚌 {stop}バス停 · 次のバスまで約{s}秒 · 運賃 豆コイン0.5均一',busStopLabel:'バス停',
+    busFare:'運賃 豆コイン0.5・均一',busRoute:'毛豆村バス',
+    social:'ソーシャル',chat:'チャット',friends:'友達',team:'チーム',chanWorld:'世界',chanTeam:'チーム',chanFriend:'DM',chatPh:'何か話そう…',send:'送信',acctUser:'ユーザー名（3-16）',acctPass:'パスワード（6文字以上）',acctLogin:'ログイン',acctRegister:'新規登録',acctHint:'アカウントでリュック/位置をクラウド保存、友達・チーム可。上はゲスト入村',acctSoloHint:'ソロはゲストのみ。オンラインリンクで登録/ログインできます',acctNeedFields:'ユーザー名とパスワードを入力',acctOk:'お帰りなさい、{name}',acctRegistered:'登録してログインしました',acctErr:'アカウントエラー：{r}',sessionExpired:'セッション期限切れ。ゲストで入村',guestSocial:'ゲストは世界チャット閲覧のみ。登録で発言・友達・チーム可',chatTooFast:'速すぎます、少し待って',chatNeedTeam:'まずチームに参加を',chatOffline:'相手はオフライン',friendSearchPh:'ユーザー名か #ID で検索（例 #10001）',search:'検索',friendReqs:'友達リクエスト',friendList:'マイフレンド',addFriend:'追加',accept:'承認',decline:'拒否',online:'オンライン',offline:'オフライン',noFriends:'まだ友達がいません。検索して追加',friendReqSent:'リクエスト送信済み',friendAdded:'友達になりました',dm:'DM',report:'通報',reportDone:'通報しました',reportTitle:'{name}を通報',reportPickType:'通報の種類を選んでください',reportType_abuse:'暴言',reportType_hack:'チートツール使用',reportType_cheat:'不正行為',reportType_other:'その他',reportSubmit:'通報する',reportCancel:'キャンセル',reportNeedType:'まず種類を選んでください',reportRejected:'通報できませんでした：{r}',teamCreate:'チーム作成',teamInvitePh:'友達を招待（ユーザー名）',invite:'招待',teamLeave:'脱退',teamDisband:'解散',teamLeader:'リーダー',teamNone:'まだチームなし。作成して招待しよう',teamInviteText:'{name} がチームに招待しています',teamInviteSent:'招待を送信',teamJoined:'チームに参加',banned:'アカウント停止。切断されました',nearbyInvite:'近くの人を招待',
     coins:'豆コイン',market:'取引所',shop:'買取所',trade:'取引',guestLimit:'ゲストは散策・採集・自転車/バス・世界チャット閲覧ができます。発言/友達/チーム/取引/取引所/財布/クラウドセーブは登録が必要です。ゲストと登録者は同じ村で互いに見えます。',guestChatReadonly:'ゲストは世界チャット閲覧のみ。登録すると発言できます',needAccountFeature:'登録すると使えます',coinNote:'豆コインはゲーム内通貨です。現金への交換・出金・現金購入はできません',sell:'売却',sellAll:'全部売却',shopFar:'喬村の買取所（スポーン近く）で売却できます',shopSold:'売却成功 +{n} 豆コイン',tradeReq:'取引を申し込む',tradeWith:'{name} と取引中',offerMine:'自分の提示',offerOther:'相手の提示',confirmTrade:'取引を確定',cancel:'キャンセル',confirmed:'確定済み',waitingConfirm:'相手の確定待ち',updateOffer:'提示を更新',tradeDone:'取引完了',tradeClosed:'取引を閉じました',tradeIncoming:'{name} が取引を希望しています',acceptTrade:'取引を受ける',marketCreate:'出品する',marketMine:'自分の出品',marketAll:'全出品',unitPrice:'単価（コイン）',qty:'数量',duration:'期間',buy:'購入',feeNote:'成約手数料 5%（コインは回収）',marketSold:'出品が売れました +{n} コイン',marketBought:'購入完了',notEnoughCoins:'豆コイン不足',notEnoughItem:'アイテム不足',econNeedOnline:'プレイヤー取引/取引所はオンライン登録が必要。ソロでは買取所で売却できます',nearbyTrade:'近くのプレイヤー',tradeTargetPh:'取引相手のユーザー名',hours:'{n}時間',days:'{n}日',prevPage:'前へ',nextPage:'次へ',allItems:'全アイテム',wallet:'財布',
     guestTag:'ゲスト',localTag:'ソロ',copied:'IDをコピーしました',copyIdHint:'クリックでIDをコピー',showMyName:'自分の名前プレートを表示',
     gm:'GMパネル',gmOnline:'オンラインプレイヤー',gmReports:'通報一覧',gmTarget:'対象（ユーザー名）',gmKick:'キック',gmBan:'BAN',gmUnban:'BAN解除',gmBanMinutes:'分',gmGrantCoins:'コイン付与',gmGrantItem:'アイテム付与',gmRefresh:'更新',gmNoReports:'通報はありません',gmNoOnline:'オンラインの人はいません',gmPickTarget:'オンラインの人を選ぶかユーザー名を入力',gmDone:'GM操作完了',gmFail:'GM操作失敗：{r}',announceTitle:'📣 お知らせ',announcePh:'お知らせ内容…',gmSendAnnounce:'放送する',
@@ -752,7 +765,7 @@ const I18N = {
 /* 七期昼夜/天气/动物文案（四语） */
 const ENV_I18N={
  'zh-CN':{w_sunny:'晴',w_cloudy:'多云',w_rain:'小雨',w_heavy_rain:'大雨',w_fog:'雾',
-  weatherChanged:'天气变了：{w}',rainFish:'雨天鱼更活跃，咬钩更快',fogView:'雾天视距变短，小心慢行',
+  rainFish:'雨天鱼更活跃，咬钩更快',fogView:'雾天视距变短，小心慢行',
   envSettings:'昼夜与天气',envParticles:'天气粒子（雨）',envFixedDay:'固定白天（仅本地画面）',
   envNote:'昼夜与天气全服同步；固定白天只改自己画面，不影响他人与 NPC 作息。雨天钓鱼咬钩更快，雾天视距变短。',
   gmEnv:'昼夜天气',gmWeather:'切天气',gmTime:'设时间',gmTimePh:'小时 0-23',
@@ -762,7 +775,7 @@ const ENV_I18N={
   animSettings:'动画',animEnabled:'人物与动物动画',animNote:'低配设备可关闭肢体动画以省性能；关闭后保留站立/骑行/乘坐姿势。',
   npcNight:'夜深了，村民在休息。明天再来聊吧。'},
  'zh-TW':{w_sunny:'晴',w_cloudy:'多雲',w_rain:'小雨',w_heavy_rain:'大雨',w_fog:'霧',
-  weatherChanged:'天氣變了：{w}',rainFish:'雨天魚更活躍，咬鉤更快',fogView:'霧天視距變短，小心慢行',
+  rainFish:'雨天魚更活躍，咬鉤更快',fogView:'霧天視距變短，小心慢行',
   envSettings:'晝夜與天氣',envParticles:'天氣粒子（雨）',envFixedDay:'固定白天（僅本地畫面）',
   envNote:'晝夜與天氣全服同步；固定白天只改自己畫面，不影響他人與 NPC 作息。雨天釣魚咬鉤更快，霧天視距變短。',
   gmEnv:'晝夜天氣',gmWeather:'切天氣',gmTime:'設時間',gmTimePh:'小時 0-23',
@@ -772,7 +785,7 @@ const ENV_I18N={
   animSettings:'動畫',animEnabled:'人物與動物動畫',animNote:'低配設備可關閉肢體動畫以省效能；關閉後保留站立/騎行/乘坐姿勢。',
   npcNight:'夜深了，村民在休息。明天再來聊吧。'},
  'en':{w_sunny:'Sunny',w_cloudy:'Cloudy',w_rain:'Light rain',w_heavy_rain:'Heavy rain',w_fog:'Fog',
-  weatherChanged:'Weather changed: {w}',rainFish:'Fish bite faster in the rain',fogView:'Fog shortens view distance',
+  rainFish:'Fish bite faster in the rain',fogView:'Fog shortens view distance',
   envSettings:'Day/night & weather',envParticles:'Weather particles (rain)',envFixedDay:'Fixed daytime (local view only)',
   envNote:'Day/night and weather are synced for everyone; fixed daytime only changes your view. Fish bite faster in rain; fog shortens view distance.',
   gmEnv:'Day/night & weather',gmWeather:'Set weather',gmTime:'Set time',gmTimePh:'Hour 0-23',
@@ -782,7 +795,7 @@ const ENV_I18N={
   animSettings:'Animation',animEnabled:'Character & animal animation',animNote:'Turn off limb animation on low-end devices to save performance; standing/riding/sitting poses remain.',
   npcNight:'It is late; the villagers are resting. Come back tomorrow.'},
  'ja':{w_sunny:'晴れ',w_cloudy:'曇り',w_rain:'小雨',w_heavy_rain:'大雨',w_fog:'霧',
-  weatherChanged:'天気が変わりました：{w}',rainFish:'雨の日は魚がよく釣れます',fogView:'霧で視界が短くなります',
+  rainFish:'雨の日は魚がよく釣れます',fogView:'霧で視界が短くなります',
   envSettings:'昼夜と天気',envParticles:'天気パーティクル（雨）',envFixedDay:'昼に固定（自分の画面のみ）',
   envNote:'昼夜と天気は全員同期。昼固定は自分の画面だけ。雨の日は釣れやすく、霧は視界が短くなります。',
   gmEnv:'昼夜・天気',gmWeather:'天気を変更',gmTime:'時刻を設定',gmTimePh:'時 0-23',
@@ -995,7 +1008,7 @@ const FB_I18N={
   gmResetPasswordNeedUser:'アカウントプレイヤーを選ぶかユーザー名を入力してください（ゲストにパスワードなし）'}};
 function ft(key){ const d=FB_I18N[lang]||FB_I18N['zh-CN'];
   return d[key]||FB_I18N['zh-CN'][key]||key; }
-const BUILD_VERSION='2026-12-24.3'; // 版本标识：登录页/HUD 显示，排查缓存旧版
+const BUILD_VERSION='2026-12-24.4'; // 版本标识：登录页/HUD 显示，排查缓存旧版
 const DEFAULT_SERVER='wss://1-94-255-126.sslip.io';
 // 默认联机：无 ?server= 也连默认服务器（旧版无参数=单机，互相看不见的根因）；
 // ?server= 覆盖，?solo=1 才单机
@@ -1016,6 +1029,9 @@ try{ const ns=document.getElementById('netState'); ns.style.cursor='pointer';
 }catch(e){}
 let lang = (SAVE&&I18N[SAVE.lang]) ? SAVE.lang : 'zh-CN';
 const $ = id => document.getElementById(id);
+// 豆币余额一位小数显示（公交票 0.5）；交易行/收购价格保持整数
+const fmtCoins = v => (Math.round((Number(v)||0)*10)/10).toFixed(1);
+const roundCoins = v => Math.round((Number(v)||0)*10)/10;
 /* ---- 体验包：设置（自定义按键/灵敏度）独立存 localStorage，不随存档重置 ---- */
 const SETTINGS_KEY='maodou-village-settings-v1';
 const KEY_ACTIONS=['forward','back','left','right','run','interact','vehicle',
@@ -1103,7 +1119,7 @@ function applyLang(){
   const tm=$('t-market'); if(tm) tm.textContent=t.market;
   const es=$('etab-shop'); if(es){ es.textContent='🏪 '+t.shop;
     $('etab-trade').textContent='🤝 '+t.trade; $('etab-market').textContent='🛒 '+t.market;
-    try{ $('econNote').textContent='🫘 '+t.coins+' × '+(inventory.coins|0)+' · '+t.coinNote; }catch(e){} }
+    try{ $('econNote').textContent='🫘 '+t.coins+' × '+fmtCoins(inventory.coins)+' · '+t.coinNote; }catch(e){} }
   try{ renderEconomy(); }catch(e){}
   $('t-friendReqs').textContent=t.friendReqs; $('t-friendList').textContent=t.friendList;
   $('teamInviteUser').placeholder=t.teamInvitePh; $('teamInviteBtn').textContent=t.invite;
@@ -1311,7 +1327,7 @@ function totalOres(){ return ORE_KINDS.reduce((a,k)=>a+(inventory.ores[k]|0),0);
 function updateHudCounts(){
   $('woodCount').textContent=inventory.items.wood.count;
   $('fishCount').textContent=totalFish(); $('oreCount').textContent=totalOres();
-  const cc=$('coinCount'); if(cc) cc.textContent=inventory.coins|0;
+  const cc=$('coinCount'); if(cc) cc.textContent=fmtCoins(inventory.coins);
   const th=$('toolHud');
   if(th){ const t=I18N[lang], tl=inventory.tools||{};
     th.textContent='🛠 '+t.toolsHud+'：🪓 '+t.tool_stone_axe+' '+(tl.stone_axe>0?tl.stone_axe+'/100':'—')
@@ -3066,9 +3082,7 @@ function applyEnvSnapshot(env,announce){
   if(isFinite(env.dayMs)&&env.dayMs>0) Env.dayMs=env.dayMs;
   if(isFinite(env.dayOffsetMs)) Env.dayOffsetMs=env.dayOffsetMs;
   if(env.weather&&env.weather!==Env.weather){
-    Env.weather=env.weather;
-    if(announce&&started) toast(et('weatherChanged')
-      .replace('{w}',et('w_'+Env.weather)));
+    Env.weather=env.weather; // 天气直接变，不弹提示（HUD 图标照常更新）
   }
   if(isFinite(env.weatherUntil)) Env.weatherUntil=env.weatherUntil;
   renderEnvHud();
@@ -3349,8 +3363,7 @@ function soloWeatherTick(){
     const total=opts.reduce((a,o)=>a+o[1],0); let r=Math.random()*total;
     for(const [w,wt] of opts){ r-=wt; if(r<=0){ Env.weather=w; break; } }
     Env.soloNextWeather=now+180000+Math.random()*180000;
-    if(started) toast(et('weatherChanged').replace('{w}',et('w_'+Env.weather)));
-    renderEnvHud();
+    renderEnvHud(); // 单机天气直接变，不弹提示
   }
 }
 /* ---- 每帧环境更新 ---- */
@@ -3503,11 +3516,11 @@ function nearestBike(){
   return best;
 }
 
-/* ============ 公交车（环线，2 木头全程票） ============
+/* ============ 公交车（环线，0.5 豆币全程票，访客免费） ============
    站点/路线/时间线数学与服务端 server.mjs 完全一致（确定性常量两边硬编码）。
    单机本地模拟；联机时凭 welcome 的 busEpoch+serverTime 同步时钟本地推算位置，
    上下车与扣票以服务端广播为准。 */
-const BUS_FARE_WOOD=2, BUS_SPEED=13, BUS_DWELL_MS=7000, BUS_COUNT=2, BUS_BOARD_RANGE=7.5;
+const BUS_FARE_COINS=0.5, BUS_SPEED=13, BUS_DWELL_MS=7000, BUS_COUNT=2, BUS_BOARD_RANGE=7.5;
 const BUS_STOPS=[ // {id,key,x,z} 站名四语见 I18N stop_<key>
   {id:'busstop-1',key:'qiaocun',x:16,z:-15},
   {id:'busstop-2',key:'beishe',x:-191,z:-501},
@@ -3851,7 +3864,7 @@ function updateNetHud(){
       if(Number.isInteger(inv.fish[f.id])) inventory.fish[f.id]=inv.fish[f.id];
     if(inv.ores) for(const k of ORE_KINDS)
       if(Number.isInteger(inv.ores[k])) inventory.ores[k]=inv.ores[k];
-    if(Number.isInteger(inv.coins)) inventory.coins=inv.coins;
+    if(isFinite(inv.coins)) inventory.coins=roundCoins(inv.coins);
     if(inv.tools) for(const k of ['stone_axe','stone_pick'])
       if(Number.isInteger(inv.tools[k]))
         inventory.tools[k]=clamp(inv.tools[k],0,100);
@@ -3985,7 +3998,8 @@ function updateNetHud(){
         if(msg.playerId===Net.myId){
           clearTimeout(busAckTimer);
           if(msg.action==='board'){ P.busId=msg.bus_id; cancelFishing();
-            Sound.coin(); toast(I18N[lang].busTicket); }
+            Sound.coin(); toast(msg.guest||msg.fareCoins===0
+              ? I18N[lang].busGuestFree : I18N[lang].busTicket); }
           else { P.busId=null;
             if(isFinite(msg.x)){ P.x=msg.x; P.z=msg.z; }
             Sound.busDoor(); saveGame(); }
@@ -3998,7 +4012,7 @@ function updateNetHud(){
       }
       case 'bus_rejected':{
         clearTimeout(busAckTimer);
-        if(msg.reason==='no_wood') toast(I18N[lang].busNoWood);
+        if(msg.reason==='not_enough_coins') toast(I18N[lang].busNoCoins);
         else if(msg.reason==='driving'&&msg.nextStopIndex!==null&&msg.nextStopIndex!==undefined)
           toast(I18N[lang].busWaitNext.replace('{stop}',stopName(msg.nextStopIndex)));
         break;
@@ -4515,18 +4529,21 @@ function toggleBike(){
   }
 }
 
-/* ============ 公交上下车（E 键 / 移动端按钮，2 木头全程票） ============ */
+/* ============ 公交上下车（E 键 / 移动端按钮，0.5 豆币全程票） ============ */
 let busAckTimer=null;
 function tryBoardBus(){
   const found=boardableBus();
   if(!found) return false;
-  if(inventory.items.wood.count<BUS_FARE_WOOD){ toast(I18N[lang].busNoWood); return true; }
+  const guestOnline=Net.connected&&!Social.account; // 访客免费，服务端为准
+  if(!guestOnline&&roundCoins(inventory.coins)<BUS_FARE_COINS){
+    toast(I18N[lang].busNoCoins); return true; }
   if(Net.connected){
     Net.send({type:'bus_board',bus_id:found.bus.id}); // 等服务端 bus_passenger 确认扣票
     clearTimeout(busAckTimer);
     busAckTimer=setTimeout(()=>toast(I18N[lang].netFail),2500); // 旧服务端不懂公交时不卡死
-  }else{ // 单机本地扣票
-    addItem('wood',-BUS_FARE_WOOD);
+  }else{ // 单机本地扣票（0.5 豆币）
+    inventory.coins=roundCoins(inventory.coins-BUS_FARE_COINS);
+    updateHudCounts(); renderBackpack();
     found.bus.passengers=['me']; P.busId=found.bus.id; cancelFishing();
     Sound.coin(); toast(I18N[lang].busTicket); saveGame();
   }
@@ -4659,7 +4676,7 @@ function renderBackpack(){
   const row=(icon,name,count,extra)=>{ if(count>0)
     html+='<div class="item"><span>'+icon+' '+name+(extra?' <span class="rar">'+extra+'</span>':'')+
       '</span><b>× '+count+'</b></div>'; };
-  html+='<div class="item"><span>🫘 '+t.coins+' <span class="rar">'+t.wallet+'</span></span><b>× '+(inventory.coins|0)+'</b></div>';
+  html+='<div class="item"><span>🫘 '+t.coins+' <span class="rar">'+t.wallet+'</span></span><b>× '+fmtCoins(inventory.coins)+'</b></div>';
   row('🪵',t.wood,inventory.items.wood.count);
   for(const k of ['stone_axe','stone_pick']){
     const dur=(inventory.tools&&inventory.tools[k])|0;
@@ -5138,7 +5155,7 @@ function renderSocial(){
     row.appendChild(actBtn(t.trade,'',()=>{ toggleEconomy(true,'trade');
       Net.send({type:'trade_request',username:f.username}); }));
     row.appendChild(actBtn(t.report,'danger',()=>
-      Net.send({type:'report',username:f.username,reason:'chat'})));
+      openReportPanel(f.username,f.displayName)));
     fl.appendChild(row);
   }
   // 队伍
@@ -5182,6 +5199,33 @@ function toggleSocial(force){
     if(Net.connected&&Social.account) Net.send({type:'friend_list'});
     renderSocial(); }
 }
+/* 举报：先选类型（辱骂/开挂/作弊/其他）再提交，服务端校验类型 */
+const REPORT_CATEGORIES=['abuse','hack','cheat','other'];
+let reportTarget=null,reportCategory=null;
+function openReportPanel(username,displayName){
+  const t=I18N[lang], panel=$('reportPanel'); if(!panel||!username) return;
+  reportTarget=username; reportCategory=null;
+  panel.innerHTML='';
+  panel.appendChild(socialEl('h3','🚩 '+t.reportTitle
+    .replace('{name}',displayName||username)));
+  panel.appendChild(socialEl('div',t.reportPickType,'note'));
+  const submit=actBtn(t.reportSubmit,'danger',()=>{
+    if(!reportCategory){ toast(t.reportNeedType); return; }
+    Net.send({type:'report',username:reportTarget,category:reportCategory});
+    panel.style.display='none'; reportTarget=null; reportCategory=null; });
+  submit.disabled=true;
+  for(const cat of REPORT_CATEGORIES){
+    const b=socialEl('button',t['reportType_'+cat],'rtype');
+    b.onclick=()=>{ Sound.ui(); reportCategory=cat;
+      panel.querySelectorAll('.rtype').forEach(x=>x.classList.toggle('on',x===b));
+      submit.disabled=false; };
+    panel.appendChild(b);
+  }
+  panel.appendChild(submit);
+  panel.appendChild(actBtn(t.reportCancel,'alt',()=>{
+    panel.style.display='none'; reportTarget=null; reportCategory=null; }));
+  panel.style.display='block';
+}
 function openProfileCard(from){ // 世界聊天点名字：资料卡（昵称/ID/称号/在线/加好友/私聊）
   const t=I18N[lang], card=$('profileCard'); if(!card||!from) return;
   const isSelf=from.id!==undefined&&from.id===Net.myId;
@@ -5218,6 +5262,9 @@ function openProfileCard(from){ // 世界聊天点名字：资料卡（昵称/ID
       Social.channel='friend'; Social.dmTo=from.username;
       toggleSocial(true); switchSocialPane('chat'); renderSocial();
       card.style.display='none'; $('chatInput').focus(); }));
+    card.appendChild(actBtn(t.report,'danger',()=>{
+      card.style.display='none';
+      openReportPanel(from.username,from.name); }));
   }
   card.style.display='block';
 }
@@ -5368,6 +5415,10 @@ function handleSocialMessage(msg){
         if(m.username===msg.username) m.displayName=msg.displayName;
       renderSocial(); return true; }
     case 'report_ok': toast(t.reportDone); return true;
+    case 'report_rejected':
+      toast(msg.reason==='bad_category'?t.reportNeedType
+        :t.reportRejected.replace('{r}',String(msg.reason||'')));
+      return true;
     case 'banned': toast(t.banned); return true;
   }
   return false;
@@ -5531,7 +5582,9 @@ function renderGm(){
     else{
       const who=r.fromName||r.from||r.reporter||'';
       const target=r.targetName||r.username||r.target||'';
-      const reason=r.reason||r.text||r.detail||'';
+      const cat=r.category&&t['reportType_'+r.category]
+        ?'【'+t['reportType_'+r.category]+'】':'';
+      const reason=cat+(r.reason||r.text||r.detail||'');
       const when=r.ts?new Date(r.ts).toLocaleString():'';
       text=[when,who,target?'→ '+target:'',reason].filter(Boolean).join(' · ')
         ||JSON.stringify(r);
@@ -5681,7 +5734,7 @@ function sellAtShop(item,qty){
     Net.send({type:'shop_sell',item,qty}); return;
   }
   // 单机本地出售
-  addOwned(item,-qty); const gain=Economy.prices[item]*qty; inventory.coins+=gain;
+  addOwned(item,-qty); const gain=Economy.prices[item]*qty; inventory.coins=roundCoins(inventory.coins+gain);
   questLocalEvent('sell'); // 六期单机主线卖货进度
   Sound.coin(); toast(t.shopSold.replace('{n}',gain));
   updateHudCounts(); renderBackpack(); renderEconomy(); saveGame();
@@ -5697,7 +5750,7 @@ function renderEconomy(){
     b.classList.toggle('on',b.dataset.epane===Economy.pane));
   document.querySelectorAll('#economy .pane').forEach(el=>
     el.classList.toggle('on',el.id==='epane-'+Economy.pane));
-  $('econNote').textContent='🫘 '+t.coins+' × '+(inventory.coins|0)+' · '+t.coinNote+
+  $('econNote').textContent='🫘 '+t.coins+' × '+fmtCoins(inventory.coins)+' · '+t.coinNote+
     (Net.connected&&!Social.account?' · '+t.needAccountFeature:'');
   // 收购站
   const shop=$('shopList'); shop.innerHTML='';
@@ -6344,7 +6397,7 @@ function landAction(type,plot){
     if(Land.local.plotId){ toast(t.landFail.replace('{r}',t.lr_already_have_plot)); return; }
     if(inventory.coins<Land.rentCoins){
       toast(t.landFail.replace('{r}',t.lr_not_enough_coins)); return; }
-    inventory.coins-=Land.rentCoins;
+    inventory.coins=roundCoins(inventory.coins-Land.rentCoins);
     Land.local={plotId:plot.id,
       expiresAt:Date.now()+Land.rentDays*86400000,buildings:[],name:null,
       houseModels:Land.local.houseModels||[]};
@@ -6353,7 +6406,7 @@ function landAction(type,plot){
   }else if(type==='plot_renew'){
     if(inventory.coins<Land.rentCoins){
       toast(t.landFail.replace('{r}',t.lr_not_enough_coins)); return; }
-    inventory.coins-=Land.rentCoins;
+    inventory.coins=roundCoins(inventory.coins-Land.rentCoins);
     Land.local.expiresAt+=Land.rentDays*86400000;
     Sound.coin(); toast(t.landOkRenew);
   }else if(type==='plot_release'){
@@ -6672,7 +6725,7 @@ refreshAllPlots();
    访客可看对话，接任务需账号。 */
 const QI18N={
 'zh-CN':{quests:'任务',questMain:'主线',questSide:'支线',questDaily:'日常',
- questAccept:'接取',questTurnin:'交付',questAbandon:'放弃',questDone:'已完成',
+ questAccept:'接取',questTurnin:'交付',questAbandon:'放弃',questDone:'已完成',questAlreadyDone:'任务已完成',
  questActive:'进行中',questLocked:'未解锁（先完成上一环主线）',questDailyDone:'今日已完成',
  questReward:'奖励',questGiver:'委托人',questNeedAccount:'注册账号后可接任务（访客可看对话）',
  questAccepted:'已接取：{name}',questCompleted:'任务完成：{name}（+{coins} 豆币）',
@@ -6705,9 +6758,9 @@ const QI18N={
  npc_smith_line3:'挖矿去河滩和村外，铁铜比石头值钱。',
  npc_smith_line4:'盖房先打地基，墙和屋顶才稳当。',
  npc_driver_name:'刘师傅',npc_driver_role:'公交司机',
- npc_driver_intro:'我是开公交的刘师傅。环线绕村一圈，2 木头全程票，乔村、北社、南山路口、东坊、河西线、浍河边都到。',
+ npc_driver_intro:'我是开公交的刘师傅。环线绕村一圈，0.5 豆币全程票，乔村、北社、南山路口、东坊、河西线、浍河边都到。',
  npc_driver_line1:'去浍河边钓鱼坐我的车，省得走八百米。',
- npc_driver_line2:'车票只收木头，上车前先砍两棵树。',
+ npc_driver_line2:'车票收豆币，访客免费，注册了就正常买票。',
  npc_driver_line3:'南山路口在西北边，路口车多，别乱跑。',
  npc_driver_line4:'到站再下车，行驶中可不许跳。',
  npc_fisher_name:'赵渔翁',npc_fisher_role:'浍河边渔翁',
@@ -6750,7 +6803,7 @@ const QI18N={
  q_d2_name:'日常·送石头',q_d2_desc:'给李婶送 3 块石头。',
  q_d3_name:'日常·送条鱼',q_d3_desc:'给孙大娘送任意一条鱼。'},
 'zh-TW':{quests:'任務',questMain:'主線',questSide:'支線',questDaily:'日常',
- questAccept:'接取',questTurnin:'交付',questAbandon:'放棄',questDone:'已完成',
+ questAccept:'接取',questTurnin:'交付',questAbandon:'放棄',questDone:'已完成',questAlreadyDone:'任務已完成',
  questActive:'進行中',questLocked:'未解鎖（先完成上一環主線）',questDailyDone:'今日已完成',
  questReward:'獎勵',questGiver:'委託人',questNeedAccount:'註冊帳號後可接任務（訪客可看對話）',
  questAccepted:'已接取：{name}',questCompleted:'任務完成：{name}（+{coins} 豆幣）',
@@ -6783,9 +6836,9 @@ const QI18N={
  npc_smith_line3:'挖礦去河灘和村外，鐵銅比石頭值錢。',
  npc_smith_line4:'蓋房先打地基，牆和屋頂才穩當。',
  npc_driver_name:'劉師傅',npc_driver_role:'公車司機',
- npc_driver_intro:'我是開公車的劉師傅。環線繞村一圈，2 木頭全程票，喬村、北社、南山路口、東坊、河西線、澮河邊都到。',
+ npc_driver_intro:'我是開公車的劉師傅。環線繞村一圈，0.5 豆幣全程票，喬村、北社、南山路口、東坊、河西線、澮河邊都到。',
  npc_driver_line1:'去澮河邊釣魚坐我的車，省得走八百米。',
- npc_driver_line2:'車票只收木頭，上車前先砍兩棵樹。',
+ npc_driver_line2:'車票收豆幣，訪客免費，註冊了就正常買票。',
  npc_driver_line3:'南山路口在西北邊，路口車多，別亂跑。',
  npc_driver_line4:'到站再下車，行駛中可不許跳。',
  npc_fisher_name:'趙漁翁',npc_fisher_role:'澮河邊漁翁',
@@ -6828,7 +6881,7 @@ const QI18N={
  q_d2_name:'日常·送石頭',q_d2_desc:'給李嬸送 3 塊石頭。',
  q_d3_name:'日常·送條魚',q_d3_desc:'給孫大娘送任意一條魚。'},
 'en':{quests:'Quests',questMain:'Main story',questSide:'Side quests',questDaily:'Daily',
- questAccept:'Accept',questTurnin:'Turn in',questAbandon:'Abandon',questDone:'Completed',
+ questAccept:'Accept',questTurnin:'Turn in',questAbandon:'Abandon',questDone:'Completed',questAlreadyDone:'Already done',
  questActive:'In progress',questLocked:'Locked (finish the previous main quest)',
  questDailyDone:'Done today',questReward:'Reward',questGiver:'From',
  questNeedAccount:'Register an account to take quests (guests can still chat)',
@@ -6863,9 +6916,9 @@ const QI18N={
  npc_smith_line3:'Mine the riverbank and outskirts; iron and copper beat stone.',
  npc_smith_line4:'Foundation first, then walls and roof stand firm.',
  npc_driver_name:'Driver Liu',npc_driver_role:'Bus driver',
- npc_driver_intro:'Driver Liu here. The loop bus circles the village — 2 wood flat fare to Qiaocun, Beishe, Nanshan Junction, Dongfang, Hexi Line and the Hui River.',
+ npc_driver_intro:'Driver Liu here. The loop bus circles the village — 0.5 coins flat fare to Qiaocun, Beishe, Nanshan Junction, Dongfang, Hexi Line and the Hui River.',
  npc_driver_line1:'Ride with me to fish the Hui River and skip the 800-metre walk.',
- npc_driver_line2:'Fare is wood only. Chop a couple of trees before boarding.',
+ npc_driver_line2:'Fare is in bean coins. Guests ride free; accounts buy tickets.',
  npc_driver_line3:'Nanshan Junction is northwest. Busy crossing — take care.',
  npc_driver_line4:'Get off at stops only. No jumping while moving!',
  npc_fisher_name:'Old Zhao',npc_fisher_role:'Hui River fisherman',
@@ -6908,7 +6961,7 @@ const QI18N={
  q_d2_name:'Daily: Stone Delivery',q_d2_desc:'Bring Aunt Li 3 stone.',
  q_d3_name:'Daily: A Fish for Aunt Sun',q_d3_desc:'Bring Aunt Sun any one fish.'},
 'ja':{quests:'クエスト',questMain:'メイン',questSide:'サブ',questDaily:'デイリー',
- questAccept:'受注',questTurnin:'納品',questAbandon:'放棄',questDone:'完了',
+ questAccept:'受注',questTurnin:'納品',questAbandon:'放棄',questDone:'完了',questAlreadyDone:'完了済み',
  questActive:'進行中',questLocked:'未解放（前のメインを完了）',questDailyDone:'本日完了',
  questReward:'報酬',questGiver:'依頼人',questNeedAccount:'クエスト受注にはアカウント登録が必要です（会話は可能）',
  questAccepted:'受注：{name}',questCompleted:'クエスト完了：{name}（+{coins} 豆コイン）',
@@ -6942,9 +6995,9 @@ const QI18N={
  npc_smith_line3:'採掘は河原と村外。鉄と銅は石より高値だ。',
  npc_smith_line4:'建築は基礎から。壁と屋根が安定する。',
  npc_driver_name:'劉運転手',npc_driver_role:'バス運転手',
- npc_driver_intro:'バスの劉運転手だ。環状線は木2本で全区間。喬村・北社・南山交差点・東坊・河西線・澮河辺を回る。',
+ npc_driver_intro:'バスの劉運転手だ。環状線は豆コイン0.5で全区間。喬村・北社・南山交差点・東坊・河西線・澮河辺を回る。',
  npc_driver_line1:'澮河へ釣りならバスで。800m歩かずに済む。',
- npc_driver_line2:'運賃は木だけ。乗る前に木を切っておけ。',
+ npc_driver_line2:'運賃は豆コイン。ゲストは無料、登録後は通常運賃だ。',
  npc_driver_line3:'南山交差点は北西。車が多いから注意。',
  npc_driver_line4:'降車は停留所だけ。走行中に飛び降りるな。',
  npc_fisher_name:'趙漁師',npc_fisher_role:'澮河の漁師',
@@ -7366,7 +7419,7 @@ function questTurnin(id){
   else if(o.type==='deliver_any_fish'){ let left=o.qty;
     for(const f of FISH_SPECIES){ const take=Math.min(left,inventory.fish[f.id]|0);
       inventory.fish[f.id]-=take; left-=take; if(!left)break; } }
-  inventory.coins+=def.reward.coins|0;
+  inventory.coins=roundCoins(inventory.coins+(def.reward.coins|0));
   for(const [item,qty] of Object.entries(def.reward.items||{}))
     addOwned(item,qty);
   delete q.active[id];
@@ -7412,10 +7465,12 @@ function questRowEl(def){
   const giverPos=npcPosAtClient(NPC_BY_ID.get(def.giver));
   const dist=Math.round(Math.hypot(P.x-giverPos.x,P.z-giverPos.z));
   const row=document.createElement('div'); row.className='qRow';
+  if(status==='done'||status==='dailyDone'){ // 已完成：整行灰色
+    row.style.opacity='.55'; row.style.filter='grayscale(1)'; }
   const title=document.createElement('div');
   const statusText=status==='active'?(prog.done?'✓ '+qt('questReady'):
       qt('questActive')+' '+prog.cur+'/'+prog.need)
-    :status==='done'?qt('questDone')
+    :status==='done'?qt('questAlreadyDone')
     :status==='dailyDone'?qt('questDailyDone')
     :status==='locked'?qt('questLocked')
     :status==='guest'?qt('questNeedAccount'):'';
@@ -7433,6 +7488,8 @@ function questRowEl(def){
     b.className='act '+(cls||''); b.textContent=label; b.disabled=!!disabled;
     b.onclick=()=>{ Sound.ui(); fn(); }; row.appendChild(b); };
   if(status==='available') btn(qt('questAccept'),'',()=>questAccept(def.id));
+  if(status==='done') btn(qt('questAlreadyDone'),'',()=>{},true); // 灰色禁用，不可再接
+  if(status==='dailyDone') btn(qt('questDailyDone'),'',()=>{},true);
   if(status==='active'){
     btn(qt('questTurnin'),'',()=>questTurnin(def.id),!prog.done);
     if(def.kind!=='main') btn(qt('questAbandon'),'danger',()=>questAbandon(def.id));
@@ -7504,6 +7561,7 @@ function handleQuestMessage(msg){
         msg.reason==='too_far'?qt('questTooFar'):
         msg.reason==='not_ready'?qt('questNotReady'):
         msg.reason==='daily_done'?qt('questDailyDone'):
+        msg.reason==='already_done'?qt('questAlreadyDone'):
         msg.reason==='locked'?qt('questLocked'):
         qt('questFail').replace('{r}',String(msg.reason||'')));
       refreshQuestUi(); return true;
@@ -8108,7 +8166,7 @@ function saveGame(){
       : {x:P.x,z:P.z};
     localStorage.setItem(SAVE_KEY,JSON.stringify({v:1,name:playerName,lang,
       x:savePos.x,z:savePos.z,heading:P.heading,yaw:P.yaw,wood:inventory.items.wood.count,
-      fish:{...inventory.fish},ores:{...inventory.ores},coins:inventory.coins|0,
+      fish:{...inventory.fish},ores:{...inventory.ores},coins:roundCoins(inventory.coins),
       tools:{...inventory.tools},showMyName,camDist:P.camDist,nodes:nodeSave,
       bikes:bikes.map(b=>({id:b.id,x:b.x,z:b.z,heading:b.heading})),trees,markers,audio:{...audioSettings},
       land:{plotId:Land.local.plotId,expiresAt:Land.local.expiresAt,
@@ -8178,7 +8236,7 @@ function start(skipConnect){
       if(Number.isInteger(SAVE.fish[f.id])) inventory.fish[f.id]=SAVE.fish[f.id];
     if(SAVE.ores) for(const k of ORE_KINDS)
       if(Number.isInteger(SAVE.ores[k])) inventory.ores[k]=SAVE.ores[k];
-    if(Number.isInteger(SAVE.coins)&&SAVE.coins>=0) inventory.coins=SAVE.coins;
+    if(isFinite(SAVE.coins)&&SAVE.coins>=0) inventory.coins=roundCoins(SAVE.coins);
     if(SAVE.tools) for(const k of ['stone_axe','stone_pick']) // 旧存档无 tools 时保持 0
       if(Number.isInteger(SAVE.tools[k]))
         inventory.tools[k]=clamp(SAVE.tools[k],0,100);

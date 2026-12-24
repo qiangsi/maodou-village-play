@@ -4,7 +4,7 @@
 //
 // 权威范围：玩家加入/离开/位置广播、砍树结算（remaining/倒下/60s 重生/木材记账）、
 // 钓鱼（抛竿/咬钩时机/渔获随机/鱼点余量）、挖矿（敲击/耗尽重生/矿石记账）、
-// 共享单车占用与位置、公交车环线位置/停靠/乘客与车票扣木头（全程票 2 木头）。
+// 共享单车占用与位置、公交车环线位置/停靠/乘客与车票扣豆币（全程票 0.5 豆币，访客免费）。
 // 客户端只发请求，状态以本进程内存为准（重启即重置）。
 // 资源点统一模型 {id,type,x,z,remaining,respawn_at}：tree/fish/ore 同构。
 //
@@ -73,7 +73,10 @@ const MARKET_FEE_RATE = 0.05;        // 交易行手续费 5%（向上取整，�
 const MARKET_MAX_LISTINGS_PER_USER = 20;
 const MARKET_DURATIONS_MS = [3600e3, 24 * 3600e3, 72 * 3600e3];
 const validQty = (v, max = ITEM_MAX) => Number.isInteger(v) && v >= 1 && v <= max;
-const validCoins = v => Number.isInteger(v) && v >= 0 && v <= COIN_MAX;
+const validCoins = v => Number.isInteger(v) && v >= 0 && v <= COIN_MAX; // 交易报价/价格保持整数
+// 豆币余额可带一位小数（公交票 0.5）；统一四舍五入到 0.1 防浮点漂移
+const roundCoins = v => Math.round((Number(v) || 0) * 10) / 10;
+const validCoinBalance = v => Number.isFinite(v) && v >= 0 && v <= COIN_MAX;
 function itemCount(inv, item) {
   if (!inv) return 0;
   if (item === 'wood') return inv.wood | 0;
@@ -372,8 +375,10 @@ function initialBikes() {
    站点环线：乔村→北社→南山路口→东坊→河西线→浍河边→回乔村。
    路线途经点沿道路骨架折线取点，
    东坊与浍河边为支线折返（到站停靠后原路返回主线）。
-   车票：上车消耗 2 木头、全程票价（坐任意站下车不再扣，下车再上重新买票）。 */
-const BUS_FARE_WOOD = 2;           // 全程票价：2 木头
+   车票：上车消耗 0.5 豆币、全程票价（坐任意站下车不再扣，下车再上重新买票）；
+   访客无钱包，免费乘车（不破坏访客体验），注册账号后正常购票。 */
+const BUS_FARE_COINS = 0.5;        // 全程票价：0.5 豆币
+const REPORT_CATEGORIES = ['abuse', 'hack', 'cheat', 'other']; // 举报类型：辱骂/开挂/作弊/其他
 const BUS_COUNT = 2;               // 2 辆车错开半圈（可扩展：改数量即增减班次）
 const BUS_BOARD_RANGE = 9;         // 上车距离校验（客户端 7，放宽容忍延迟）
 const BUS_STOPS = [ // [id, 站名key, x, z]（站名四语在客户端 I18N）
@@ -601,7 +606,7 @@ function publicResource(r) {
 }
 const publicTree = publicResource; // 一期字段兼容
 function publicInventory(p) {
-  return { wood: p.wood, fish: { ...p.fish }, ores: { ...p.ores }, coins: p.coins | 0,
+  return { wood: p.wood, fish: { ...p.fish }, ores: { ...p.ores }, coins: roundCoins(p.coins),
            tools: sanitizeTools(p.tools) };
 }
 function publicBike(b) {
@@ -646,7 +651,7 @@ export function createGameServer({ log = console.log, busSpeed = 13, busDwellMs 
       passengers: busPassengers(bus.id, group) };
   };
   const busSnapshot = (group = 'account') => ({ type: 'bus', serverTime: Date.now(),
-    busEpoch: world.busEpoch, fareWood: BUS_FARE_WOOD,
+    busEpoch: world.busEpoch, fareCoins: BUS_FARE_COINS,
     buses: world.buses.map(b => publicBus(b, Date.now(), group)) });
   const envSnapshot = () => ({ serverTime: Date.now(), dayMs,
     dayOffsetMs: world.env.dayOffsetMs, weather: world.env.weather,
@@ -732,7 +737,8 @@ export function createGameServer({ log = console.log, busSpeed = 13, busDwellMs 
       // 老账号迁移：补初始豆币一次、补 tools、补数字 uid（按 createdAt，无则用户名顺序）
       let migrated = false;
       for (const a of world.accounts.values()) {
-        if (!Number.isInteger(a.coins)) { a.coins = COIN_START; migrated = true; }
+        if (!validCoinBalance(a.coins)) { a.coins = COIN_START; migrated = true; }
+        else if (a.coins !== roundCoins(a.coins)) { a.coins = roundCoins(a.coins); migrated = true; }
         if (!a.inventory || typeof a.inventory !== 'object') {
           a.inventory = { wood: 0, fish: {}, ores: {}, tools: {} }; migrated = true;
         }
@@ -826,7 +832,7 @@ export function createGameServer({ log = console.log, busSpeed = 13, busDwellMs 
   function persistPlayer(player) {
     const a = accountOf(player); if (!a) return;
     a.inventory = publicInventory(player);
-    a.coins = player.coins | 0;
+    a.coins = roundCoins(player.coins);
     a.position = { x: Math.round(player.x * 10) / 10, z: Math.round(player.z * 10) / 10,
                    heading: player.heading };
     a.lastSeenAt = Date.now();
@@ -950,7 +956,7 @@ export function createGameServer({ log = console.log, busSpeed = 13, busDwellMs 
         displayName: a.displayName, renameUsed: !!a.renameUsed, isGM,
         email: a.email ?? null, phone: a.phone ?? null, // 绑定信息仅本人可见
         inventory: { ...a.inventory, tools: sanitizeTools(a.inventory && a.inventory.tools),
-          coins: a.coins | 0 }, coins: a.coins | 0,
+          coins: roundCoins(a.coins) }, coins: roundCoins(a.coins),
         position: a.position }, ...extra });
   }
   async function handleAuth(conn, msg) {
@@ -1098,7 +1104,7 @@ export function createGameServer({ log = console.log, busSpeed = 13, busDwellMs 
         : Number.isInteger(msg.wood) && msg.wood >= 0 && msg.wood <= 100000 ? msg.wood : 0,
       fish: sanitizeCounts(inv0 ? inv0.fish : msg.fish, FISH_SPECIES.map(f => f.id)),
       ores: sanitizeCounts(inv0 ? inv0.ores : msg.ores, Object.keys(ORE_HP)),
-      coins: account ? (account.coins | 0) : 0, // 豆币只认服务端账号，访客无钱包
+      coins: account ? roundCoins(account.coins) : 0, // 豆币只认服务端账号，访客无钱包
       title: account ? (ensureWishes(account).title || null) : null, // 心愿称号
       chatTokens: CHAT_BURST, chatRefillAt: Date.now(),
       fishing: null,      // {spotId, biteAt, windowEnd}
@@ -1124,7 +1130,7 @@ export function createGameServer({ log = console.log, busSpeed = 13, busDwellMs 
       resources: all.map(publicResource),
       bikes: [...bikesFor(player).values()].map(publicBike),
       // 公交：旧客户端忽略未知字段；新客户端凭 busEpoch+serverTime 本地推算位置
-      busEpoch: world.busEpoch, fareWood: BUS_FARE_WOOD,
+      busEpoch: world.busEpoch, fareCoins: BUS_FARE_COINS,
       busStops: BUS_STOPS.map(([id, key, x, z]) => ({ id, key, x, z })),
       buses: world.buses.map(b => publicBus(b, Date.now(), player.group)),
       // 三期社交快照（旧客户端忽略）：账号/好友/队伍；访客 account=null
@@ -1330,7 +1336,7 @@ export function createGameServer({ log = console.log, busSpeed = 13, busDwellMs 
     broadcast({ type: 'bike', ...publicBike(b) }, null, player.group);
   }
 
-  /* ---- 公交车：上车扣 2 木头全程票，服务端记账；到站停靠才可上下车 ---- */
+  /* ---- 公交车：上车扣 0.5 豆币全程票，服务端记账；访客免费；到站停靠才可上下车 ---- */
   function handleBusBoard(player, msg) {
     const reject = reason => player.conn.send({ type: 'bus_rejected', bus_id: msg.bus_id, reason });
     const bus = world.buses.find(b => b.id === msg.bus_id);
@@ -1340,18 +1346,22 @@ export function createGameServer({ log = console.log, busSpeed = 13, busDwellMs 
     const st = busNow(bus);
     if (st.state !== 'dwell') return reject('not_dwelling');
     if (Math.hypot(player.x - st.x, player.z - st.z) > BUS_BOARD_RANGE) return reject('too_far');
-    if (player.wood < BUS_FARE_WOOD) return reject('no_wood'); // 木头不足不能上车
-    player.wood -= BUS_FARE_WOOD; // 全程票价，上车扣一次
+    const isGuest = !player.usernameLower; // 访客无钱包：免费乘车
+    const fare = isGuest ? 0 : BUS_FARE_COINS;
+    if (!isGuest && roundCoins(player.coins) < fare)
+      return reject('not_enough_coins'); // 豆币不足不能上车
+    if (fare > 0) player.coins = roundCoins(player.coins - fare); // 全程票价，上车扣一次
     player.busId = bus.id;
     player.fishing = null;
     player.x = st.x; player.z = st.z; player.heading = st.heading;
     player.lastMoveAt = Date.now();
     player.conn.send({ type: 'inventory', ...publicInventory(player) });
+    persistPlayer(player); // 扣费落盘（访客无账号自动跳过）
     broadcast({ type: 'bus_passenger', bus_id: bus.id, playerId: player.id,
-      action: 'board', stopIndex: st.stopIndex, fareWood: BUS_FARE_WOOD,
+      action: 'board', stopIndex: st.stopIndex, fareCoins: fare, guest: isGuest,
       passengers: busPassengers(bus.id, player.group) });
     broadcast(busSnapshot(player.group), null, player.group);
-    log(`[maodou] ${player.id}「${player.name}」在 ${BUS_STOPS[st.stopIndex][1]} 站上 ${bus.id}，扣 ${BUS_FARE_WOOD} 木头`);
+    log(`[maodou] ${player.id}「${player.name}」在 ${BUS_STOPS[st.stopIndex][1]} 站上 ${bus.id}，扣 ${fare} 豆币${isGuest ? '（访客免费）' : ''}`);
   }
 
   function handleBusAlight(player) {
@@ -1606,16 +1616,20 @@ export function createGameServer({ log = console.log, busSpeed = 13, busDwellMs 
   /* ---- 三期：举报 + 管理员封禁（命令接口预留，见 README） ---- */
   function handleReport(player, msg) {
     const toUn = String(msg.username || '').toLowerCase();
-    if (!world.accounts.has(toUn)) 
+    if (!world.accounts.has(toUn))
       return player.conn.send({ type: 'report_rejected', reason: 'no_such_user' });
+    // 举报须选类型：辱骂 abuse / 开挂 hack / 作弊 cheat / 其他 other
+    const category = String(msg.category || '');
+    if (!REPORT_CATEGORIES.includes(category))
+      return player.conn.send({ type: 'report_rejected', reason: 'bad_category' });
     world.reports.push({ id: 'r' + Date.now().toString(36) +
         Math.floor(Math.random() * 1e6).toString(36),
-      from: player.username || player.name, to: toUn,
+      from: player.username || player.name, to: toUn, category,
       reason: String(msg.reason || '').slice(0, 200), ts: Date.now(),
       handled: false });
     saveData();
-    player.conn.send({ type: 'report_ok', username: msg.username });
-    log(`[maodou] 收到举报 -> ${toUn}（共 ${world.reports.length} 条待处理）`);
+    player.conn.send({ type: 'report_ok', username: msg.username, category });
+    log(`[maodou] 收到举报(${category}) -> ${toUn}（共 ${world.reports.length} 条待处理）`);
   }
   function handleAdmin(conn, msg) {
     // 需环境变量 MAODOU_ADMIN_TOKEN；未设置则接口关闭。token 不打日志。
@@ -1667,7 +1681,7 @@ export function createGameServer({ log = console.log, busSpeed = 13, busDwellMs 
   function syncAccountCoins(usernameLower) {
     const a = world.accounts.get(usernameLower);
     const on = onlineByUsername.get(usernameLower);
-    if (a && on) { a.coins = on.coins; a.inventory = publicInventory(on); }
+    if (a && on) { a.coins = roundCoins(on.coins); a.inventory = publicInventory(on); }
   }
 
   function handleShopSell(player, msg) {
@@ -1683,7 +1697,7 @@ export function createGameServer({ log = console.log, busSpeed = 13, busDwellMs 
     const gain = SELL_PRICES[item] * msg.qty;
     if (player.coins + gain > COIN_MAX) return econReject(player, 'coin_overflow');
     addItemTo(player, item, -msg.qty);
-    player.coins += gain;
+    player.coins = roundCoins(player.coins + gain);
     logEconomy({ kind: 'shop_sell', user: player.usernameLower, item, qty: msg.qty, coins: gain });
     player.conn.send({ type: 'shop_result', item, qty: msg.qty, gain, coins: player.coins });
     pushInventory(player); saveData();
@@ -1810,7 +1824,7 @@ export function createGameServer({ log = console.log, busSpeed = 13, busDwellMs 
         return econReject(player, 'coin_overflow');
       for (const [from, to, un] of [[pa, pb, trade.a], [pb, pa, trade.b]]) {
         const off = trade.offers[un];
-        from.coins -= off.coins; to.coins += off.coins;
+        from.coins = roundCoins(from.coins - off.coins); to.coins = roundCoins(to.coins + off.coins);
         for (const [item, qty] of Object.entries(off.items)) {
           addItemTo(from, item, -qty); addItemTo(to, item, qty);
         }
@@ -1916,11 +1930,11 @@ export function createGameServer({ log = console.log, busSpeed = 13, busDwellMs 
       const sellerGain = total - fee;
       const sellerView = accountInvView(l.seller);
       if (!sellerView) return econReject(player, 'listing_gone');
-      if ((sellerView.coinsObj.coins | 0) + sellerGain > COIN_MAX)
+      if (roundCoins(sellerView.coinsObj.coins) + sellerGain > COIN_MAX)
         return econReject(player, 'coin_overflow');
-      player.coins -= total;
+      player.coins = roundCoins(player.coins - total);
       addItemTo(player, l.item, qty);
-      sellerView.coinsObj.coins = (sellerView.coinsObj.coins | 0) + sellerGain;
+      sellerView.coinsObj.coins = roundCoins(sellerView.coinsObj.coins + sellerGain);
       l.qty -= qty;
       const soldOut = l.qty <= 0;
       if (soldOut) world.listings.delete(l.id);
@@ -2104,7 +2118,7 @@ export function createGameServer({ log = console.log, busSpeed = 13, busDwellMs 
       if (myPlotId(me)) return reject('already_have_plot'); // 一人限租 1 块
       if (!near(PLOT_RENT_RANGE)) return reject('too_far');
       if (player.coins < plotRentCoins) return reject('not_enough_coins');
-      player.coins -= plotRentCoins;
+      player.coins = roundCoins(player.coins - plotRentCoins);
       world.plots.set(plot.id, { ownerLower:me, ownerName:a.displayName,
         uid:a.uid ?? null, name:null, rentedAt:Date.now(),
         expiresAt:Date.now() + plotRentMs, buildings:[] });
@@ -2120,7 +2134,7 @@ export function createGameServer({ log = console.log, busSpeed = 13, busDwellMs 
       if (lease.expiresAt + plotRentMs > Date.now() + PLOT_MAX_AHEAD_MS)
         return reject('renew_too_far_ahead');
       if (player.coins < plotRentCoins) return reject('not_enough_coins');
-      player.coins -= plotRentCoins;
+      player.coins = roundCoins(player.coins - plotRentCoins);
       lease.expiresAt += plotRentMs;
       logEconomy({ kind:'plot_renew', user:me, plot:plot.id, coins:plotRentCoins });
       pushInventory(player); persistPlayer(player);
@@ -2385,8 +2399,8 @@ export function createGameServer({ log = console.log, busSpeed = 13, busDwellMs 
       }
       // 发奖（豆币封顶、物资封顶）
       const reward = def.reward || {};
-      const coinsGain = Math.max(0, Math.min(reward.coins|0, COIN_MAX - player.coins));
-      player.coins += coinsGain;
+      const coinsGain = Math.max(0, Math.min(reward.coins|0, COIN_MAX - roundCoins(player.coins)));
+      player.coins = roundCoins(player.coins + coinsGain);
       const itemsGain = {};
       for (const [item, qty] of Object.entries(reward.items || {})) {
         if (!ITEM_IDS.includes(item)) continue;
@@ -2553,7 +2567,7 @@ export function createGameServer({ log = console.log, busSpeed = 13, busDwellMs 
     return [...world.players.values()].map(pl => ({
       playerId: pl.id, uid: pl.uid ?? null, username: pl.username || null,
       name: pl.name, x: Math.round(pl.x * 10) / 10, z: Math.round(pl.z * 10) / 10,
-      coins: pl.usernameLower ? (pl.coins | 0) : null,
+      coins: pl.usernameLower ? roundCoins(pl.coins) : null,
       isGuest: !pl.usernameLower }));
   }
   function gmOverview() {
@@ -2578,7 +2592,7 @@ export function createGameServer({ log = console.log, busSpeed = 13, busDwellMs 
       return { uid: a.uid ?? null, username: a.username,
         displayName: a.displayName, createdAt: a.createdAt || null,
         lastSeenAt: a.lastSeenAt || null,
-        coins: on ? (on.coins | 0) : (a.coins | 0),
+        coins: on ? roundCoins(on.coins) : roundCoins(a.coins),
         bannedUntil: a.bannedUntil || 0, online: !!on,
         email: a.email ?? null, phone: a.phone ?? null, // 反馈包：绑定信息
         houseModels: houseCount, houseModelCount: houseCount, // 房屋模型数量
@@ -2754,8 +2768,8 @@ export function createGameServer({ log = console.log, busSpeed = 13, busDwellMs 
       const parts = [];
       let grantedQty = 0;
       if (hasCoins) {
-        const cur = view.coinsObj.coins | 0;
-        view.coinsObj.coins = clamp(cur + msg.coins, 0, COIN_MAX); // 余额不为负
+        const cur = roundCoins(view.coinsObj.coins);
+        view.coinsObj.coins = roundCoins(clamp(cur + msg.coins, 0, COIN_MAX)); // 余额不为负
         parts.push(`coins ${msg.coins >= 0 ? '+' : ''}${msg.coins} -> ${view.coinsObj.coins}`);
       }
       if (hasItem && isTool) {
@@ -2780,7 +2794,7 @@ export function createGameServer({ log = console.log, busSpeed = 13, busDwellMs 
       auditGM(player, 'grant', target.username, detail);
       return result('grant', true, detail,
         { username: target.username, uid: target.uid ?? null,
-          coins: view.coinsObj.coins | 0, item, qty: grantedQty });
+          coins: roundCoins(view.coinsObj.coins), item, qty: grantedQty });
     }
     if (msg.type === 'gm_clear_plot') {
       expirePlots();
