@@ -5,7 +5,7 @@ DEST="/opt/maodou-village/www/town"
 EXPECTED_SIZE=3310188
 EXPECTED_SHA256=38786918dbe5edd761a685a0ceed3c67ed85baac1bbeaf67759540cac1bec7e8
 TMP="$(mktemp)"
-curl -fsSL --connect-timeout 15 --max-time 180 \
+curl -fsSL --connect-timeout 15 --max-time 900 \
   "https://raw.githubusercontent.com/qiangsi/maodou-village-play/main/town-update/index.pck.b64" \
   | base64 -d > "$TMP"
 SIZE="$(stat -c %s "$TMP")"
