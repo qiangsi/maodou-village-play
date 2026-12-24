@@ -385,6 +385,313 @@
   #dexList .dexCard .dexMeta{font-size:12.5px;opacity:.92;line-height:1.6}
   .rar-common{color:#cfe8c8}.rar-uncommon{color:#9fd0ff}.rar-rare{color:#d3a6ff}
   .rar-legendary{color:#ffd76a;font-weight:bold}
+
+  /* ============================================================
+     UI 一致性层（2026-12-25.2）：设计变量 + 全局规范，覆盖上方历史样式。
+     只动视觉/布局，不改玩法、协议、键位、存档 key。
+     奶油底 + 绿色点缀与毛豆镇呼应；琥珀主按钮改深棕字（对比度 2.16→7.2）。
+     ============================================================ */
+  :root{
+    --mv-cream:#fff6e3; --mv-cream-dim:#f3e5c3;
+    --mv-text:#f7f3e8; --mv-muted:rgba(247,243,232,.86);
+    --mv-panel-bg:rgba(18,30,22,.88);
+    --mv-panel-border:rgba(255,246,227,.24);
+    --mv-shadow:0 10px 30px rgba(0,0,0,.38),inset 0 1px 0 rgba(255,246,227,.09);
+    --mv-radius:14px; --mv-radius-sm:10px; --mv-radius-pill:999px;
+    --mv-pad:14px 16px;
+    --mv-accent:#e8a33d; --mv-accent-hover:#f2b354; --mv-on-accent:#33200a;
+    --mv-green:#2e7d4f; --mv-green-bright:#57b87a;
+    --mv-blue:#2f6cb8; --mv-danger:#b53428; --mv-gold:#ffd76a;
+    --mv-focus:#ffd75e;
+    --mv-fs-xs:12px; --mv-fs-sm:13px; --mv-fs-base:14px;
+    --mv-fs-md:15px; --mv-fs-lg:17px; --mv-fs-xl:20px;
+    --mv-touch:40px;
+    --mv-safe-t:env(safe-area-inset-top,0px);
+    --mv-safe-r:env(safe-area-inset-right,0px);
+    --mv-safe-b:env(safe-area-inset-bottom,0px);
+    --mv-safe-l:env(safe-area-inset-left,0px);
+  }
+  *,*::before,*::after{box-sizing:border-box}
+  html,body{font-family:system-ui,"PingFang SC","Hiragino Sans","Microsoft YaHei",
+    "Noto Sans SC","Noto Sans JP",sans-serif;color:var(--mv-text)}
+  .panel{background:var(--mv-panel-bg);color:var(--mv-text);
+    border:1px solid var(--mv-panel-border);border-radius:var(--mv-radius);
+    padding:var(--mv-pad);box-shadow:var(--mv-shadow);
+    backdrop-filter:blur(6px) saturate(1.1);-webkit-backdrop-filter:blur(6px) saturate(1.1);
+    font-size:var(--mv-fs-base);line-height:1.55;overflow-wrap:break-word}
+  .panel *{min-width:0}
+  .panel h3{font-size:var(--mv-fs-lg);line-height:1.35;margin:0 0 8px}
+  .panel h4{font-size:var(--mv-fs-base);line-height:1.4}
+  .panel .note{font-size:var(--mv-fs-sm);line-height:1.55;opacity:.92}
+  .panel ::-webkit-scrollbar{width:8px;height:8px}
+  .panel ::-webkit-scrollbar-thumb{background:rgba(255,246,227,.28);border-radius:4px}
+  .panel ::-webkit-scrollbar-track{background:transparent}
+  ::selection{background:rgba(232,163,61,.55)}
+
+  /* 按钮：统一触摸目标/换行/反馈（长英文/日文按钮文字可换行不溢出） */
+  button{font:inherit;min-height:var(--mv-touch);min-width:0;
+    white-space:normal;overflow-wrap:break-word;line-height:1.3;
+    border-radius:var(--mv-radius-sm);cursor:pointer;
+    -webkit-tap-highlight-color:transparent;touch-action:manipulation}
+  @media (hover:hover){
+    button:hover:not(:disabled){filter:brightness(1.09)}
+    .partCard:hover{border-color:rgba(255,246,227,.75)}
+    #hud .row span[id$="Btn"]:hover{color:var(--mv-gold)}
+  }
+  button:active:not(:disabled){filter:brightness(.94);transform:translateY(1px)}
+  #craftBtn:active{transform:translateX(-50%) translateY(1px)}
+  button:disabled{opacity:.55;cursor:not-allowed;filter:grayscale(.35)}
+  button:focus-visible,input:focus-visible,select:focus-visible,
+  a:focus-visible,[tabindex]:focus-visible{
+    outline:3px solid var(--mv-focus);outline-offset:2px}
+  /* 琥珀主按钮深棕字；蓝/红/绿按钮白字（各面板 ID 作用域一并覆盖） */
+  button.act,#chatBar button{color:var(--mv-on-accent);font-weight:600}
+  #profileCard .act,#reportPanel .act,#economy .act,#social .act,#gm .act,
+  #landPanel .act,#buildBar .act,#settingsPanel .act,#questPanel .act,
+  #npcDialog .act,#wishDialog .act{
+    padding:8px 14px;font-size:var(--mv-fs-sm);color:var(--mv-on-accent)}
+  #profileCard .act.alt,#reportPanel .act.alt,#economy .act.alt,#social .act.alt,
+  #gm .act.alt,#landPanel .act.alt,#buildBar .act.alt,#settingsPanel .act.alt,
+  #questPanel .act.alt,#npcDialog .act.alt{
+    background:var(--mv-blue);color:#fff}
+  #reportPanel .act.danger,#economy .act.danger,#social .act.danger,
+  #gm .act.danger,#landPanel .act.danger,#questPanel .act.danger,
+  #npcDialog .act.danger{background:var(--mv-danger);color:#fff}
+  #economy .tabs button.on,#social .tabs button.on,.langbar button.on{
+    background:var(--mv-accent);border-color:var(--mv-accent);
+    color:var(--mv-on-accent);font-weight:600}
+  /* 关闭类 ✕ 按钮统一命中区 */
+  #craftClose,#fishMethodClose{min-width:var(--mv-touch);min-height:var(--mv-touch);
+    padding:4px;font-size:18px}
+  #markerPanel button{min-width:var(--mv-touch);padding:6px 12px;
+    border-radius:var(--mv-radius-sm);background:var(--mv-danger)}
+  #soundBtn{min-width:var(--mv-touch);min-height:var(--mv-touch);padding:6px}
+
+  /* 输入控件：奶油底深字、统一高度与焦点 */
+  input,select,textarea{font:inherit;min-width:0;color:#22301f;
+    background:#fffaf0;border:2px solid transparent;border-radius:var(--mv-radius-sm)}
+  input:not([type=checkbox]):not([type=radio]):not([type=range]),select{
+    min-height:var(--mv-touch);padding:8px 11px}
+  input::placeholder{color:rgba(34,48,31,.55)}
+  input:focus,select:focus{border-color:var(--mv-green-bright);outline:none}
+  input[type=checkbox],input[type=radio]{width:20px;height:20px;flex:0 0 auto;
+    accent-color:var(--mv-green);vertical-align:-4px;cursor:pointer}
+  input[type=range]{min-height:32px;accent-color:var(--mv-accent);cursor:pointer;
+    background:transparent;border:none}
+  label:has(>input[type=checkbox]){cursor:pointer}
+
+  /* 登录页 / 分区卡 / 确认页（停在确认页，不自动游客） */
+  #login{overflow-y:auto;padding:calc(16px + var(--mv-safe-t)) calc(12px + var(--mv-safe-r))
+    calc(16px + var(--mv-safe-b)) calc(12px + var(--mv-safe-l))}
+  #login .card{margin:auto;min-width:0;width:min(400px,94vw);
+    max-height:calc(100dvh - 32px - var(--mv-safe-t) - var(--mv-safe-b));
+    overflow-y:auto;padding:22px 22px 18px}
+  #login h1{color:var(--mv-cream);overflow-wrap:break-word}
+  #login p{color:var(--mv-muted);opacity:1}
+  .partBar{gap:10px}
+  .partCard{min-width:0;min-height:76px;padding:12px 8px;
+    border-radius:var(--mv-radius);border-color:var(--mv-panel-border);
+    background:rgba(255,246,227,.09);overflow-wrap:break-word}
+  .partCard.on{border-color:var(--mv-gold);background:rgba(255,215,94,.18);
+    box-shadow:inset 0 0 0 1px rgba(255,215,94,.35)}
+  .partCard b{font-size:var(--mv-fs-lg);color:var(--mv-cream)}
+  .partCard span{font-size:var(--mv-fs-xs);opacity:.92}
+  .partCard .tag{padding:2px 9px;border-radius:var(--mv-radius-pill);
+    background:var(--mv-green);font-size:var(--mv-fs-xs);font-weight:600}
+  .partCard .tag.test{background:#96600f}
+  #nick{width:min(260px,100%);text-align:center;font-size:16px}
+  #enter,#acctEnter{display:block;width:min(300px,100%);min-height:50px;
+    margin:14px auto 6px;padding:11px 24px;border:none;
+    border-radius:var(--mv-radius-sm);background:var(--mv-accent);
+    color:var(--mv-on-accent);font-size:var(--mv-fs-lg);font-weight:700;cursor:pointer}
+  #enter:hover:not(:disabled),#acctEnter:hover:not(:disabled){
+    background:var(--mv-accent-hover)}
+  #acctConfirmText{font-size:var(--mv-fs-md);line-height:1.55;overflow-wrap:anywhere}
+  .acctBtns{display:flex;gap:8px;justify-content:center;flex-wrap:wrap;margin-top:9px}
+  .acctBtns button{flex:1 1 120px;min-width:0;padding:10px 16px;border:none;
+    border-radius:var(--mv-radius-sm);background:var(--mv-green);
+    color:#fff;font-size:var(--mv-fs-md);font-weight:600;cursor:pointer}
+  .acctBtns button.alt{background:var(--mv-blue)}
+  #acctBox input{width:min(260px,100%);text-align:center;font-size:16px}
+  #acctRules,#acctHint{color:var(--mv-muted);opacity:1;overflow-wrap:break-word}
+  #buildVer{opacity:.82!important}
+  .langbar{display:flex;flex-wrap:wrap;justify-content:center}
+  .langbar button{min-height:var(--mv-touch);padding:7px 14px;margin:3px;
+    border-radius:var(--mv-radius-pill);border-color:rgba(255,246,227,.55);
+    color:var(--mv-cream)}
+
+  /* HUD：默认只留天气/时间/方向；展开行可换行，链接命中区 ≥40px */
+  #hud{left:calc(12px + var(--mv-safe-l));top:calc(12px + var(--mv-safe-t));
+    max-width:min(460px,calc(100vw - 24px - var(--mv-safe-l) - var(--mv-safe-r)));
+    padding:10px 14px}
+  #hud .row{font-size:var(--mv-fs-md);line-height:1.5;overflow-wrap:break-word}
+  #hudCompact{white-space:normal}
+  #mapBtn,#bagBtn,#socialBtn,#marketBtn,#landBtn,#questBtn,
+  #settingsBtn,#viewBtn,#hudName{
+    display:inline-block;padding:9px 5px;line-height:1.25}
+  #gmBtn{padding:9px 5px;line-height:1.25}
+  #minimapWrap{right:calc(12px + var(--mv-safe-r));top:calc(12px + var(--mv-safe-t))}
+  #minimap{border-radius:var(--mv-radius);border-color:rgba(255,246,227,.7);
+    box-shadow:var(--mv-shadow)}
+  #langHud{left:calc(12px + var(--mv-safe-l));bottom:calc(12px + var(--mv-safe-b));
+    background:var(--mv-panel-bg);border:1px solid var(--mv-panel-border);
+    border-radius:var(--mv-radius-pill);padding:4px;margin-top:0;
+    box-shadow:var(--mv-shadow)}
+  #credit{right:calc(10px + var(--mv-safe-r));bottom:calc(8px + var(--mv-safe-b));
+    padding:2px 9px;border-radius:var(--mv-radius-pill);pointer-events:none;
+    background:rgba(18,30,22,.45);color:rgba(247,243,232,.92)}
+  #questTracker{left:calc(12px + var(--mv-safe-l));
+    max-width:min(360px,calc(100vw - 24px - var(--mv-safe-l) - var(--mv-safe-r)));
+    padding:10px 14px}
+  /* HUD 展开时追踪条移到底部左侧，避免与展开的 HUD 重叠 */
+  #hud.expanded ~ #questTracker{top:auto;
+    bottom:calc(var(--mv-clear,76px) + 8px + var(--mv-safe-b))}
+
+  /* toast / hint / 横幅：不挡操作（pointer-events:none）、长句换行、避安全区 */
+  #toast{top:calc(64px + var(--mv-safe-t));z-index:28;pointer-events:none;
+    width:max-content;max-width:min(560px,calc(100vw - 24px));
+    padding:10px 18px;border-radius:var(--mv-radius);
+    background:var(--mv-panel-bg);border:1px solid var(--mv-panel-border);
+    box-shadow:var(--mv-shadow);color:#ffe9a8;text-align:center;
+    font-size:clamp(15px,2.6vw,var(--mv-fs-xl));line-height:1.45;
+    overflow-wrap:anywhere;text-shadow:none}
+  #hint{bottom:calc(22px + var(--mv-safe-b));pointer-events:none;
+    width:max-content;max-width:min(640px,calc(100vw - 24px));
+    padding:10px 16px;text-align:center;overflow-wrap:anywhere}
+  body.touch{--mv-clear:clamp(148px,32dvh,238px)}
+  body.touch #hint{bottom:calc(var(--mv-clear) + var(--mv-safe-b))}
+  #announceBanner{padding:calc(12px + var(--mv-safe-t)) calc(20px + var(--mv-safe-r))
+    12px calc(20px + var(--mv-safe-l));font-size:clamp(15px,2.6vw,18px);
+    line-height:1.45;overflow-wrap:anywhere;color:var(--mv-on-accent);
+    background:linear-gradient(90deg,#f3d492,var(--mv-cream),#f3d492)}
+  #rotate button,#kickedOverlay button{color:var(--mv-on-accent);font-weight:700}
+  #rotate button.ghost,#kickedOverlay button.ghost{color:var(--mv-cream)}
+  #inviteBanner{top:calc(64px + var(--mv-safe-t));z-index:16;
+    width:max-content;max-width:min(440px,calc(100vw - 24px));
+    text-align:center;overflow-wrap:anywhere}
+  #inviteBanner button{min-height:44px;padding:9px 24px;font-weight:600}
+  #profileCard,#reportPanel,#catchCard{
+    max-height:calc(100dvh - 32px - var(--mv-safe-t) - var(--mv-safe-b));
+    overflow-y:auto}
+  #reportPanel .rtype{min-height:48px}
+  #catchCard button{min-height:48px;font-weight:700}
+
+  /* 各功能面板：dvh 高度、内部滚动、长文本不溢出 */
+  #economy,#social,#landPanel,#questPanel,#settingsPanel,#gm{
+    right:calc(12px + var(--mv-safe-r));bottom:calc(12px + var(--mv-safe-b))}
+  #gm{left:calc(12px + var(--mv-safe-l));right:auto;overflow-y:auto;
+    max-height:min(80dvh,700px)}
+  #gm>*{flex:0 0 auto}
+  #economy{max-height:min(78dvh,680px)}
+  #social{max-height:min(74dvh,640px)}
+  #landPanel,#questPanel{max-height:min(78dvh,680px)}
+  #settingsPanel{max-height:min(80dvh,700px)}
+  #economy .tabs button,#social .tabs button,#questTabs button{
+    flex:1 1 0;min-height:44px;padding:8px 6px;font-size:var(--mv-fs-base)}
+  #chanBar button{min-height:var(--mv-touch);padding:7px 15px;
+    border-radius:var(--mv-radius-pill)}
+  #chatMsgs{overflow-wrap:anywhere;min-height:96px}
+  #social .list,#economy .list{overflow-wrap:anywhere}
+  #chatBar button{padding:9px 18px;font-weight:700}
+  #landList{flex:1 1 auto;min-height:0}
+  #landDetail{flex:0 1 auto;max-height:46%;overflow-y:auto}
+  #landList .plotRow,#gm .gmRow{min-height:var(--mv-touch);padding:9px 10px;
+    border-radius:var(--mv-radius-sm)}
+  #questList,#wishList,#dexList,#settingsBody,#npcQuests{
+    flex:1 1 auto;min-height:0}
+  #npcDialog,#wishDialog{max-height:min(62dvh,620px);overflow-y:auto}
+  #craftPanel,#fishMethodPanel{max-height:min(72dvh,640px);overflow-y:auto}
+  #buildBar{max-height:min(66dvh,580px);overflow-y:auto;
+    bottom:calc(14px + var(--mv-safe-b))}
+  #pieceGrid button{min-height:52px;padding:8px 4px;white-space:pre-line;
+    border-radius:var(--mv-radius-sm)}
+  #fishMethodPanel .fmBtn{min-height:52px;border-radius:var(--mv-radius-sm)}
+  #craftPanel button.craftGo{min-height:46px;padding:10px 24px;font-weight:700}
+  #settingsPanel .sensRow label{flex:0 1 132px;overflow-wrap:break-word}
+  #settingsPanel .keyRow span{overflow-wrap:anywhere}
+  #settingsPanel .keyBtn{min-height:var(--mv-touch)}
+  #acctSecurity .secRow label{flex:0 1 64px}
+  #acctSecurity input{flex:1 1 110px}
+  #backpack .box{min-width:0;width:min(440px,94vw);
+    max-height:calc(100dvh - 32px - var(--mv-safe-t) - var(--mv-safe-b))}
+  #backpack .item{gap:12px;overflow-wrap:anywhere}
+  #backpack .rar{flex:0 0 auto;white-space:nowrap}
+  #bigmap{padding:calc(12px + var(--mv-safe-t)) calc(12px + var(--mv-safe-r))
+    calc(12px + var(--mv-safe-b)) calc(12px + var(--mv-safe-l))}
+  #bigmap .box{max-height:calc(100dvh - 24px - var(--mv-safe-t) - var(--mv-safe-b))}
+  #markerPanel{overflow-y:auto}
+  .mapCtl button{border-radius:50%}
+
+  /* 触屏控件：安全区定位；提示/对话/建造条避开摇杆与按钮网格 */
+  #joyBase{left:calc(20px + var(--mv-safe-l));bottom:calc(24px + var(--mv-safe-b))}
+  #touchBtns{right:calc(16px + var(--mv-safe-r));bottom:calc(20px + var(--mv-safe-b))}
+  #touchBtns button{border-radius:50%;box-shadow:0 4px 14px rgba(0,0,0,.3)}
+  body.touch #fishHud{bottom:calc(var(--mv-clear) + var(--mv-safe-b))}
+  body.touch #craftBtn{bottom:calc(var(--mv-clear) + var(--mv-safe-b))}
+  body.touch #craftPanel{bottom:calc(var(--mv-clear) + 62px + var(--mv-safe-b));
+    max-height:min(52dvh,520px,
+      calc(100dvh - var(--mv-clear) - 134px - var(--mv-safe-t) - var(--mv-safe-b)))}
+  body.touch #npcDialog,body.touch #wishDialog{
+    bottom:calc(var(--mv-clear) + var(--mv-safe-b));
+    max-height:min(52dvh,520px,
+      calc(100dvh - var(--mv-clear) - 72px - var(--mv-safe-t) - var(--mv-safe-b)))}
+  body.touch #buildBar{bottom:calc(var(--mv-clear) + var(--mv-safe-b));
+    max-height:min(52dvh,520px,
+      calc(100dvh - var(--mv-clear) - 72px - var(--mv-safe-t) - var(--mv-safe-b)))}
+  body.touch #fishMethodPanel{bottom:calc(var(--mv-clear) + var(--mv-safe-b));
+    max-height:min(60dvh,560px,
+      calc(100dvh - var(--mv-clear) - 72px - var(--mv-safe-t) - var(--mv-safe-b)))}
+
+  /* 小屏：面板贴边成抽屉、内部滚动；≤480 再收紧 */
+  @media (max-width:820px){
+    #hud{left:calc(8px + var(--mv-safe-l));top:calc(8px + var(--mv-safe-t));
+      padding:8px 11px;max-width:min(62vw,420px)}
+    #hud .row{font-size:var(--mv-fs-sm)}
+    #minimapWrap{right:calc(8px + var(--mv-safe-r));top:calc(8px + var(--mv-safe-t))}
+    #economy,#social,#landPanel,#questPanel,#settingsPanel,#gm{
+      left:calc(8px + var(--mv-safe-l));right:calc(8px + var(--mv-safe-r));
+      bottom:calc(8px + var(--mv-safe-b));width:auto;
+      max-height:min(70dvh,640px)}
+    #questTracker{left:calc(8px + var(--mv-safe-l))}
+    #login .card{padding:18px 16px 14px}
+  }
+  @media (max-width:480px){
+    .panel{padding:12px 13px;border-radius:12px}
+    #login h1{font-size:27px}
+    .partCard{min-height:70px;padding:10px 5px}
+    .partCard b{font-size:var(--mv-fs-md)}
+    #economy .tabs button,#social .tabs button,#questTabs button{
+      font-size:var(--mv-fs-sm);padding:8px 3px}
+    #settingsPanel .sensRow label{flex-basis:96px}
+    #settingsPanel .keyBtn{min-width:88px}
+    #acctSecurity .secRow label{flex-basis:56px}
+    #pieceGrid{grid-template-columns:repeat(3,1fr)}
+    #dexList .dexGrid{grid-template-columns:1fr}
+    #touchBtns{grid-template-columns:repeat(3,54px);gap:8px}
+    #touchBtns button{width:54px;height:54px;font-size:23px}
+    #btnGather{width:66px!important;height:66px!important;font-size:28px!important}
+    #joyBase{width:112px;height:112px}
+    #joyKnob{width:50px;height:50px}
+    body.touch{--mv-clear:clamp(140px,32dvh,214px)}
+    #toast{top:calc(56px + var(--mv-safe-t))}
+  }
+  @media (max-height:500px){
+    #login .card{padding:14px 18px 12px}
+    #login h1{font-size:26px}
+    .partCard{min-height:62px;padding:8px 6px}
+    #economy,#social,#landPanel,#questPanel,#settingsPanel,#gm{
+      max-height:calc(100dvh - 16px - var(--mv-safe-t) - var(--mv-safe-b))}
+    body.touch #npcDialog,body.touch #wishDialog,body.touch #buildBar{
+      max-height:min(58dvh,440px)}
+  }
+  @media (pointer:coarse){
+    input:not([type=checkbox]):not([type=radio]):not([type=range]),select{
+      font-size:16px}
+  }
+  @media (prefers-reduced-motion:reduce){
+    #rotate .icon{animation:none}
+    *{transition:none!important}
+  }
 </style>
 <script type="importmap">
 {"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js"}}
@@ -1444,7 +1751,7 @@ for(const k of Object.keys(FISH_METHOD_I18N))
   Object.assign(FISH_I18N[k]||(FISH_I18N[k]={}),FISH_METHOD_I18N[k]);
 function fishT(key){ const d=FISH_I18N[lang]||FISH_I18N['zh-CN'];
   return d[key]||FISH_I18N['zh-CN'][key]||key; }
-const BUILD_VERSION='2026-12-25.1'; // 版本标识：登录页/HUD 显示，排查缓存旧版
+const BUILD_VERSION='2026-12-25.2'; // 版本标识：登录页/HUD 显示，排查缓存旧版
 const DEFAULT_SERVER='wss://1-94-255-126.sslip.io';
 // 默认联机：无 ?server= 也连默认服务器（旧版无参数=单机，互相看不见的根因）；
 // ?server= 覆盖，?solo=1 才单机
