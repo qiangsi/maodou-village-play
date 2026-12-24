@@ -19,7 +19,7 @@ import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
 const WS_GUID = '258EAFA5-E914-47DA-95CA-C5AB0DC85B11';
-const SERVER_VERSION = '2026-12-24.7'; // 与游戏 BUILD_VERSION 对齐（GM 总览展示）
+const SERVER_VERSION = '2026-12-24.9'; // 与游戏 BUILD_VERSION 对齐（GM 总览展示）
 const BOUND = 990;                 // 核心区坐标钳制（米）；扩图时放宽并同步资源清单坐标校验
 /* ---- 扩图分片（2026-12-24）：500m chunk + AOI 兴趣区域 ----
    chunk 网格以出生点为中心 chunk 中心：(0,0) 覆盖 [-250,250)^2。
@@ -518,7 +518,7 @@ function filterChat(text) {
   }
   return out;
 }
-const USERNAME_RE = /^[\w\u4e00-\u9fff-]{3,16}$/u;
+const USERNAME_RE = /^[\w\u4e00-\u9fff\u3040-\u309f\u30a0-\u30ff\uff66-\uff9f-]{3,16}$/u;
 const sha256hex = v => crypto.createHash('sha256').update(v).digest('hex');
 function scryptHash(password) {
   return new Promise((resolve, reject) => {
