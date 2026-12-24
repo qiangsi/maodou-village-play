@@ -15,6 +15,13 @@
   #login .card{text-align:center;min-width:300px}
   #login h1{margin:0 0 4px;font-size:34px;letter-spacing:2px}
   #login p{margin:4px 0 14px;opacity:.85;font-size:14px}
+  .partBar{display:flex;gap:8px;margin:0 0 12px}
+  .partCard{flex:1;padding:10px 6px;border-radius:12px;border:2px solid rgba(255,255,255,.35);background:rgba(255,255,255,.12);cursor:pointer;text-align:center}
+  .partCard.on{border-color:#ffd75e;background:rgba(255,215,94,.22)}
+  .partCard b{display:block;font-size:17px}
+  .partCard span{font-size:12px;opacity:.85}
+  .partCard .tag{display:inline-block;margin-top:3px;padding:1px 7px;border-radius:8px;background:#3a7d44;color:#fff;font-size:11px;opacity:1}
+  .partCard .tag.test{background:#b7791f}
   #nick{width:220px;padding:9px 12px;border-radius:8px;border:none;font-size:16px;text-align:center}
   #enter{display:block;margin:14px auto 4px;padding:10px 42px;border:none;border-radius:8px;background:#e8a33d;color:#fff;font-size:17px;cursor:pointer}
   #enter:hover{background:#f2b354}
@@ -390,6 +397,10 @@
   <div class="card panel">
     <h1 id="t-title">毛豆村</h1>
     <p id="t-sub">乔村（虚拟村庄原型）</p>
+    <div class="partBar">
+      <div class="partCard on" id="partVillage"><b id="pvName">毛豆村</b><span>Three.js</span><br><span class="tag" id="pvTag">正式服</span></div>
+      <div class="partCard" id="partTown"><b id="ptName">毛豆镇</b><span>Godot</span><br><span class="tag test" id="ptTag">测试服</span></div>
+    </div>
     <input id="nick" maxlength="12" placeholder="昵称">
     <button id="enter">进入村子</button>
     <div id="acctBox">
@@ -677,7 +688,7 @@ import * as THREE from 'three';
 
 /* ============ 四语 UI ============ */
 const I18N = {
-  'zh-CN':{title:'毛豆村',sub:'乔村（虚拟村庄原型）',nick:'昵称',enter:'进入村子',wood:'木材',
+  'zh-CN':{title:'毛豆村',sub:'乔村（虚拟村庄原型）',pv:'毛豆村',pt:'毛豆镇',pvTag:'正式服',ptTag:'测试服',nick:'昵称',enter:'进入村子',wood:'木材',
     keys:'WASD 移动 · 点击画面鼠标转视角(ESC释放) · Shift 奔跑 · F 采集 · E 骑车/公交 · M 大地图 · B 背包 · V 视角',chop:'按 F 砍树',bikeOn:'按 E 骑共享单车',bikeOff:'按 E 下车',
     gotWood:'木材 +1',treeDown:'树倒了！',place:'乔村',speed:'速度',guest:'村民',saved:'已存档',restored:'已恢复上次进度',reset:'重置存档',continueHint:'检测到存档，进入后恢复上次位置与物资',map:'大地图 (M)',markers:'我的标注',mapHint:'点按地图添加标注；拖动平移、滚轮/双指缩放；点地图外、✕ 或 M 关闭',markerDefault:'标记',del:'删',clickLook:'点击画面锁定鼠标转视角，ESC 释放',netSolo:'🔴 联机失败（点此重试）',netModeOnline:'🟢 联机模式：进入后与大家同一村庄',netModeSolo:'🟢 单机模式',netConnecting:'联机连接中…',netOnline:'联机中 · 在线 {n} 人',netDropped:'联机已断开，已回退单机',netFail:'联机连接失败，已回退单机',bikeTaken:'这辆车被别人骑走了',bag:'背包 (B)',backpack:'🎒 背包',fish:'鱼',ore:'矿石',
     cast:'按 F 抛竿钓鱼',waitBite:'等待咬钩…（移动取消）',bite:'咬钩了！快按 F 提竿！',
@@ -712,7 +723,7 @@ const I18N = {
     resetConfirm1:'确定要重置本地存档吗？位置和物资将清空。',resetConfirm2:'再次确认：真的重置吗？此操作不可恢复。',
     stop_qiaocun:'乔村',stop_beishe:'北社',stop_nanshan:'南山路口',
     stop_dongfang:'东坊',stop_hexi:'河西线',stop_huihe:'浍河边'},
-  'zh-TW':{title:'毛豆村',sub:'喬村（虛擬村莊原型）',nick:'暱稱',enter:'進入村子',wood:'木材',
+  'zh-TW':{title:'毛豆村',sub:'喬村（虛擬村莊原型）',pv:'毛豆村',pt:'毛豆鎮',pvTag:'正式服',ptTag:'測試服',nick:'暱稱',enter:'進入村子',wood:'木材',
     keys:'WASD 移動 · 滑鼠拖動視角 · Shift 奔跑 · F 採集 · M 大地圖 · B 背包',chop:'按 F 砍樹',bikeOn:'按 E 騎共享單車',bikeOff:'按 E 下車',
     gotWood:'木材 +1',treeDown:'樹倒了！',place:'喬村',speed:'速度',guest:'村民',saved:'已存檔',restored:'已恢復上次進度',reset:'重置存檔',continueHint:'偵測到存檔，進入後恢復上次位置與物資',map:'大地圖 (M)',markers:'我的標註',mapHint:'點按地圖新增標註；拖動平移、滾輪/雙指縮放；點地圖外、✕ 或 M 關閉',markerDefault:'標記',del:'刪',clickLook:'點擊畫面鎖定滑鼠轉視角，ESC 釋放',netSolo:'🔴 聯機失敗（點此重試）',netModeOnline:'🟢 聯機模式：進入後與大家同一村莊',netModeSolo:'🟢 單機模式',netConnecting:'聯機連接中…',netOnline:'聯機中 · 在線 {n} 人',netDropped:'聯機已斷開，已回退單機',netFail:'聯機連接失敗，已回退單機',bikeTaken:'這輛車被別人騎走了',bag:'背包 (B)',backpack:'🎒 背包',fish:'魚',ore:'礦石',
     cast:'按 F 拋竿釣魚',waitBite:'等待咬鉤…（移動取消）',bite:'咬鉤了！快按 F 提竿！',
@@ -747,7 +758,7 @@ const I18N = {
     resetConfirm1:'確定要重置本機存檔嗎？位置和物資將清空。',resetConfirm2:'再次確認：真的重置嗎？此操作不可恢復。',
     stop_qiaocun:'喬村',stop_beishe:'北社',stop_nanshan:'南山路口',
     stop_dongfang:'東坊',stop_hexi:'河西線',stop_huihe:'澮河邊'},
-  'en':{title:'Maodou Village',sub:'Qiaocun (fictional village prototype)',nick:'Nickname',enter:'Enter village',wood:'Wood',
+  'en':{title:'Maodou Village',sub:'Qiaocun (fictional village prototype)',pv:'Maodou Village',pt:'Maodou Town',pvTag:'Live',ptTag:'Test server',nick:'Nickname',enter:'Enter village',wood:'Wood',
     keys:'WASD move · drag mouse to look · Shift run · F gather · E bike/bus · M map · B backpack',chop:'Press F to chop',bikeOn:'Press E to ride a shared bike',bikeOff:'Press E to get off',
     gotWood:'Wood +1',treeDown:'Timber!',place:'Qiaocun',speed:'Speed',guest:'Villager',saved:'Saved',restored:'Progress restored',reset:'Reset save',continueHint:'Save found — your position and items will be restored',map:'Map (M)',markers:'My markers',mapHint:'Tap map to add a marker; drag to pan, wheel/pinch to zoom; click outside, ✕ or M to close',markerDefault:'Marker',del:'Del',clickLook:'Click the view to lock mouse look, ESC to release',netSolo:'🔴 Connection failed (tap to retry)',netModeOnline:'🟢 Online: same village as everyone',netModeSolo:'🟢 Solo mode',netConnecting:'Connecting…',netOnline:'Online · {n} player(s)',netDropped:'Disconnected — back to solo',netFail:'Connection failed — solo mode',bikeTaken:'That bike was taken',bag:'Backpack (B)',backpack:'🎒 Backpack',fish:'Fish',ore:'Ore',
     cast:'Press F to cast',waitBite:'Waiting for a bite… (move to cancel)',bite:'Bite! Press F to hook it!',
@@ -783,7 +794,7 @@ const I18N = {
     resetConfirm1:'Reset your local save? Position and items will be cleared.',resetConfirm2:'Are you really sure? This cannot be undone.',
     stop_qiaocun:'Qiaocun',stop_beishe:'Beishe',stop_nanshan:'Nanshan Junction',
     stop_dongfang:'Dongfang',stop_hexi:'Hexi Line',stop_huihe:'Hui River'},
-  'ja':{title:'毛豆村',sub:'喬村（架空の村プロトタイプ）',nick:'ニックネーム',enter:'村に入る',wood:'木材',
+  'ja':{title:'毛豆村',sub:'喬村（架空の村プロトタイプ）',pv:'毛豆村',pt:'毛豆町',pvTag:'正式サーバー',ptTag:'テストサーバー',nick:'ニックネーム',enter:'村に入る',wood:'木材',
     keys:'WASD：移動 · 画面クリックでマウス視点（ESCで解除）· Shift：ダッシュ · F：採集 · E：自転車／バス · M：地図 · B：リュック · V：視点切替',chop:'Fキーで木を切る',bikeOn:'Eキーでシェア自転車に乗る',bikeOff:'Eキーで降りる',
     gotWood:'木材 +1',treeDown:'木が倒れた！',place:'喬村',speed:'速度',guest:'村人',saved:'保存済み',restored:'前回の進捗を復元',reset:'セーブをリセット',continueHint:'セーブが見つかりました。位置とアイテムを復元します',map:'地図 (M)',markers:'マイマーカー',mapHint:'タップでマーカー追加。ドラッグ移動、ホイール/ピンチでズーム。外側・✕・Mで閉じる',markerDefault:'マーカー',del:'削除',clickLook:'画面をクリックでマウス視点、ESCで解除',netSolo:'🔴 接続失敗（タップで再接続）',netModeOnline:'🟢 オンライン：みんなと同じ村',netModeSolo:'🟢 シングルプレイ',netConnecting:'接続中…',netOnline:'オンライン · {n} 人',netDropped:'切断されました。ソロに戻ります',netFail:'接続失敗。ソロモードです',bikeTaken:'その自転車は使用中です',bag:'リュック (B)',backpack:'🎒 リュック',fish:'魚',ore:'鉱石',
     cast:'Fキーで仕掛けを投げる',waitBite:'アタリを待っています…（移動するとキャンセル）',bite:'アタリだ！Fキーで合わせよう！',
@@ -1426,7 +1437,7 @@ for(const k of Object.keys(FISH_METHOD_I18N))
   Object.assign(FISH_I18N[k]||(FISH_I18N[k]={}),FISH_METHOD_I18N[k]);
 function fishT(key){ const d=FISH_I18N[lang]||FISH_I18N['zh-CN'];
   return d[key]||FISH_I18N['zh-CN'][key]||key; }
-const BUILD_VERSION='2026-12-24.10'; // 版本标识：登录页/HUD 显示，排查缓存旧版
+const BUILD_VERSION='2026-12-24.11'; // 版本标识：登录页/HUD 显示，排查缓存旧版
 const DEFAULT_SERVER='wss://1-94-255-126.sslip.io';
 // 默认联机：无 ?server= 也连默认服务器（旧版无参数=单机，互相看不见的根因）；
 // ?server= 覆盖，?solo=1 才单机
@@ -1514,7 +1525,7 @@ function keyLabel(code){
 }
 function applyLang(){
   const t = I18N[lang];
-  $('t-title').textContent=t.title; $('t-sub').textContent=t.sub;
+  $('t-title').textContent=t.title; $('t-sub').textContent=t.sub; $('pvName').textContent=t.pv; $('ptName').textContent=t.pt; $('pvTag').textContent=t.pvTag; $('ptTag').textContent=t.ptTag;
   $('nick').placeholder=t.nick; $('enter').textContent=t.enter;
   $('t-wood').textContent=t.wood; $('hudPlace').textContent=t.place; $('hudKeys').textContent=t.keys;
   $('resetSave').textContent=t.reset; $('t-map').textContent=t.map;
@@ -10355,6 +10366,7 @@ $('resetSave').onclick=e=>{ e.preventDefault();
   if(resolveServerUrl(location.search)) return; // 联机模式不允许重置
   if(confirm(I18N[lang].resetConfirm1)&&confirm(I18N[lang].resetConfirm2)){
     localStorage.removeItem(SAVE_KEY); location.reload(); } };
+document.getElementById('partTown').onclick=()=>{location.href='/town/';};
 $('enter').onclick=()=>{ Account.guest=true; Account.pending=null; start(); };
 $('nick').addEventListener('keydown',e=>{ if(e.key==='Enter'){ Account.guest=true; start(); } });
 function loginError(text){
