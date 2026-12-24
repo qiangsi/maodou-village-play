@@ -8,12 +8,12 @@ PARTS="$(grep -E '^parts=' "$PARTS_DIR/manifest.txt" | cut -d= -f2)"
 SHA256="$(grep -E '^sha256=' "$PARTS_DIR/manifest.txt" | cut -d= -f2)"
 SIZE="$(grep -E '^size=' "$PARTS_DIR/manifest.txt" | cut -d= -f2)"
 echo "Downloading $PARTS parts in parallel..."
-seq 0 $((PARTS-1)) | xargs -P 8 -I{} bash -c '
+seq 0 $((PARTS-1)) | xargs -P 4 -I{} bash -c '
   name=$(printf "part-%02d.txt" {})
   f="'"$PARTS_DIR"'/$name"
   if [ -s "$f" ] && [ "$(stat -c %s "$f")" -ge 699000 ]; then echo "skip $name"; exit 0; fi
   for a in 1 2 3 4 5; do
-    curl -fsSL --max-time 90 --speed-limit 1024 --speed-time 20 -o "$f" "'"$BASE"'/$name" && { echo "ok $name"; exit 0; }
+    curl -fsSL --connect-timeout 15 --max-time 120 -o "$f" "'"$BASE"'/$name" && { echo "ok $name"; exit 0; }
     echo "retry $name $a"; sleep 2
   done
   echo "FAIL $name"; exit 1
