@@ -1,0 +1,5 @@
+parts=38
+sha256=ff0155abf9e7fcbd3856fc7581e9b734bb3915bb3b84caba571f33ae507a4765
+size=19547199
+base64_size=26062932
+chunk_size=700000
