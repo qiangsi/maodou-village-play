@@ -20,7 +20,35 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 
 const WS_GUID = '258EAFA5-E914-47DA-95CA-C5AB0DC85B11';
 const SERVER_VERSION = '2026-12-23.8'; // 与游戏 BUILD_VERSION 对齐（GM 总览展示）
-const BOUND = 990;                 // 核心区坐标钳制（米）
+const BOUND = 990;                 // 核心区坐标钳制（米）；扩图时放宽并同步资源清单坐标校验
+/* ---- 扩图分片（2026-12-24）：500m chunk + AOI 兴趣区域 ----
+   chunk 网格以出生点为中心 chunk 中心：(0,0) 覆盖 [-250,250)^2。
+   编码与地名编码体系衔接：MV-<阶梯区域>-CK-<cx><cz>，101=村级域，
+   坐标段 P=正/N=负+两位序号，如 MV-101-CK-P00N01；扩到镇/县领新区域号。
+   AOI：空间高频广播（移动/资源/单车）只发同 chunk+邻接 chunk 且
+   距事件点 ≤300m 的玩家；世界聊天/公告/身份类仍全服；presence 低频
+   （5s）全服同步位置保小地图与在线人数。见 docs/扩图与分片.md。 */
+export const CHUNK_SIZE = 500;
+export const AOI_RADIUS = 300;
+export function chunkOf(x, z) {
+  return { cx: Math.floor((x + CHUNK_SIZE / 2) / CHUNK_SIZE),
+           cz: Math.floor((z + CHUNK_SIZE / 2) / CHUNK_SIZE) };
+}
+const chunkSeg = n => (n < 0 ? 'N' : 'P') + String(Math.abs(n)).padStart(2, '0');
+export function chunkCode(cx, cz) { return `MV-101-CK-${chunkSeg(cx)}${chunkSeg(cz)}`; }
+export function chunkCodeAt(x, z) { const c = chunkOf(x, z); return chunkCode(c.cx, c.cz); }
+export function parseChunkCode(code) {
+  const m = /^MV-(\d{3})-CK-([PN])(\d{2})([PN])(\d{2})$/.exec(String(code || ''));
+  if (!m) return null;
+  return { region: m[1],
+    cx: (m[2] === 'N' ? -1 : 1) * Number(m[3]),
+    cz: (m[4] === 'N' ? -1 : 1) * Number(m[5]) };
+}
+export function aoiVisible(ax, az, bx, bz) { // a 能否收到 b 处空间事件
+  const ca = chunkOf(ax, az), cb = chunkOf(bx, bz);
+  if (Math.abs(ca.cx - cb.cx) > 1 || Math.abs(ca.cz - cb.cz) > 1) return false;
+  return Math.hypot(ax - bx, az - bz) <= AOI_RADIUS;
+}
 const CHOP_RANGE = 6;              // 砍树距离校验（客户端 3.4，放宽容忍延迟）
 const MOUNT_RANGE = 6;             // 上车距离校验（客户端 3.2）
 const CHOP_COOLDOWN_MS = 350;      // 每玩家砍树最小间隔
@@ -565,6 +593,7 @@ export function createWorld() {
   const sharedBikes = initialBikes();
   return {
     players: new Map(),   // id -> player
+    chunkIndex: new Map(), // 'cx,cz' -> Set<playerId>（AOI 候选索引）
     // 访客与注册账号同一房间互可见：资源/单车全村共享一份状态
     resourcesByGroup: { guest: sharedResources, account: sharedResources },
     bikesByGroup: { guest: sharedBikes, account: sharedBikes },
@@ -595,7 +624,7 @@ export function createWorld() {
 
 function publicPlayer(p) {
   return { id: p.id, uid: p.uid ?? null, name: p.name, username: p.username || null,
-           x: p.x, z: p.z, heading: p.heading,
+           x: p.x, z: p.z, heading: p.heading, chunk: chunkCodeAt(p.x, p.z),
            bikeId: p.bikeId, busId: p.busId || null, teamId: p.teamId || null,
            title: p.title || null, // 心愿称号（送行人），无则 null
            tools: toolsSummary(p) };
@@ -889,8 +918,41 @@ export function createGameServer({ log = console.log, busSpeed = 13, busDwellMs 
 
   function broadcast(obj, exceptId = null, group = null) {
     // 访客与注册账号同一房间：广播不按身份过滤（group 参数保留兼容调用点）
+    // 全服广播只用于低频/全局事件：世界聊天、公告、天气、身份变更、公交报站。
     for (const p of world.players.values())
       if (p.id !== exceptId) p.conn.send(obj);
+  }
+  /* AOI 空间广播：候选先走 chunk 索引（同+邻接 3×3），再按 300m 半径过滤 */
+  function broadcastAoi(obj, x, z, exceptId = null) {
+    const { cx, cz } = chunkOf(x, z);
+    for (let ix = cx - 1; ix <= cx + 1; ix++)
+      for (let iz = cz - 1; iz <= cz + 1; iz++) {
+        const set = world.chunkIndex.get(ix + ',' + iz);
+        if (!set) continue;
+        for (const id of set) {
+          if (id === exceptId) continue;
+          const p = world.players.get(id);
+          if (p && Math.hypot(p.x - x, p.z - z) <= AOI_RADIUS) p.conn.send(obj);
+        }
+      }
+  }
+  function indexPlayer(p) {
+    const { cx, cz } = chunkOf(p.x, p.z);
+    p.chunkKey = cx + ',' + cz;
+    if (!world.chunkIndex.has(p.chunkKey)) world.chunkIndex.set(p.chunkKey, new Set());
+    world.chunkIndex.get(p.chunkKey).add(p.id);
+  }
+  function reindexPlayer(p) {
+    const { cx, cz } = chunkOf(p.x, p.z);
+    const key = cx + ',' + cz;
+    if (key === p.chunkKey) return;
+    const old = world.chunkIndex.get(p.chunkKey);
+    if (old) { old.delete(p.id); if (!old.size) world.chunkIndex.delete(p.chunkKey); }
+    indexPlayer(p);
+  }
+  function unindexPlayer(p) {
+    const set = world.chunkIndex.get(p.chunkKey);
+    if (set) { set.delete(p.id); if (!set.size) world.chunkIndex.delete(p.chunkKey); }
   }
 
   // 资源清单采纳：按类型分组，先到者为准；某类型尚未采纳时后续客户端可补采
@@ -1116,12 +1178,16 @@ export function createGameServer({ log = console.log, busSpeed = 13, busDwellMs 
     };
     conn.player = player;
     world.players.set(player.id, player);
+    indexPlayer(player);
     if (player.usernameLower) onlineByUsername.set(player.usernameLower, player);
     const adopted = adoptManifest(msg.resources, player.group);
     const groupResources = resourcesFor(player);
     const all = groupResources ? [...groupResources.values()] : [];
     conn.send({
       type: 'welcome', playerId: player.id, serverTime: Date.now(), wood: player.wood,
+      // 扩图分片（旧客户端忽略）：AOI 参数+本人 chunk+全服在线数
+      aoi: { chunkSize: CHUNK_SIZE, radius: AOI_RADIUS,
+             chunk: chunkCodeAt(player.x, player.z), online: world.players.size },
       inventory: publicInventory(player),
       treeManifestAdopted: adopted,
       players: [...world.players.values()]
@@ -1152,7 +1218,8 @@ export function createGameServer({ log = console.log, busSpeed = 13, busDwellMs 
       for (const un of account.friends || []) pushFriendState(un);
       if (player.teamId) pushTeamState(world.teams.get(player.teamId));
     }
-    broadcast({ type: 'player_join', player: publicPlayer(player) }, player.id);
+    broadcast({ type: 'player_join', player: publicPlayer(player),
+      online: world.players.size }, player.id);
     log(`[maodou] ${player.id}「${name}」加入，在线 ${world.players.size}`);
   }
 
@@ -1174,6 +1241,7 @@ export function createGameServer({ log = console.log, busSpeed = 13, busDwellMs 
       return;
     }
     player.x = nx; player.z = nz;
+    reindexPlayer(player);
     if (player.fishing && resourcesFor(player)) {
       const spot = resourcesFor(player).get(player.fishing.spotId);
       if (!spot || Math.hypot(player.x - spot.x, player.z - spot.z) > FISH_RANGE + 3)
@@ -1191,7 +1259,7 @@ export function createGameServer({ log = console.log, busSpeed = 13, busDwellMs 
       type: 'player_move', id: player.id, uid: player.uid ?? null,
       x: player.x, z: player.z, tools: toolsSummary(player),
       heading: player.heading, bikeId: player.bikeId, busId: player.busId || null,
-      group: player.group,
+      group: player.group, chunk: chunkCodeAt(player.x, player.z),
     });
   }
 
@@ -1225,7 +1293,8 @@ export function createGameServer({ log = console.log, busSpeed = 13, busDwellMs 
     }
     if (hasAxe && player.tools.stone_axe === 0)
       broadcast({ type: 'player_tools', id: player.id, tools: toolsSummary(player) });
-    broadcast({ ...publicResource(t), type: 'resource', by: player.id, felled });
+    broadcastAoi({ ...publicResource(t), type: 'resource', by: player.id, felled,
+      chunk: chunkCodeAt(t.x, t.z) }, t.x, t.z);
   }
 
   /* ---- 二期：钓鱼（抛竿→服务端定咬钩时机→窗口内收竿→服务端随机渔获） ---- */
@@ -1248,7 +1317,7 @@ export function createGameServer({ log = console.log, busSpeed = 13, busDwellMs 
       * weatherFishFactor(world.env.weather); // 七期雨天咬钩更快
     player.fishing = { spotId: spot.id, biteAt: now + biteIn, windowEnd: now + biteIn + FISH_WINDOW_MS, biteSent: false };
     player.conn.send({ type: 'fish_cast_ok', resource_id: spot.id });
-    broadcast({ type: 'fish_state', id: spot.id, by: player.id, state: 'cast' }, player.id);
+    broadcastAoi({ type: 'fish_state', id: spot.id, by: player.id, state: 'cast' }, spot.x, spot.z, player.id);
   }
 
   function handleFishReel(player) {
@@ -1259,12 +1328,16 @@ export function createGameServer({ log = console.log, busSpeed = 13, busDwellMs 
     const spot = resourcesFor(player) ? resourcesFor(player).get(f.spotId) : null;
     if (now < f.biteAt) { // 提早收竿，鱼没咬钩
       player.conn.send({ type: 'fish_result', caught: false, reason: 'too_early', resource_id: f.spotId });
-      broadcast({ type: 'fish_state', id: f.spotId, by: player.id, state: 'escaped' }, player.id);
+      broadcastAoi({ type: 'fish_state', id: f.spotId, by: player.id, state: 'escaped' },
+        (resourcesFor(player)?.get(f.spotId) || player).x,
+        (resourcesFor(player)?.get(f.spotId) || player).z, player.id);
       return;
     }
     if (now > f.windowEnd || !spot || spot.remaining <= 0) { // 错过窗口/鱼点被钓空
       player.conn.send({ type: 'fish_result', caught: false, reason: 'too_late', resource_id: f.spotId });
-      broadcast({ type: 'fish_state', id: f.spotId, by: player.id, state: 'escaped' }, player.id);
+      broadcastAoi({ type: 'fish_state', id: f.spotId, by: player.id, state: 'escaped' },
+        (resourcesFor(player)?.get(f.spotId) || player).x,
+        (resourcesFor(player)?.get(f.spotId) || player).z, player.id);
       return;
     }
     const species = rollFish();
@@ -1273,7 +1346,8 @@ export function createGameServer({ log = console.log, busSpeed = 13, busDwellMs 
     player.fish[species] += 1;
     player.conn.send({ type: 'fish_result', caught: true, species, resource_id: spot.id });
     player.conn.send({ type: 'inventory', ...publicInventory(player) });
-    broadcast({ ...publicResource(spot), type: 'resource', by: player.id, caught: species });
+    broadcastAoi({ ...publicResource(spot), type: 'resource', by: player.id, caught: species,
+      chunk: chunkCodeAt(spot.x, spot.z) }, spot.x, spot.z);
   }
 
   /* ---- 二期：挖矿（敲击扣 remaining，耗尽出矿 1~2 并定时重生） ---- */
@@ -1307,7 +1381,8 @@ export function createGameServer({ log = console.log, busSpeed = 13, busDwellMs 
     }
     if (hasPick && player.tools.stone_pick === 0)
       broadcast({ type: 'player_tools', id: player.id, tools: toolsSummary(player) });
-    broadcast({ ...publicResource(r), type: 'resource', by: player.id, mined });
+    broadcastAoi({ ...publicResource(r), type: 'resource', by: player.id, mined,
+      chunk: chunkCodeAt(r.x, r.z) }, r.x, r.z);
   }
 
   function handleBikeMount(player, msg) {
@@ -1320,7 +1395,7 @@ export function createGameServer({ log = console.log, busSpeed = 13, busDwellMs 
     if (Math.hypot(player.x - b.x, player.z - b.z) > MOUNT_RANGE) return reject('too_far');
     b.riderId = player.id;
     player.bikeId = b.id;
-    broadcast({ type: 'bike', ...publicBike(b) }, null, player.group);
+    broadcastAoi({ type: 'bike', ...publicBike(b), chunk: chunkCodeAt(b.x, b.z) }, b.x, b.z);
   }
 
   function handleBikeDismount(player, msg) {
@@ -1333,7 +1408,7 @@ export function createGameServer({ log = console.log, busSpeed = 13, busDwellMs 
     if (finite(msg.heading)) b.heading = msg.heading;
     b.riderId = null;
     player.bikeId = null;
-    broadcast({ type: 'bike', ...publicBike(b) }, null, player.group);
+    broadcastAoi({ type: 'bike', ...publicBike(b), chunk: chunkCodeAt(b.x, b.z) }, b.x, b.z);
   }
 
   /* ---- 公交车：上车扣 0.5 豆币全程票，服务端记账；访客免费；到站停靠才可上下车 ---- */
@@ -1354,6 +1429,7 @@ export function createGameServer({ log = console.log, busSpeed = 13, busDwellMs 
     player.busId = bus.id;
     player.fishing = null;
     player.x = st.x; player.z = st.z; player.heading = st.heading;
+    reindexPlayer(player);
     player.lastMoveAt = Date.now();
     player.conn.send({ type: 'inventory', ...publicInventory(player) });
     persistPlayer(player); // 扣费落盘（访客无账号自动跳过）
@@ -1375,6 +1451,7 @@ export function createGameServer({ log = console.log, busSpeed = 13, busDwellMs 
     // 下车落在车门侧（车身右侧 3.2 米）
     player.x = clamp(st.x + Math.cos(st.heading) * 3.2, -BOUND, BOUND);
     player.z = clamp(st.z - Math.sin(st.heading) * 3.2, -BOUND, BOUND);
+    reindexPlayer(player);
     player.heading = st.heading;
     player.lastMoveAt = Date.now();
     const stopIndex = st.stopIndex;
@@ -2972,7 +3049,7 @@ export function createGameServer({ log = console.log, busSpeed = 13, busDwellMs 
       const b = bikesFor(player).get(player.bikeId);
       if (b && b.riderId === player.id) {
         b.x = player.x; b.z = player.z; b.heading = player.heading; b.riderId = null;
-        broadcast({ type: 'bike', ...publicBike(b) }, player.id, player.group);
+        broadcastAoi({ type: 'bike', ...publicBike(b), chunk: chunkCodeAt(b.x, b.z) }, b.x, b.z, player.id);
       }
     }
     const wasBusId = player.busId; player.busId = null;
@@ -2989,10 +3066,12 @@ export function createGameServer({ log = console.log, busSpeed = 13, busDwellMs 
       if (a) for (const un of a.friends || []) pushFriendState(un);
       if (player.teamId) pushTeamState(world.teams.get(player.teamId));
     }
+    unindexPlayer(player);
     world.players.delete(player.id);
     dirtyMoves.delete(player.id);
     if (wasBusId) broadcast(busSnapshot(player.group), null, player.group);
-    broadcast({ type: 'player_leave', id: player.id }, null, player.group);
+    broadcast({ type: 'player_leave', id: player.id,
+      online: world.players.size }, null, player.group);
     log(`[maodou] ${player.id}「${player.name}」离开，在线 ${world.players.size}`);
   }
 
@@ -3033,9 +3112,11 @@ export function createGameServer({ log = console.log, busSpeed = 13, busDwellMs 
       for (const p of world.players.values()) {
         if (p.busId !== bus.id) continue;
         p.x = st.x; p.z = st.z; p.lastMoveAt = now0;
+        reindexPlayer(p);
         dirtyMoves.set(p.id, { type: 'player_move', id: p.id, uid: p.uid ?? null,
           x: p.x, z: p.z, tools: toolsSummary(p),
-          heading: p.heading, bikeId: null, busId: bus.id, group: p.group });
+          heading: p.heading, bikeId: null, busId: bus.id, group: p.group,
+          chunk: chunkCodeAt(p.x, p.z) });
       }
     }
     if (tickCount % 5 === 0 && world.players.size) broadcast(busSnapshot());
@@ -3046,16 +3127,24 @@ export function createGameServer({ log = console.log, busSpeed = 13, busDwellMs 
     if (tickCount % 10 === 0 && now0 >= world.env.weatherUntil)
       setWeather(nextWeather(world.env.weather)); // 七期天气状态机
     if (dirtyMoves.size) {
-      for (const m of dirtyMoves.values()) broadcast(m, m.id, m.group);
+      // AOI：移动只广播给 300m 内（同+邻接 chunk）玩家，远处靠 presence
+      for (const m of dirtyMoves.values()) broadcastAoi(m, m.x, m.z, m.id);
       dirtyMoves = new Map();
     }
+    if (tickCount % 50 === 0 && world.players.size)
+      // presence 低频全服位置（5s）：小地图/在线人数不受 AOI 影响
+      broadcast({ type: 'presence', online: world.players.size,
+        players: [...world.players.values()].map(p => ({ id: p.id,
+          x: Math.round(p.x * 10) / 10, z: Math.round(p.z * 10) / 10,
+          chunk: chunkCodeAt(p.x, p.z) })) });
     const now = Date.now();
     {
       const groupResources = world.resourcesByGroup.guest.map;
       if (groupResources) for (const r of groupResources.values()) {
         if (r.respawn_at && now >= r.respawn_at) {
           r.remaining = r.maxRemaining; r.respawn_at = null;
-          broadcast({ ...publicResource(r), type: 'resource', felled: false, respawned: true });
+          broadcastAoi({ ...publicResource(r), type: 'resource', felled: false, respawned: true,
+            chunk: chunkCodeAt(r.x, r.z) }, r.x, r.z);
         }
       }
     }

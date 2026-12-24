@@ -1008,7 +1008,7 @@ const FB_I18N={
   gmResetPasswordNeedUser:'アカウントプレイヤーを選ぶかユーザー名を入力してください（ゲストにパスワードなし）'}};
 function ft(key){ const d=FB_I18N[lang]||FB_I18N['zh-CN'];
   return d[key]||FB_I18N['zh-CN'][key]||key; }
-const BUILD_VERSION='2026-12-24.4'; // 版本标识：登录页/HUD 显示，排查缓存旧版
+const BUILD_VERSION='2026-12-24.5'; // 版本标识：登录页/HUD 显示，排查缓存旧版
 const DEFAULT_SERVER='wss://1-94-255-126.sslip.io';
 // 默认联机：无 ?server= 也连默认服务器（旧版无参数=单机，互相看不见的根因）；
 // ?server= 覆盖，?solo=1 才单机
@@ -1551,38 +1551,35 @@ const ground = new THREE.Mesh(new THREE.PlaneGeometry(2400,2400),
   new THREE.MeshLambertMaterial({color:0x9db877}));
 ground.rotation.x=-Math.PI/2; ground.receiveShadow=true; scene.add(ground);
 
-/* ============ 真实骨架渲染 ============ */
+/* ============ 扩图分片：ChunkManager（500m chunk，3×3 加载） ============
+   编码与地名编码体系衔接：MV-101-CK-<cx><cz>（101=村级域，CK=chunk，
+   P=正/N=负+两位序号），如出生点 MV-101-CK-P00P00。chunk (0,0) 覆盖
+   [-250,250)^2。内嵌骨架按 chunk 分组显隐；外置 chunk 从同源
+   chunks/<code>.json 异步拉取（格式见 docs/扩图与分片.md），拉不到
+   回退占位地面。构建走分帧队列（每帧 ≤4ms）防卡顿。
+   民房/地标为核心区实例化静态物，本期常驻不卸载（draw call 已合并）；
+   骨架道路/建筑/水面/用地 + 树木 + 钓鱼/矿点随 chunk 加载卸载。 */
+const CHUNK_SIZE=500, CHUNK_RADIUS=1, AOI_RADIUS=300;
+const chunkOf=(x,z)=>({cx:Math.floor((x+CHUNK_SIZE/2)/CHUNK_SIZE),
+  cz:Math.floor((z+CHUNK_SIZE/2)/CHUNK_SIZE)});
+const chunkKey=(cx,cz)=>cx+','+cz;
+const chunkSeg=n=>(n<0?'N':'P')+String(Math.abs(n)).padStart(2,'0');
+const chunkCode=(cx,cz)=>'MV-101-CK-'+chunkSeg(cx)+chunkSeg(cz);
+const parseChunkCode=code=>{
+  const m=/^MV-(\d{3})-CK-([PN])(\d{2})([PN])(\d{2})$/.exec(String(code||''));
+  return m?{region:m[1],cx:(m[2]==='N'?-1:1)*Number(m[3]),
+    cz:(m[4]==='N'?-1:1)*Number(m[5])}:null; };
 const features = MAP_DATA.features;
 const roads = features.filter(f=>f.kind==='highway');
-const colliders = []; // {x,z,hw,hd,cos,sin} OBB
-function addCollider(x,z,hw,hd,rot){ colliders.push({x,z,hw,hd,cos:Math.cos(rot),sin:Math.sin(rot)}); }
-
+const colliders = []; // {x,z,hw,hd,cos,sin,chunk?} OBB
+function addCollider(x,z,hw,hd,rot,chunk){ colliders.push({x,z,hw,hd,
+  cos:Math.cos(rot),sin:Math.sin(rot),chunk:chunk||null}); }
 function shapeFromPath(path){ // shape平面 (x,-z)，rotateX(-90°) 后落回世界 (x,z)
   const s=new THREE.Shape();
   path.forEach((p,i)=> i?s.lineTo(p[0],-p[1]):s.moveTo(p[0],-p[1]));
   s.closePath(); return s;
 }
-/* 用地色块 */
-const landColors={residential:0xd9c9a3,farmland:0xb5c46e,industrial:0xb9b9b4,retail:0xe0c8a8};
-for(const f of features.filter(f=>f.kind==='landuse')){
-  for(const path of f.paths){
-    if(path.length<3) continue;
-    const m=new THREE.Mesh(new THREE.ShapeGeometry(shapeFromPath(path)),
-      new THREE.MeshLambertMaterial({color:landColors[f.subtype]||0xcac29a,side:THREE.DoubleSide}));
-    m.rotation.x=-Math.PI/2; m.position.y=0.02; m.receiveShadow=true; scene.add(m);
-  }
-}
-/* 水面（水库） */
-for(const f of features.filter(f=>f.kind==='water')){
-  for(const path of f.paths){
-    if(path.length<3) continue;
-    const m=new THREE.Mesh(new THREE.ShapeGeometry(shapeFromPath(path)),
-      new THREE.MeshLambertMaterial({color:0x3f7fbf,side:THREE.DoubleSide}));
-    m.rotation.x=-Math.PI/2; m.position.y=0.04; scene.add(m);
-  }
-}
-/* 折线 → 带状面（道路/河流） */
-function ribbon(paths,width,y,color){
+function ribbon(paths,width,y,color,parent){
   const pos=[],idx=[]; let vi=0;
   for(const path of paths){
     for(let i=0;i<path.length-1;i++){
@@ -1597,32 +1594,200 @@ function ribbon(paths,width,y,color){
   g.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));
   g.setIndex(idx); g.computeVertexNormals();
   const m=new THREE.Mesh(g,new THREE.MeshLambertMaterial({color,side:THREE.DoubleSide}));
-  m.receiveShadow=true; scene.add(m); return m;
+  m.receiveShadow=true; (parent||scene).add(m); return m;
 }
 const roadWidth={primary:12,primary_link:8,tertiary:8,residential:6,unclassified:5,service:4,footway:2};
 const roadColor={primary:0x4a4a4f,primary_link:0x55555c,tertiary:0x5c5c60,residential:0x8a8578,unclassified:0x8a8578,service:0x9a958a,footway:0xb0a890};
-for(const sub of Object.keys(roadWidth)){
-  const paths=roads.filter(f=>f.subtype===sub).flatMap(f=>f.paths);
-  if(paths.length) ribbon(paths,roadWidth[sub],0.06,roadColor[sub]);
-}
-/* 浍河（真实河道，出生点南约800m） */
-const river=features.find(f=>f.kind==='waterway');
-if(river) ribbon(river.paths,20,0.05,0x3f7fbf);
-
-/* 真实建筑（多为河西线以东东坊/仓储） */
+const landColors={residential:0xd9c9a3,farmland:0xb5c46e,industrial:0xb9b9b4,retail:0xe0c8a8};
 const bColors=[0xb8a898,0xa89888,0xc4b4a0,0x9aa0a4];
-features.filter(f=>f.kind==='building').forEach((f,fi)=>{
-  for(const path of f.paths){
-    if(path.length<3) continue;
-    const h=f.subtype==='warehouse'?8:f.subtype==='shed'?4:6;
-    const geo=new THREE.ExtrudeGeometry(shapeFromPath(path),{depth:h,bevelEnabled:false});
-    const m=new THREE.Mesh(geo,new THREE.MeshLambertMaterial({color:bColors[fi%bColors.length],side:THREE.DoubleSide}));
-    m.rotation.x=-Math.PI/2; m.castShadow=true; m.receiveShadow=true; scene.add(m);
-    const xs=path.map(p=>p[0]),zs=path.map(p=>p[1]);
-    addCollider((Math.min(...xs)+Math.max(...xs))/2,(Math.min(...zs)+Math.max(...zs))/2,
-      (Math.max(...xs)-Math.min(...xs))/2,(Math.max(...zs)-Math.min(...zs))/2,0);
+/* 把一份骨架要素（内嵌片段或外置 chunk）建进 group；colliderTag 非空时
+   建筑碰撞体打 chunk 标签，卸载外置 chunk 时一并移除。 */
+function buildSkeletonFeatures(feats,group,colliderTag){
+  for(const f of feats.filter(f=>f.kind==='landuse'||f.kind==='water')){
+    for(const path of f.paths){
+      if(path.length<3) continue;
+      const m=new THREE.Mesh(new THREE.ShapeGeometry(shapeFromPath(path)),
+        new THREE.MeshLambertMaterial({color:f.kind==='water'?0x3f7fbf:
+          (landColors[f.subtype]||0xcac29a),side:THREE.DoubleSide}));
+      m.rotation.x=-Math.PI/2; m.position.y=f.kind==='water'?0.04:0.02;
+      m.receiveShadow=true; group.add(m);
+    }
   }
-});
+  for(const sub of Object.keys(roadWidth)){
+    const paths=feats.filter(f=>f.kind==='highway'&&f.subtype===sub)
+      .flatMap(f=>f.paths);
+    if(paths.length) ribbon(paths,roadWidth[sub],0.06,roadColor[sub],group);
+  }
+  const riverPaths=feats.filter(f=>f.kind==='waterway').flatMap(f=>f.paths);
+  if(riverPaths.length) ribbon(riverPaths,20,0.05,0x3f7fbf,group);
+  feats.filter(f=>f.kind==='building').forEach((f,fi)=>{
+    for(const path of f.paths){
+      if(path.length<3) continue;
+      const h=f.subtype==='warehouse'?8:f.subtype==='shed'?4:6;
+      const geo=new THREE.ExtrudeGeometry(shapeFromPath(path),{depth:h,bevelEnabled:false});
+      const m=new THREE.Mesh(geo,new THREE.MeshLambertMaterial(
+        {color:bColors[fi%bColors.length],side:THREE.DoubleSide}));
+      m.rotation.x=-Math.PI/2; m.castShadow=true; m.receiveShadow=true; group.add(m);
+      const xs=path.map(p=>p[0]),zs=path.map(p=>p[1]);
+      addCollider((Math.min(...xs)+Math.max(...xs))/2,(Math.min(...zs)+Math.max(...zs))/2,
+        (Math.max(...xs)-Math.min(...xs))/2,(Math.max(...zs)-Math.min(...zs))/2,0,colliderTag);
+    }
+  });
+}
+/* 内嵌骨架分片：线要素按段切分到所经 chunk（跨界道路两边都在），
+   面要素按质心归属（建筑/用地不重复绘制防 z-fighting）。 */
+function partitionEmbedded(feats){
+  const byChunk=new Map();
+  const push=(cx,cz,f)=>{ const k=chunkKey(cx,cz);
+    if(!byChunk.has(k)) byChunk.set(k,[]); byChunk.get(k).push(f); };
+  for(const f of feats){
+    if(f.kind==='place') continue;
+    if(f.kind==='highway'||f.kind==='waterway'){
+      for(const path of f.paths){
+        let curKey=null,curPath=null;
+        const flush=()=>{ if(curPath&&curPath.length>1){
+          const [cx,cz]=curKey.split(',').map(Number);
+          push(cx,cz,{kind:f.kind,subtype:f.subtype,name:f.name||'',
+            paths:[curPath],closed:false}); } };
+        for(let i=0;i<path.length-1;i++){
+          const a=path[i],b=path[i+1];
+          const c=chunkOf((a[0]+b[0])/2,(a[1]+b[1])/2);
+          const k=chunkKey(c.cx,c.cz);
+          if(k!==curKey){ flush(); curKey=k; curPath=[a,b]; }
+          else curPath.push(b);
+        }
+        flush();
+      }
+    }else{
+      const pts=f.paths.flat(); if(!pts.length) continue;
+      const cx=pts.reduce((s,p)=>s+p[0],0)/pts.length;
+      const cz=pts.reduce((s,p)=>s+p[1],0)/pts.length;
+      const c=chunkOf(cx,cz); push(c.cx,c.cz,f);
+    }
+  }
+  return byChunk;
+}
+const ChunkManager={
+  chunks:new Map(), // key -> {cx,cz,code,group,state,placeholder,retryAt}
+  queue:[],         // 分帧构建队列 [{key,fn}]
+  center:{cx:0,cz:0},
+  desired:new Set(),
+  onChange:null,    // 树木/节点可见性刷新回调（资源定义后注入）
+  embeddedRange:{min:-2,max:2}, // 内嵌骨架覆盖 chunk 范围（±1000m）
+  isEmbedded(cx,cz){ const r=this.embeddedRange;
+    return cx>=r.min&&cx<=r.max&&cz>=r.min&&cz<=r.max; },
+  isLoaded(x,z){ const c=chunkOf(x,z);
+    return this.desired.has(chunkKey(c.cx,c.cz)); },
+  ensure(cx,cz){
+    const k=chunkKey(cx,cz);
+    let ch=this.chunks.get(k);
+    if(!ch){ ch={cx,cz,code:chunkCode(cx,cz),group:new THREE.Group(),
+        state:'empty',placeholder:null,retryAt:0};
+      ch.group.visible=false; scene.add(ch.group); this.chunks.set(k,ch); }
+    return ch;
+  },
+  placeholderFor(ch){ // 远处/未拉到数据：占位草地（雾里不露空洞）
+    if(ch.placeholder) return;
+    const m=new THREE.Mesh(new THREE.PlaneGeometry(CHUNK_SIZE,CHUNK_SIZE),
+      new THREE.MeshLambertMaterial({color:0x93ad6e}));
+    m.rotation.x=-Math.PI/2;
+    m.position.set(ch.cx*CHUNK_SIZE,-0.01,ch.cz*CHUNK_SIZE);
+    m.receiveShadow=true; ch.placeholder=m; scene.add(m);
+  },
+  load(cx,cz){
+    const ch=this.ensure(cx,cz);
+    if(ch.state==='loaded'||ch.state==='loading') { ch.group.visible=true; return; }
+    if(this.isEmbedded(cx,cz)){ ch.state='loaded'; ch.group.visible=true; return; }
+    // 外置 chunk：先占位，异步拉 chunks/<code>.json，拉不到保留占位
+    this.placeholderFor(ch); ch.placeholder.visible=true;
+    if(Date.now()<ch.retryAt) return;
+    if(!/^https?:$/.test(location.protocol)) { ch.state='missing'; return; }
+    ch.state='loading';
+    fetch('chunks/'+ch.code+'.json').then(r=>{
+      if(!r.ok) throw new Error('http '+r.status);
+      return r.json();
+    }).then(data=>{
+      if(!data||data.version!==1||data.code!==ch.code||
+         !Array.isArray(data.features)) throw new Error('bad chunk');
+      // 分帧构建：每要素一个 job，tick 里按 4ms 预算消化
+      for(const f of data.features)
+        this.queue.push({key:chunkKey(cx,cz),
+          fn:()=>buildSkeletonFeatures([f],ch.group,ch.code)});
+      this.queue.push({key:chunkKey(cx,cz),fn:()=>{
+        ch.state='loaded';
+        if(ch.placeholder) ch.placeholder.visible=false;
+        ch.group.visible=this.desired.has(chunkKey(cx,cz));
+        if(this.onChange) this.onChange();
+      }});
+    }).catch(()=>{ ch.state='missing'; ch.retryAt=Date.now()+60000; });
+  },
+  unload(cx,cz){
+    const ch=this.chunks.get(chunkKey(cx,cz)); if(!ch) return;
+    ch.group.visible=false;
+    if(ch.placeholder) ch.placeholder.visible=false;
+    if(!this.isEmbedded(cx,cz)&&ch.state==='loaded'){
+      // 外置 chunk 真卸载：释放几何/材质与碰撞体，下次进再拉
+      ch.group.traverse(o=>{ if(o.geometry) o.geometry.dispose();
+        if(o.material) o.material.dispose(); });
+      ch.group.clear();
+      for(let i=colliders.length-1;i>=0;i--)
+        if(colliders[i].chunk===ch.code) colliders.splice(i,1);
+      ch.state='empty';
+    }
+    // 内嵌 chunk 只隐藏不销毁（数据小，重进零成本）
+  },
+  update(px,pz){
+    const c=chunkOf(px,pz); this.center=c;
+    const want=new Set();
+    for(let ix=c.cx-CHUNK_RADIUS;ix<=c.cx+CHUNK_RADIUS;ix++)
+      for(let iz=c.cz-CHUNK_RADIUS;iz<=c.cz+CHUNK_RADIUS;iz++)
+        want.add(chunkKey(ix,iz));
+    let changed=false;
+    for(const k of want) if(!this.desired.has(k)){
+      const [cx,cz]=k.split(',').map(Number); this.load(cx,cz); changed=true; }
+    for(const k of this.desired) if(!want.has(k)){
+      const [cx,cz]=k.split(',').map(Number); this.unload(cx,cz); changed=true; }
+    // 占位环（半径 2）：远景地面不断层
+    for(let ix=c.cx-2;ix<=c.cx+2;ix++) for(let iz=c.cz-2;iz<=c.cz+2;iz++){
+      if(Math.max(Math.abs(ix-c.cx),Math.abs(iz-c.cz))!==2) continue;
+      const ch=this.ensure(ix,iz);
+      if(!this.isEmbedded(ix,iz)){ this.placeholderFor(ch);
+        ch.placeholder.visible=true; }
+    }
+    for(const ch of this.chunks.values())
+      if(ch.placeholder&&Math.max(Math.abs(ch.cx-c.cx),
+          Math.abs(ch.cz-c.cz))>2) ch.placeholder.visible=false;
+    this.desired=want;
+    if(changed&&this.onChange) this.onChange();
+  },
+  tick(dt,px,pz){
+    const c=chunkOf(px,pz);
+    if(c.cx!==this.center.cx||c.cz!==this.center.cz) this.update(px,pz);
+    const t0=performance.now();
+    while(this.queue.length&&performance.now()-t0<4){
+      const job=this.queue.shift();
+      try{ job.fn(); }catch(e){ /* 单要素构建失败不拖垮整帧 */ }
+    }
+  },
+  stats(){ return { center:chunkCode(this.center.cx,this.center.cz),
+    loaded:[...this.chunks.values()].filter(c=>c.state==='loaded'&&c.group.visible)
+      .map(c=>c.code),
+    desired:[...this.desired].map(k=>{ const [cx,cz]=k.split(',').map(Number);
+      return chunkCode(cx,cz); }),
+    queue:this.queue.length,
+    placeholders:[...this.chunks.values()]
+      .filter(c=>c.placeholder&&c.placeholder.visible).length }; },
+};
+/* 内嵌骨架建进各 chunk group（同步，104 要素量级与旧版一致），
+   初始按出生点 3×3 显隐。 */
+for(const [k,feats] of partitionEmbedded(features)){
+  const [cx,cz]=k.split(',').map(Number);
+  const ch=ChunkManager.ensure(cx,cz);
+  buildSkeletonFeatures(feats,ch.group,null);
+  ch.state='loaded';
+}
+ChunkManager.update(0,0);
+const river=features.find(f=>f.kind==='waterway');
 
 /* ============ 实景化 v1：程序化纹理（canvas，复用）+ 地标占地 ============
    纹理/变体全部用下标哈希确定性生成，不消耗 rand() 种子，
@@ -1950,6 +2115,7 @@ function updateTreeMatrix(i){
   let tilt=0,grow=1;
   if(r.state==='falling') tilt=Math.min(1,r.fallT/1.1)*Math.PI/2*0.96;
   if(r.state==='gone') grow=0.0001;
+  if(!ChunkManager.isLoaded(r.x,r.z)) grow=0.0001; // chunk 未加载不渲染
   if(r.state==='growing') grow=Math.min(1,r.fallT/2);
   const shake=r.shakeT>0?Math.sin(r.shakeT*40)*0.06*r.shakeT:0;
   _e.set(Math.cos(r.fallDir)*tilt+shake,r.rot,Math.sin(r.fallDir)*tilt); _q.setFromEuler(_e);
@@ -2043,14 +2209,21 @@ function updateNodeVisual(n){
   if(!n.mesh) return;
   const gone=n.state==='gone'||n.remaining<=0;
   if(n.type==='fish'){
-    n.mesh.visible=!gone;
+    n.mesh.visible=!gone&&ChunkManager.isLoaded(n.x,n.z);
     if(n.ring) n.ring.material.opacity=0.35+0.5*(n.remaining/n.maxRemaining);
   }else{
     const k=gone?0.25:0.55+0.45*(n.remaining/n.maxRemaining);
     n.mesh.scale.setScalar(n.scale*k);
+    n.mesh.visible=ChunkManager.isLoaded(n.x,n.z);
   }
 }
 nodes.forEach(updateNodeVisual);
+/* chunk 加载/卸载后刷新树木矩阵与节点可见性 */
+ChunkManager.onChange=()=>{
+  resources.forEach((_,i)=>updateTreeMatrix(i));
+  trunks.instanceMatrix.needsUpdate=canopies.instanceMatrix.needsUpdate=true;
+  nodes.forEach(updateNodeVisual);
+};
 
 /* ============ 路名牌 ============ */
 const signRedraws=[];
@@ -3793,7 +3966,7 @@ function updateNetHud(){
     const t=I18N[lang];
     const names=[...Net.remotes.values()].map(r=>r.name).filter(Boolean);
     el.textContent = (Net.connected
-      ? '🟢 '+t.netOnline.replace('{n}',Net.remotes.size+1)+(names.length?'：'+names.join('、'):'')
+      ? '🟢 '+t.netOnline.replace('{n}',Net.onlineCount||(Net.remotes.size+1))+(names.length?'：'+names.join('、'):'')
       : (Net.connecting ? '🟡 '+t.netConnecting : '⚪ '+t.netSolo))+' · v'+BUILD_VERSION;
   }catch(e){ /* Net 尚未初始化（applyLang 首次调用）时跳过 */ }
 }
@@ -3910,6 +4083,7 @@ function updateNetHud(){
         applyBusSnapshot(msg); // 同步公交时钟与乘客名单
         if(P.busId){ const b=myBus();
           if(!b||!b.passengers.includes(Net.myId)) P.busId=null; } // 单机乘车中途联机：下车回路边
+        if(msg.aoi&&msg.aoi.online) Net.onlineCount=msg.aoi.online;
         if(msg.social&&msg.social.account&&isFinite(msg.x)){ P.x=msg.x; P.z=msg.z;
           if(isFinite(msg.heading)) P.heading=msg.heading; }
         applySocialSnapshot(msg.social);
@@ -3920,13 +4094,23 @@ function updateNetHud(){
         applyQuestSnapshot(msg); // 六期 NPC/任务快照
         applyWishSnapshot(msg); // 心愿v1 快照
         applyEnvSnapshot(msg.env,false); // 七期昼夜/天气快照
-        toast(I18N[lang].netOnline.replace('{n}',Net.remotes.size+1));
+        toast(I18N[lang].netOnline.replace('{n}',Net.onlineCount||(Net.remotes.size+1)));
         updateNetHud(); saveGame();
         break;
       }
       case 'weather': applyEnvSnapshot(msg,true); break; // 七期天气广播
       case 'env': applyEnvSnapshot(msg,false); break; // 七期 GM 改时间广播
-      case 'player_join': spawnRemote(msg.player); break;
+      case 'player_join': if(msg.online) Net.onlineCount=msg.online;
+        spawnRemote(msg.player); updateNetHud(); break;
+      case 'presence':{ // 低频全服位置：保小地图/在线人数，远处玩家位置在此更新
+        if(msg.online) Net.onlineCount=msg.online;
+        for(const pp of msg.players||[]){
+          if(pp.id===Net.myId) continue;
+          const r=Net.remotes.get(pp.id); if(!r) continue;
+          if(Math.hypot(r.tx-P.x,r.tz-P.z)>AOI_RADIUS){
+            r.x=r.tx=pp.x; r.z=r.tz=pp.z; }
+        }
+        updateNetHud(); break; }
       case 'player_uid':{ // GM 改 ID：更新远程玩家/自己名字牌
         if(msg.id===Net.myId){
           Account.uid=(msg.uid===undefined?null:msg.uid);
@@ -3939,7 +4123,8 @@ function updateNetHud(){
               if(f.username===r.username) f.uid=r.uid;
             renderSocial(); } }
         break; }
-      case 'player_leave': removeRemote(msg.id); break;
+      case 'player_leave': if(msg.online) Net.onlineCount=msg.online;
+        removeRemote(msg.id); break;
       case 'player_tools':{
         if(msg.id===Net.myId){ if(msg.tools) applyInventory({tools:msg.tools}); }
         else { const r=Net.remotes.get(msg.id);
@@ -4122,6 +4307,7 @@ function updateNetHud(){
           r.x=pos.x; r.z=pos.z; r.heading=bus.state.heading;
           r.animHeading=r.heading; r.prevX=r.x; r.prevZ=r.z; r.animSpeed=0;
           r.mesh.position.set(r.x,1.12,r.z); r.mesh.rotation.y=r.heading;
+          r.mesh.visible=Math.hypot(r.x-P.x,r.z-P.z)<=AOI_RADIUS+30;
           updateAvatarAnim(r.mesh,dt,{speed:0,seated:true,distance:distP});
           continue;
         }
@@ -4141,6 +4327,7 @@ function updateNetHud(){
       r.heading=r.animHeading;
       r.mesh.position.set(r.x,(r.bikeId?0.62:0)+groundHeightAt(r.x,r.z),r.z);
       r.mesh.rotation.y=r.animHeading;
+      r.mesh.visible=distP<=AOI_RADIUS+30; // AOI 外不渲染（位置靠 presence 更新）
       updateAvatarAnim(r.mesh,dt,{speed:r.animSpeed,riding:!!r.bikeId,
         distance:distP});
     }
@@ -8363,6 +8550,7 @@ function animate(){
     selfAnim.prevX=P.x; selfAnim.prevZ=P.z;
   }
   Net.tick(dt);
+  ChunkManager.tick(dt,P.x,P.z); // chunk 3×3 加载/卸载+分帧构建队列
   updateLand(dt);
   updateNpcs(dt); // 六期 NPC 巡逻/面向玩家/追踪条
   if(typeof updateWishes==='function') updateWishes(dt); // 心愿可见性/送别粒子
@@ -8513,6 +8701,7 @@ window.__maodou={resources,nodes,houses,colliders,inventory,player:P,bikes,Sound
   questProgressClient,questTrackerTarget,
   Wish,WISH_DEFS,wishVisibleNow,wishState,myTitle,openWishDialog,setQuestTab,
   Env,applyEnvSnapshot,envGameTime,gameTimeAtClient,Animals,ANIMAL_DEFS,
+  ChunkManager,chunkOf,chunkCode,parseChunkCode,CHUNK_SIZE,AOI_RADIUS,
   animalPosAt,nearestAnimal,petAnimal,updateEnv,
   Anim:{ANIM_STATES,GAIT_PARAMS,gaitForSpeed,animStateForSpeed,angleDelta,
     turnTowards,headingFromVelocity,updateAvatarAnim,updateAnimalAnim,
