@@ -3,7 +3,7 @@
 # 缓存头在 Caddy 配置里（html/pck no-cache、wasm immutable），本脚本不改配置
 set -euo pipefail
 DEST="/opt/maodou-village/www/town"
-BASE="https://cdn.jsdelivr.net/gh/qiangsi/maodou-village-play@main/town-update"
+BASE="https://cdn.jsdelivr.net/gh/qiangsi/maodou-village-play@72cca1b5619db6f3350030f0dab120e781db9406/town-update"
 EXPECTED_SIZE=3544440
 EXPECTED_SHA256=77aca8223cbd989fcd5116804b7e03de303f3822f9132580888935cb0ab7b32d
 HTML_SHA256=b64b60b5807f5b7bec4feafd93ab9facab2f839b3ecffb9a0a40cbbafecc3e09
