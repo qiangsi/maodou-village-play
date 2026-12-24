@@ -19,7 +19,7 @@ import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
 const WS_GUID = '258EAFA5-E914-47DA-95CA-C5AB0DC85B11';
-const SERVER_VERSION = '2026-12-23.8'; // 与游戏 BUILD_VERSION 对齐（GM 总览展示）
+const SERVER_VERSION = '2026-12-24.6'; // 与游戏 BUILD_VERSION 对齐（GM 总览展示）
 const BOUND = 990;                 // 核心区坐标钳制（米）；扩图时放宽并同步资源清单坐标校验
 /* ---- 扩图分片（2026-12-24）：500m chunk + AOI 兴趣区域 ----
    chunk 网格以出生点为中心 chunk 中心：(0,0) 覆盖 [-250,250)^2。
@@ -59,25 +59,66 @@ const FISH_STOCK = 5;              // 每个钓鱼点渔获余量，钓空后重
 const FISH_RESPAWN_MS = 120000;
 const FISH_BITE_MIN_MS = 1500;     // 抛竿后咬钩等待（服务端随机）
 const FISH_BITE_MAX_MS = 6000;
-const FISH_WINDOW_MS = 1500;       // 咬钩后收竿窗口，错过鱼跑掉
+const FISH_WINDOW_MS = 1800;       // 咬钩后提竿窗口，错过鱼跑掉
+const FISH_PERFECT_MS = 550;       // 咬钩后此时间内提竿=完美（稀有/重量加成）
+const FISH_EARLY_TOL_MS = 200;     // 提竿时机容忍：略早于咬钩也算咬住（延迟）
+const FISH_LATE_TOL_MS = 650;      // 提竿时机容忍：窗口后宽限（延迟）
 const CAST_COOLDOWN_MS = 800;
 const MINE_RANGE = 6;
 const MINE_COOLDOWN_MS = 350;
 const ORE_RESPAWN_MS = 90000;
 const ORE_HP = { stone: 3, iron: 4, copper: 4 };   // 敲击次数
-// 浍河/黄河常见鱼种与权重（与客户端 FISH_SPECIES 一致，稀有度只影响权重与展示）
-const FISH_SPECIES = [
-  { id: 'crucian', weight: 30 }, { id: 'carp', weight: 25 },
-  { id: 'grass', weight: 16 }, { id: 'silver', weight: 14 },
-  { id: 'catfish', weight: 9 }, { id: 'yellowhead', weight: 4 },
-  { id: 'mandarin', weight: 2 },
+/* 钓鱼图鉴：14 种北方淡水鱼（与客户端 FISH_SPECIES 一致）。
+   weight=抽取权重；kg/cm=重量(千克)/长度(厘米)随机范围；
+   price=收购价（SELL_PRICES 同步）；传说鱼极低概率+全服公告。 */
+export const FISH_SPECIES = [
+  { id:'crucian',    rarity:'common',    weight:26,   price:5,   kg:[0.10,0.80], cm:[12,28] },
+  { id:'carp',       rarity:'common',    weight:22,   price:6,   kg:[0.30,4.00], cm:[20,60] },
+  { id:'grass',      rarity:'common',    weight:14,   price:7,   kg:[0.50,6.00], cm:[25,75] },
+  { id:'silver',     rarity:'common',    weight:12,   price:7,   kg:[0.40,5.00], cm:[25,70] },
+  { id:'whitebait',  rarity:'common',    weight:10,   price:3,   kg:[0.01,0.08], cm:[6,14] },
+  { id:'gudgeon',    rarity:'common',    weight:8,    price:3,   kg:[0.01,0.06], cm:[5,11] },
+  { id:'loach',      rarity:'common',    weight:7,    price:4,   kg:[0.02,0.15], cm:[8,20] },
+  { id:'catfish',    rarity:'uncommon',  weight:7,    price:12,  kg:[0.30,5.00], cm:[25,80] },
+  { id:'bream',      rarity:'uncommon',  weight:6,    price:10,  kg:[0.20,2.00], cm:[18,45] },
+  { id:'perch',      rarity:'uncommon',  weight:5,    price:16,  kg:[0.15,1.50], cm:[15,40] },
+  { id:'yellowhead', rarity:'rare',      weight:3,    price:20,  kg:[0.10,0.80], cm:[15,35] },
+  { id:'mandarin',   rarity:'rare',      weight:1.6,  price:40,  kg:[0.30,2.50], cm:[20,50] },
+  { id:'snakehead',  rarity:'rare',      weight:1.2,  price:30,  kg:[0.40,4.00], cm:[25,70] },
+  { id:'turtle',     rarity:'legendary', weight:0.15, price:120, kg:[0.50,5.00], cm:[15,40] },
 ];
-function rollFish() {
-  const total = FISH_SPECIES.reduce((a, f) => a + f.weight, 0);
-  let r = Math.random() * total;
-  for (const f of FISH_SPECIES) { r -= f.weight; if (r <= 0) return f.id; }
-  return 'crucian';
+export const FISH_BY_ID = new Map(FISH_SPECIES.map(f => [f.id, f]));
+export const FISH_JUNK = ['weed', 'shoe']; // 空钩杂物：水草/旧鞋，不进背包不耗鱼点
+const FISH_STRUGGLE = { // 挣扎小游戏参数（稀有越难：收线更久、挣扎更猛）
+  common:    { needMs:1400, surgeEvery:[900,1600], surgeMs:[350,550], tensionRate:0.55 },
+  uncommon:  { needMs:2200, surgeEvery:[750,1300], surgeMs:[450,700], tensionRate:0.70 },
+  rare:      { needMs:3200, surgeEvery:[600,1050], surgeMs:[550,850], tensionRate:0.85 },
+  legendary: { needMs:4500, surgeEvery:[500,900],  surgeMs:[650,1000], tensionRate:1.00 },
+  junk:      { needMs:700,  surgeEvery:[99999,99999], surgeMs:[0,0], tensionRate:0 },
+};
+export function rollFishCatch({ perfect = false, junkRate = null,
+    forceSpecies = null, rand = Math.random } = {}) {
+  const jr = junkRate === null ? (perfect ? 0.03 : 0.08) : junkRate;
+  if (!forceSpecies && rand() < jr)
+    return { kind:'junk', junk:FISH_JUNK[Math.floor(rand() * FISH_JUNK.length)],
+             rarity:'junk', kg:0, cm:0 };
+  let sp = forceSpecies ? FISH_BY_ID.get(forceSpecies) : null;
+  if (!sp) { // 完美提竿加成：压低常见、抬高少见/稀有/传说权重
+    const boost = { common:0.75, uncommon:1.6, rare:2.4, legendary:3 };
+    const w = f => f.weight * (perfect ? boost[f.rarity] : 1);
+    const total = FISH_SPECIES.reduce((a, f) => a + w(f), 0);
+    let r = rand() * total; sp = FISH_SPECIES[0];
+    for (const f of FISH_SPECIES) { r -= w(f); if (r <= 0) { sp = f; break; } }
+  }
+  // 重量偏态分布（大鱼少见）；完美提竿整体偏大
+  let t = Math.pow(rand(), 2.1);
+  if (perfect) t = Math.min(1, t * 1.15 + 0.05);
+  const kg = Math.round((sp.kg[0] + (sp.kg[1] - sp.kg[0]) * t) * 100) / 100;
+  const cm = Math.round((sp.cm[0] + (sp.cm[1] - sp.cm[0]) *
+    (0.25 + 0.75 * Math.sqrt(t))) * (0.95 + rand() * 0.1));
+  return { kind:'fish', species:sp.id, rarity:sp.rarity, kg, cm };
 }
+function rollFish() { return rollFishCatch().species || 'crucian'; } // 旧调用兼容
 const sanitizeCounts = (obj, keys) => {
   const out = {};
   for (const k of keys)
@@ -93,7 +134,7 @@ const COIN_MAX = 10000000;           // 豆币余额上限，防溢出
 const ITEM_MAX = 100000;             // 单种物资上限
 const SHOP = { x: -8, z: -6, range: 12 }; // 村里收购站（乔村出生点旁）
 const SELL_PRICES = { wood: 3, stone: 2, iron: 8, copper: 10,
-  crucian: 5, carp: 6, grass: 7, silver: 7, catfish: 12, yellowhead: 20, mandarin: 40 };
+  ...Object.fromEntries(FISH_SPECIES.map(f => [f.id, f.price])) };
 const ITEM_IDS = Object.keys(SELL_PRICES);
 const TRADE_RANGE = 12;              // 面对面交易距离（米）
 const TRADE_REQUEST_TTL_MS = 30000;
@@ -626,7 +667,8 @@ function publicPlayer(p) {
   return { id: p.id, uid: p.uid ?? null, name: p.name, username: p.username || null,
            x: p.x, z: p.z, heading: p.heading, chunk: chunkCodeAt(p.x, p.z),
            bikeId: p.bikeId, busId: p.busId || null, teamId: p.teamId || null,
-           title: p.title || null, // 心愿称号（送行人），无则 null
+           title: p.title || null, // 主称号（送行人/浍河渔王），无则 null
+           titles: Array.isArray(p.titles) ? [...p.titles] : (p.title ? [p.title] : []),
            tools: toolsSummary(p) };
 }
 function publicResource(r) {
@@ -656,6 +698,12 @@ export function createGameServer({ log = console.log, busSpeed = 13, busDwellMs 
   dayMs = Number(process.env.MAODOU_DAY_MS) || DAY_MS_DEFAULT,
   weatherMinMs = Number(process.env.MAODOU_WEATHER_MIN_MS) || 3 * 60 * 1000,
   weatherMaxMs = Number(process.env.MAODOU_WEATHER_MAX_MS) || 6 * 60 * 1000,
+  // 钓鱼自检旋钮（生产默认：咬钩 1.5~6s、杂物率按完美与否 3%/8%、不强制鱼种）
+  fishBiteMinMs = Number(process.env.MAODOU_FISH_BITE_MIN_MS) || FISH_BITE_MIN_MS,
+  fishBiteMaxMs = Number(process.env.MAODOU_FISH_BITE_MAX_MS) || FISH_BITE_MAX_MS,
+  fishJunkRate = process.env.MAODOU_FISH_JUNK_RATE !== undefined
+    ? Number(process.env.MAODOU_FISH_JUNK_RATE) : null,
+  fishForceSpecies = process.env.MAODOU_FISH_FORCE_SPECIES || null,
   tokenTtlMs = TOKEN_TTL_MS } = {}) {
   // GM 名单只来自环境变量 MAODOU_GM_USERS（逗号分隔用户名），代码不写死任何账号
   const gmUserSet = new Set(
@@ -704,6 +752,50 @@ export function createGameServer({ log = console.log, busSpeed = 13, busDwellMs 
              done: {}, dailyDone: {}, dailyKey: dailyKeyNow() };
   }
   function freshWishState() { return { active: {}, done: {}, title: null }; }
+  /* 钓鱼图鉴：账号 a.fishDex={entries:{sp:{count,bestKg,bestCm,firstAt,lastAt}},
+     title:'fishking'|null,completedAt}；集齐 14 种得称号「浍河渔王」。
+     访客图鉴只存客户端本地，服务端结果带 entry 供其更新。 */
+  function freshFishDex() { return { entries: {}, title: null, completedAt: null }; }
+  function ensureFishDex(a) {
+    if (!a.fishDex || typeof a.fishDex !== 'object') a.fishDex = freshFishDex();
+    const d = a.fishDex;
+    if (!d.entries || typeof d.entries !== 'object') d.entries = {};
+    for (const k of Object.keys(d.entries)) {
+      const e = d.entries[k];
+      if (!FISH_BY_ID.has(k) || !e || typeof e !== 'object') { delete d.entries[k]; continue; }
+      e.count = Number.isInteger(e.count) && e.count > 0 ? e.count : 0;
+      e.bestKg = finite(e.bestKg) && e.bestKg > 0 ? e.bestKg : 0;
+      e.bestCm = finite(e.bestCm) && e.bestCm > 0 ? e.bestCm : 0;
+      e.firstAt = finite(e.firstAt) ? e.firstAt : null;
+      e.lastAt = finite(e.lastAt) ? e.lastAt : null;
+      if (!e.count) delete d.entries[k];
+    }
+    if (Object.keys(d.entries).length >= FISH_SPECIES.length) {
+      if (d.title !== 'fishking') { d.title = 'fishking';
+        if (!finite(d.completedAt)) d.completedAt = Date.now(); }
+    } else { d.title = null; d.completedAt = null; }
+    return d;
+  }
+  function fishDexMsg(player) {
+    const a = accountOf(player);
+    return { type:'fish_dex_state', fishDex: a ? ensureFishDex(a) : null,
+      dexTotal: FISH_SPECIES.length };
+  }
+  function titlesOfAccount(a) {
+    if (!a) return [];
+    const out = [];
+    if (ensureWishes(a).title === 'ferryman') out.push('ferryman');
+    if (ensureFishDex(a).title === 'fishking') out.push('fishking');
+    return out;
+  }
+  function refreshPlayerTitles(player, announce = false) {
+    const a = accountOf(player);
+    player.titles = a ? titlesOfAccount(a) : (player.titles || []);
+    player.title = player.titles.length ? player.titles[player.titles.length - 1] : null;
+    if (announce) broadcast({ type:'player_title', id:player.id,
+      title:player.title, titles:[...player.titles] }, player.id);
+    return player.titles;
+  }
   function dailyKeyNow(now = Date.now()) {
     return dailyResetMs > 0 ? 'ms:' + Math.floor(now / dailyResetMs) : shanghaiDayKey(now);
   }
@@ -778,6 +870,8 @@ export function createGameServer({ log = console.log, busSpeed = 13, busDwellMs 
           a.quests = freshQuestState(); migrated = true; }
         if (!a.wishes || typeof a.wishes !== 'object') { // 心愿v1：老账号补心愿状态
           a.wishes = freshWishState(); migrated = true; }
+        if (!a.fishDex || typeof a.fishDex !== 'object') { // 钓鱼图鉴：老账号补空图鉴
+          a.fishDex = freshFishDex(); migrated = true; } else ensureFishDex(a);
         // 反馈包：老账号补绑定字段与房屋模型包
         if (a.email === undefined) { a.email = null; migrated = true; }
         if (a.phone === undefined) { a.phone = null; migrated = true; }
@@ -1055,6 +1149,7 @@ export function createGameServer({ log = console.log, busSpeed = 13, busDwellMs 
         renameUsed: false, // 每账号一次免费改名（新老账号一致）
         quests: freshQuestState(), // 六期：自动接主线第一环
         wishes: freshWishState(), // 心愿v1
+        fishDex: freshFishDex(), // 钓鱼图鉴
         email: null, phone: null, // 反馈包：账号绑定（注册时为空）
         houseModels: [], // 反馈包：打包房屋模型包
         coins: COIN_START };
@@ -1167,7 +1262,7 @@ export function createGameServer({ log = console.log, busSpeed = 13, busDwellMs 
       fish: sanitizeCounts(inv0 ? inv0.fish : msg.fish, FISH_SPECIES.map(f => f.id)),
       ores: sanitizeCounts(inv0 ? inv0.ores : msg.ores, Object.keys(ORE_HP)),
       coins: account ? roundCoins(account.coins) : 0, // 豆币只认服务端账号，访客无钱包
-      title: account ? (ensureWishes(account).title || null) : null, // 心愿称号
+      title: null, titles: account ? titlesOfAccount(account) : [], // 称号（送行人/浍河渔王）
       chatTokens: CHAT_BURST, chatRefillAt: Date.now(),
       fishing: null,      // {spotId, biteAt, windowEnd}
       lastChopAt: 0,
@@ -1176,6 +1271,7 @@ export function createGameServer({ log = console.log, busSpeed = 13, busDwellMs 
       lastMoveAt: Date.now(),
       conn,
     };
+    player.title = player.titles.length ? player.titles[player.titles.length - 1] : null;
     conn.player = player;
     world.players.set(player.id, player);
     indexPlayer(player);
@@ -1212,6 +1308,8 @@ export function createGameServer({ log = console.log, busSpeed = 13, busDwellMs 
       quests: account ? questStateMsg(player).quests : null, // 任务状态（访客 null）
       wishNpcs: WISH_NPCS, // 心愿 NPC 清单（访客可看）
       wishes: account ? wishStateMsg(player).wishes : null, // 心愿状态（访客 null）
+      fishDex: account ? ensureFishDex(account) : null, // 钓鱼图鉴（访客本地）
+      dexTotal: FISH_SPECIES.length,
       x: player.x, z: player.z, heading: player.heading, // 账号玩家以服务端位置为准
     });
     if (account) { // 通知好友/队友我上线了
@@ -1297,7 +1395,9 @@ export function createGameServer({ log = console.log, busSpeed = 13, busDwellMs 
       chunk: chunkCodeAt(t.x, t.z) }, t.x, t.z);
   }
 
-  /* ---- 二期：钓鱼（抛竿→服务端定咬钩时机→窗口内收竿→服务端随机渔获） ---- */
+  /* ---- 钓鱼：抛竿→服务端定咬钩时机→窗口内提竿（完美判定）→挣扎小游戏
+     →服务端随机鱼种/重量/长度→图鉴记账。提竿时机服务端校验带延迟宽容；
+     挣扎进度/张力服务端模拟，客户端只上报按住/松开（fish_pull）。 ---- */
   function handleFishCast(player, msg) {
     const reject = (reason, r) => player.conn.send({
       ...(r ? publicResource(r) : {}),
@@ -1313,41 +1413,158 @@ export function createGameServer({ log = console.log, busSpeed = 13, busDwellMs 
     if (spot.respawn_at || spot.remaining <= 0) return reject('spot_empty', spot);
     if (Math.hypot(player.x - spot.x, player.z - spot.z) > FISH_RANGE) return reject('too_far', spot);
     player.lastCastAt = now;
-    const biteIn = (FISH_BITE_MIN_MS + Math.random() * (FISH_BITE_MAX_MS - FISH_BITE_MIN_MS))
-      * weatherFishFactor(world.env.weather); // 七期雨天咬钩更快
-    player.fishing = { spotId: spot.id, biteAt: now + biteIn, windowEnd: now + biteIn + FISH_WINDOW_MS, biteSent: false };
+    const biteIn = (fishBiteMinMs + Math.random() * Math.max(0, fishBiteMaxMs - fishBiteMinMs))
+      * weatherFishFactor(world.env.weather); // 雨天咬钩更快
+    player.fishing = { spotId: spot.id, phase: 'waiting',
+      biteAt: now + biteIn, windowEnd: now + biteIn + FISH_WINDOW_MS, biteSent: false };
     player.conn.send({ type: 'fish_cast_ok', resource_id: spot.id });
     broadcastAoi({ type: 'fish_state', id: spot.id, by: player.id, state: 'cast' }, spot.x, spot.z, player.id);
   }
-
-  function handleFishReel(player) {
+  function fishEscape(player, reason, extra = {}) {
+    const f = player.fishing; if (!f) return;
+    player.fishing = null;
+    const spot = resourcesFor(player) ? resourcesFor(player).get(f.spotId) : null;
+    player.conn.send({ type: 'fish_result', caught: false, reason,
+      resource_id: f.spotId, perfect: !!f.perfect, ...extra });
+    broadcastAoi({ type: 'fish_state', id: f.spotId, by: player.id, state: 'escaped' },
+      (spot || player).x, (spot || player).z, player.id);
+  }
+  function handleFishHook(player, legacy = false) {
     const f = player.fishing;
     if (!f) return player.conn.send({ type: 'fish_rejected', reason: 'not_fishing' });
+    if (f.phase === 'struggle') { // 挣扎中重复提竿=按住收线
+      f.struggle.holding = true; return;
+    }
+    const now = Date.now();
+    const spot = resourcesFor(player) ? resourcesFor(player).get(f.spotId) : null;
+    if (now < f.biteAt - FISH_EARLY_TOL_MS) return fishEscape(player, 'too_early');
+    if (now > f.windowEnd + FISH_LATE_TOL_MS || !spot || spot.remaining <= 0)
+      return fishEscape(player, 'too_late');
+    f.perfect = now - f.biteAt <= FISH_PERFECT_MS;
+    f.catch = rollFishCatch({ perfect: f.perfect,
+      junkRate: fishJunkRate, forceSpecies: fishForceSpecies });
+    const par = FISH_STRUGGLE[f.catch.rarity] || FISH_STRUGGLE.common;
+    const surges = [];
+    let t = now + 500 + Math.random() * 600;
+    while (t < now + par.needMs * 2.2) {
+      const dur = par.surgeMs[0] + Math.random() * Math.max(0, par.surgeMs[1] - par.surgeMs[0]);
+      surges.push({ start: t, end: t + dur });
+      t += dur + par.surgeEvery[0] +
+        Math.random() * Math.max(0, par.surgeEvery[1] - par.surgeEvery[0]);
+    }
+    f.phase = 'struggle';
+    f.struggle = { startedAt: now, lastAt: now, progress: 0, tension: 0,
+      holding: legacy, legacy, needMs: par.needMs, tensionRate: par.tensionRate,
+      surges, timeoutAt: now + par.needMs * 2.6 + 2500 };
+    player.conn.send({ type: 'fish_hooked', resource_id: f.spotId,
+      perfect: f.perfect, rarity: f.catch.rarity,
+      strength: f.catch.rarity === 'legendary' ? 4 : f.catch.rarity === 'rare' ? 3
+        : f.catch.rarity === 'uncommon' ? 2 : 1,
+      need_ms: par.needMs, timeout_ms: f.struggle.timeoutAt - now });
+    broadcastAoi({ type: 'fish_state', id: f.spotId, by: player.id, state: 'hooked' },
+      spot.x, spot.z, player.id);
+  }
+  function handleFishPull(player, msg) {
+    const f = player.fishing;
+    if (!f || f.phase !== 'struggle') return;
+    f.struggle.holding = !!msg.holding;
+    f.struggle.legacy = false; // 新客户端接管后按真实按住/松开模拟
+  }
+  function finishFishCatch(player) {
+    const f = player.fishing; if (!f) return;
     player.fishing = null;
     const now = Date.now();
     const spot = resourcesFor(player) ? resourcesFor(player).get(f.spotId) : null;
-    if (now < f.biteAt) { // 提早收竿，鱼没咬钩
-      player.conn.send({ type: 'fish_result', caught: false, reason: 'too_early', resource_id: f.spotId });
-      broadcastAoi({ type: 'fish_state', id: f.spotId, by: player.id, state: 'escaped' },
-        (resourcesFor(player)?.get(f.spotId) || player).x,
-        (resourcesFor(player)?.get(f.spotId) || player).z, player.id);
+    const c = f.catch;
+    if (c.kind === 'junk') { // 杂物不耗鱼点余量、不进背包
+      player.conn.send({ type: 'fish_result', caught: false, reason: 'junk',
+        junk: c.junk, resource_id: f.spotId, perfect: !!f.perfect });
+      if (spot) broadcastAoi({ type: 'fish_state', id: spot.id, by: player.id,
+        state: 'junk' }, spot.x, spot.z, player.id);
       return;
     }
-    if (now > f.windowEnd || !spot || spot.remaining <= 0) { // 错过窗口/鱼点被钓空
-      player.conn.send({ type: 'fish_result', caught: false, reason: 'too_late', resource_id: f.spotId });
-      broadcastAoi({ type: 'fish_state', id: f.spotId, by: player.id, state: 'escaped' },
-        (resourcesFor(player)?.get(f.spotId) || player).x,
-        (resourcesFor(player)?.get(f.spotId) || player).z, player.id);
-      return;
+    if (spot) {
+      spot.remaining = Math.max(0, spot.remaining - 1);
+      if (spot.remaining <= 0) { spot.remaining = 0; spot.respawn_at = now + FISH_RESPAWN_MS; }
     }
-    const species = rollFish();
-    spot.remaining -= 1;
-    if (spot.remaining <= 0) { spot.remaining = 0; spot.respawn_at = now + FISH_RESPAWN_MS; }
-    player.fish[species] += 1;
-    player.conn.send({ type: 'fish_result', caught: true, species, resource_id: spot.id });
+    player.fish[c.species] = (player.fish[c.species] | 0) + 1;
+    // 图鉴记账：账号持久化；访客回传 entry 由客户端本地存
+    const a = accountOf(player);
+    let entry, record = false, newSpecies = false, titleNew = false;
+    if (a) {
+      const dex = ensureFishDex(a);
+      const hadTitle = dex.title === 'fishking';
+      entry = dex.entries[c.species];
+      if (!entry) { entry = dex.entries[c.species] =
+        { count: 0, bestKg: 0, bestCm: 0, firstAt: now, lastAt: now };
+        newSpecies = true; }
+      record = c.kg > entry.bestKg;
+      entry.count += 1; entry.lastAt = now;
+      if (c.kg > entry.bestKg) entry.bestKg = c.kg;
+      if (c.cm > entry.bestCm) entry.bestCm = c.cm;
+      ensureFishDex(a); // 集齐判定/称号
+      titleNew = !hadTitle && dex.title === 'fishking';
+      if (titleNew) refreshPlayerTitles(player, true);
+      persistPlayer(player); saveDataNow();
+    } else {
+      entry = { count: 1, bestKg: c.kg, bestCm: c.cm, firstAt: now, lastAt: now };
+    }
+    const dexCount = a ? Object.keys(ensureFishDex(a).entries).length : null;
+    player.conn.send({ type: 'fish_result', caught: true, species: c.species,
+      rarity: c.rarity, kg: c.kg, cm: c.cm, perfect: !!f.perfect,
+      record, newSpecies, entry, dexCount, dexTotal: FISH_SPECIES.length,
+      fishDex: a ? ensureFishDex(a) : null,
+      title: a ? ensureFishDex(a).title : null, titleNew,
+      resource_id: f.spotId });
     player.conn.send({ type: 'inventory', ...publicInventory(player) });
-    broadcastAoi({ ...publicResource(spot), type: 'resource', by: player.id, caught: species,
-      chunk: chunkCodeAt(spot.x, spot.z) }, spot.x, spot.z);
+    if (spot) broadcastAoi({ ...publicResource(spot), type: 'resource', by: player.id,
+      caught: c.species, chunk: chunkCodeAt(spot.x, spot.z) }, spot.x, spot.z);
+    if (c.rarity === 'legendary') // 传说鱼全服公告（世界聊天系统消息，客户端四语渲染）
+      broadcast({ type: 'chat_msg', channel: 'world', system: true,
+        event: 'legendary_catch', species: c.species, kg: c.kg, cm: c.cm,
+        text: '', ts: now,
+        from: { id: player.id, uid: player.uid ?? null, name: player.name,
+          username: player.username || null, title: player.title || null,
+          titles: [...(player.titles || [])] } });
+    if (titleNew)
+      broadcast({ type: 'chat_msg', channel: 'world', system: true,
+        event: 'fishking_title', text: '', ts: now,
+        from: { id: player.id, uid: player.uid ?? null, name: player.name,
+          username: player.username || null, title: player.title || null,
+          titles: [...(player.titles || [])] } });
+  }
+  function tickFishing(player, now) { // 咬钩通知/窗口过期/挣扎模拟（100ms tick）
+    const f = player.fishing; if (!f) return;
+    if (f.phase === 'struggle') {
+      const st = f.struggle;
+      const dt = Math.min(0.25, Math.max(0, (now - st.lastAt) / 1000));
+      st.lastAt = now;
+      const surge = st.surges.some(w => now >= w.start && now <= w.end);
+      const holding = st.holding && !(st.legacy && surge); // 旧客户端自动松线避挣扎
+      if (holding) {
+        st.progress += dt * 1000 / st.needMs * (surge ? 0.35 : 1);
+        st.tension += dt * (surge ? st.tensionRate : -0.25);
+      } else {
+        st.tension -= dt * 0.55;
+        st.progress = Math.max(0, st.progress - dt * 0.015);
+      }
+      st.tension = clamp(st.tension, 0, 1.15);
+      player.conn.send({ type: 'fish_struggle', resource_id: f.spotId,
+        progress: Math.round(clamp(st.progress, 0, 1) * 1000) / 1000,
+        tension: Math.round(st.tension * 1000) / 1000, surge,
+        holding: !!st.holding });
+      if (st.tension >= 1) return fishEscape(player, 'struggle_escape');
+      if (st.progress >= 1) return finishFishCatch(player);
+      if (now > st.timeoutAt) return fishEscape(player, 'struggle_timeout');
+      return;
+    }
+    if (!f.biteSent && now >= f.biteAt) {
+      f.biteSent = true; f.phase = 'bite';
+      player.conn.send({ type: 'fish_bite', resource_id: f.spotId,
+        window_ms: FISH_WINDOW_MS, perfect_ms: FISH_PERFECT_MS });
+    } else if (now > f.windowEnd + FISH_LATE_TOL_MS) {
+      fishEscape(player, 'too_late'); // 一直不提竿，鱼跑掉（不扣鱼点余量）
+    }
   }
 
   /* ---- 二期：挖矿（敲击扣 remaining，耗尽出矿 1~2 并定时重生） ---- */
@@ -1519,7 +1736,8 @@ export function createGameServer({ log = console.log, busSpeed = 13, busDwellMs 
     text = filterChat(text); // 敏感词服务端过滤为准
     const out = { type: 'chat_msg', channel, text, ts: now,
       from: { id: player.id, uid: player.uid ?? null, name: player.name,
-        username: player.username, title: player.title || null } };
+        username: player.username, title: player.title || null,
+        titles: [...(player.titles || [])] } };
     if (channel === 'world') { broadcast(out, null, player.group); return; }
     if (!a) return reject('need_account');
     if (channel === 'team') {
@@ -2588,10 +2806,10 @@ export function createGameServer({ log = console.log, busSpeed = 13, busDwellMs 
         delete w.active[def.id];
         w.done[def.id] = Date.now();
         const firstTitle = w.title !== 'ferryman';
-        w.title = 'ferryman'; player.title = 'ferryman';
+        w.title = 'ferryman'; refreshPlayerTitles(player);
         saveDataNow();
         if (firstTitle) broadcast({ type:'player_title', id:player.id,
-          title:'ferryman' }, player.id);
+          title:player.title, titles:[...player.titles] }, player.id);
         player.conn.send({ type:'wish_result', action:'farewell', wishId:def.id,
           title:'ferryman', firstTitle });
         log(`[maodou] ${player.usernameLower} 送别心愿 ${def.id}`);
@@ -2906,10 +3124,25 @@ export function createGameServer({ log = console.log, busSpeed = 13, busDwellMs 
       target.wishes = freshWishState(); // 清心愿进度与称号（方便测试）
       auditGM(player, 'reset_wishes', target.username, 'wishes reset');
       const on = onlineByUsername.get(toUn);
-      if (on) { on.title = null; pushWishState(on);
-        broadcast({ type:'player_title', id:on.id, title:null }, on.id); }
+      if (on) { refreshPlayerTitles(on); pushWishState(on);
+        broadcast({ type:'player_title', id:on.id, title:on.title,
+          titles:[...on.titles] }, on.id); }
       saveDataNow();
       return result('reset_wishes', true, `wishes reset for ${target.username}`,
+        { username: target.username, uid: target.uid ?? null });
+    }
+    if (msg.type === 'gm_reset_fishdex') {
+      const toUn = String(msg.username || '').toLowerCase();
+      const target = world.accounts.get(toUn);
+      if (!target) return result('reset_fishdex', false, 'no_such_user');
+      target.fishDex = freshFishDex(); // 清图鉴与渔王称号
+      auditGM(player, 'reset_fishdex', target.username, 'fishdex reset');
+      const on = onlineByUsername.get(toUn);
+      if (on) { refreshPlayerTitles(on); on.conn.send(fishDexMsg(on));
+        broadcast({ type:'player_title', id:on.id, title:on.title,
+          titles:[...on.titles] }, on.id); }
+      saveDataNow();
+      return result('reset_fishdex', true, `fishdex reset for ${target.username}`,
         { username: target.username, uid: target.uid ?? null });
     }
     if (msg.type === 'gm_set_weather') {
@@ -3008,7 +3241,10 @@ export function createGameServer({ log = console.log, busSpeed = 13, busDwellMs 
       case 'move': handleMove(player, msg); break;
       case 'chop': handleChop(player, msg); break;
       case 'fish_cast': handleFishCast(player, msg); break;
-      case 'fish_reel': handleFishReel(player); break;
+      case 'fish_hook': handleFishHook(player, false); break;
+      case 'fish_reel': handleFishHook(player, true); break; // 旧客户端兼容
+      case 'fish_pull': handleFishPull(player, msg); break;
+      case 'fish_dex_list': player.conn.send(fishDexMsg(player)); break;
       case 'fish_cancel': player.fishing = null; break;
       case 'mine': handleMine(player, msg); break;
       case 'craft': handleCraft(player, msg); break;
@@ -3148,18 +3384,8 @@ export function createGameServer({ log = console.log, busSpeed = 13, busDwellMs 
         }
       }
     }
-    // 咬钩到点通知（服务端权威时机，客户端收到才提示收竿）
-    for (const p of world.players.values()) {
-      const f = p.fishing;
-      if (!f) continue;
-      if (!f.biteSent && now >= f.biteAt) {
-        f.biteSent = true;
-        p.conn.send({ type: 'fish_bite', resource_id: f.spotId, window_ms: FISH_WINDOW_MS });
-      } else if (now > f.windowEnd + 5000) {
-        p.fishing = null; // 一直不收竿，自动收回（不扣鱼点余量）
-        p.conn.send({ type: 'fish_result', caught: false, reason: 'too_late', resource_id: f.spotId });
-      }
-    }
+    // 钓鱼：咬钩通知/窗口过期/挣扎模拟（服务端权威）
+    for (const p of world.players.values()) tickFishing(p, now);
   }, MOVE_TICK_MS);
   const heartbeat = setInterval(() => {
     for (const conn of [...conns]) {

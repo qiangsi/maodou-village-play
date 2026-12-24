@@ -388,7 +388,7 @@ function actBtns(p) { // p: {username, playerId, isGuest}
       '<button data-act="item" data-u="' + u + '">发物资</button>' +
       '<button data-act="quests" data-u="' + u + '">重置任务</button>' +
       '<button data-act="wishes" data-u="' + u + '">重置心愿</button>' +
-      '<button data-act="wishes" data-u="' + u + '">重置心愿</button>';
+      '<button data-act="fishdex" data-u="' + u + '">重置图鉴</button>';
   }
   if (p.playerId) h += '<button data-act="msg" data-pid="' + pid +
     '" data-name="' + esc(p.name) + '">私聊</button>';
@@ -446,6 +446,7 @@ function renderAccounts() {
       '<button data-act="item" data-u="' + u + '">发物资</button>' +
       '<button data-act="quests" data-u="' + u + '">重置任务</button>' +
       '<button data-act="wishes" data-u="' + u + '">重置心愿</button>' +
+      '<button data-act="fishdex" data-u="' + u + '">重置图鉴</button>' +
       '<button data-act="setuid" data-u="' + u + '" data-uid="' +
         esc(a.uid ?? '') + '">改 ID</button>' +
       '<button class="warn" data-act="resetpw" data-u="' + u +
@@ -572,6 +573,9 @@ document.addEventListener('click', e => {
   else if (act === 'wishes') openModal('重置心愿 ' + u,
     '<p>清空该玩家心愿进度与「送行人」称号，确定？</p>',
     () => send({ type:'gm_reset_wishes', username:u }), '重置', true);
+  else if (act === 'fishdex') openModal('重置钓鱼图鉴 ' + u,
+    '<p>清空该玩家钓鱼图鉴与「浍河渔王」称号，确定？</p>',
+    () => send({ type:'gm_reset_fishdex', username:u }), '重置', true);
   else if (act === 'setuid') {
     const curUid = b.dataset.uid || '';
     openModal('改 ID · ' + u,

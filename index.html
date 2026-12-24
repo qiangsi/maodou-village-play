@@ -339,6 +339,36 @@
     #markerPanel{min-width:0;width:min(94vw,520px);max-height:24vh;box-sizing:border-box}
     #backpack .box{min-width:0;width:92vw;box-sizing:border-box}
   }
+  /* 钓鱼：提竿时机/挣扎条 + 上鱼卡 + 图鉴 */
+  #fishHud{position:fixed;left:50%;bottom:96px;transform:translateX(-50%);z-index:9;
+    width:min(420px,92vw);display:none;text-align:center;box-sizing:border-box}
+  #fishHud .fhTitle{font-size:17px;font-weight:bold;margin-bottom:6px}
+  #fishHud .bar{height:16px;border-radius:8px;background:rgba(255,255,255,.18);
+    overflow:hidden;margin:5px 0;position:relative}
+  #fishHud .bar>i{display:block;height:100%;width:0;border-radius:8px;transition:width .08s linear}
+  #fishTimingFill{background:linear-gradient(90deg,#ffd76a,#e8a33d)}
+  #fishProgressFill{background:#2e9e5b}
+  #fishTensionFill{background:#3a7bd5}
+  #fishHud.surge #fishTensionFill{background:#c23b2e}
+  #fishHud .fhLabel{font-size:13px;opacity:.92}
+  #catchCard{position:fixed;left:50%;top:16%;transform:translateX(-50%);z-index:14;
+    width:min(340px,92vw);display:none;text-align:center;box-sizing:border-box}
+  #catchCard .ccFish{font-size:52px;line-height:1.1}
+  #catchCard .ccName{font-size:24px;font-weight:bold}
+  #catchCard .ccLine{font-size:15px;line-height:1.7}
+  #catchCard .ccBadge{color:#ffd76a;font-weight:bold}
+  #catchCard button{margin-top:10px;padding:9px 34px;border:none;border-radius:10px;
+    background:#2e7d4f;color:#fff;font-size:16px;cursor:pointer}
+  #dexList{overflow-y:auto;font-size:14px;line-height:1.55;min-height:80px}
+  #dexList .dexGrid{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+  @media (max-width:640px){ #dexList .dexGrid{grid-template-columns:1fr} #fishHud{bottom:150px} }
+  #dexList .dexCard{border:1px solid rgba(255,255,255,.25);border-radius:10px;padding:8px 10px}
+  #dexList .dexCard.locked{opacity:.55;filter:grayscale(1)}
+  #dexList .dexCard .dexIcon{font-size:30px}
+  #dexList .dexCard .dexName{font-weight:bold;font-size:16px}
+  #dexList .dexCard .dexMeta{font-size:12.5px;opacity:.92;line-height:1.6}
+  .rar-common{color:#cfe8c8}.rar-uncommon{color:#9fd0ff}.rar-rare{color:#d3a6ff}
+  .rar-legendary{color:#ffd76a;font-weight:bold}
 </style>
 <script type="importmap">
 {"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js"}}
@@ -387,6 +417,18 @@
 <div id="questTracker" class="panel"></div>
 <div id="hint" class="panel"></div>
 <div id="toast"></div>
+<div id="fishHud" class="panel"><div class="fhTitle" id="fishHudTitle"></div>
+  <div class="fhLabel" id="fishTimingLabel"></div>
+  <div class="bar" id="fishTimingBar"><i id="fishTimingFill"></i></div>
+  <div class="fhLabel" id="fishProgressLabel"></div>
+  <div class="bar" id="fishProgressBar"><i id="fishProgressFill"></i></div>
+  <div class="fhLabel" id="fishTensionLabel"></div>
+  <div class="bar" id="fishTensionBar"><i id="fishTensionFill"></i></div>
+</div>
+<div id="catchCard" class="panel"><div class="ccFish" id="ccIcon">🐟</div>
+  <div class="ccName" id="ccName"></div><div class="ccLine" id="ccLine"></div>
+  <div class="ccLine ccBadge" id="ccBadge"></div>
+  <button id="ccClose">收下</button></div>
 <div id="minimapWrap"><canvas id="minimap" width="180" height="180"></canvas><div id="compass">N ↑</div></div>
 <div id="langHud" class="langbar"></div>
 <div id="bigmap"><div class="box">
@@ -497,7 +539,8 @@
     <button class="act" id="gmGrantItemBtn">发物资</button>
   </div>
   <div class="row2"><button class="act alt" id="gmResetQuestsBtn">重置任务</button>
-    <button class="act alt" id="gmResetWishesBtn">重置心愿</button></div>
+    <button class="act alt" id="gmResetWishesBtn">重置心愿</button>
+    <button class="act alt" id="gmResetDexBtn">重置图鉴</button></div>
   <div class="row2"><input id="gmNewPassword" type="password" maxlength="64" style="flex:1" placeholder="新密码（6-64位）">
     <button class="act danger" id="gmResetPasswordBtn">重置密码</button></div>
   <div class="row2"><input id="gmAnnounceText" maxlength="200" style="flex:1" placeholder="公告内容…">
@@ -560,9 +603,11 @@
   <div id="questTabs">
     <button id="tabQuests" class="on">📜 任务</button>
     <button id="tabWishes">📖 心愿册</button>
+    <button id="tabDex">🎣 钓鱼图鉴</button>
   </div>
   <div id="questList"></div>
   <div id="wishList" style="display:none;overflow-y:auto;font-size:14px;line-height:1.6"></div>
+  <div id="dexList" style="display:none"></div>
 </div>
 <div id="wishDialog" class="panel">
   <h3><span id="wishName"></span>
@@ -621,12 +666,12 @@ const I18N = {
   'zh-CN':{title:'毛豆村',sub:'乔村（虚拟村庄原型）',nick:'昵称',enter:'进入村子',wood:'木材',
     keys:'WASD 移动 · 点击画面鼠标转视角(ESC释放) · Shift 奔跑 · F 采集 · E 骑车/公交 · M 大地图 · B 背包 · V 视角',chop:'按 F 砍树',bikeOn:'按 E 骑共享单车',bikeOff:'按 E 下车',
     gotWood:'木材 +1',treeDown:'树倒了！',place:'乔村',speed:'速度',guest:'村民',saved:'已存档',restored:'已恢复上次进度',reset:'重置存档',continueHint:'检测到存档，进入后恢复上次位置与物资',map:'大地图 (M)',markers:'我的标注',mapHint:'点按地图添加标注；拖动平移、滚轮/双指缩放；点地图外、✕ 或 M 关闭',markerDefault:'标记',del:'删',clickLook:'点击画面锁定鼠标转视角，ESC 释放',netSolo:'🔴 联机失败（点此重试）',netModeOnline:'🟢 联机模式：进入后与大家同一村庄',netModeSolo:'🟢 联机模式',netConnecting:'联机连接中…',netOnline:'联机中 · 在线 {n} 人',netDropped:'联机已断开，已回退单机',netFail:'联机连接失败，已回退单机',bikeTaken:'这辆车被别人骑走了',bag:'背包 (B)',backpack:'🎒 背包',fish:'鱼',ore:'矿石',
-    cast:'按 F 抛竿钓鱼',waitBite:'等待咬钩…（移动取消）',bite:'咬钩了！快按 F 收竿！',
+    cast:'按 F 抛竿钓鱼',waitBite:'等待咬钩…（移动取消）',bite:'咬钩了！快按 F 提竿！',
     caughtFish:'钓到{fish}！',fishEscaped:'鱼跑掉了…',fishEarly:'太早了，鱼还没咬钩',
     spotEmpty:'这个钓点暂时没鱼了，过会儿再来',mine:'按 F 挖矿',gotOre:'{ore} +{n}',
     oreGone:'矿点已挖空，过会儿再来',emptyBag:'背包还空着，去砍树、钓鱼、挖矿吧',
-    rar_common:'常见',rar_uncommon:'少见',rar_rare:'稀有',rar_epic:'珍稀',
-    sp_crucian:'鲫鱼',sp_carp:'鲤鱼',sp_grass:'草鱼',sp_silver:'鲢鱼',sp_catfish:'鲶鱼',sp_yellowhead:'黄颡鱼',sp_mandarin:'鳜鱼',
+    rar_common:'普通',rar_uncommon:'少见',rar_rare:'稀有',rar_epic:'珍稀',rar_legendary:'传说',rar_junk:'杂物',
+    sp_crucian:'鲫鱼',sp_carp:'鲤鱼',sp_grass:'草鱼',sp_silver:'鲢鱼',sp_whitebait:'白条',sp_gudgeon:'麦穗鱼',sp_loach:'泥鳅',sp_catfish:'鲶鱼',sp_bream:'鳊鱼',sp_perch:'鲈鱼',sp_yellowhead:'黄颡鱼',sp_mandarin:'鳜鱼',sp_snakehead:'黑鱼',sp_turtle:'甲鱼',
     ore_stone:'石头',ore_iron:'铁矿',ore_copper:'铜矿',rotateTitle:'请横屏游玩',rotateHint:'把手机横过来，视野更宽，操作更顺手',rotateGo:'尝试自动横屏',rotateSkip:'继续竖屏',keysTouch:'左摇杆移动 · 滑动屏幕转视角 · ✋采集 · 🚲骑车 · 👁视角',gather:'采集',sound:'声音',busBoard:'按 E 上公交（0.5 豆币 · 全程票）',busAlight:'按 E 下车',
     busNoCoins:'豆币不够，车票要 0.5 豆币（去收购站卖点物资吧）',busTicket:'已买全程票 -0.5 豆币',busGuestFree:'访客免费乘车，注册账号后正常购票（0.5 豆币）',
     busArrive:'🚌 {stop}站到了',busDepartNext:'🚌 开往下一站：{stop}',
@@ -656,12 +701,12 @@ const I18N = {
   'zh-TW':{title:'毛豆村',sub:'喬村（虛擬村莊原型）',nick:'暱稱',enter:'進入村子',wood:'木材',
     keys:'WASD 移動 · 滑鼠拖動視角 · Shift 奔跑 · F 採集 · M 大地圖 · B 背包',chop:'按 F 砍樹',bikeOn:'按 E 騎共享單車',bikeOff:'按 E 下車',
     gotWood:'木材 +1',treeDown:'樹倒了！',place:'喬村',speed:'速度',guest:'村民',saved:'已存檔',restored:'已恢復上次進度',reset:'重置存檔',continueHint:'偵測到存檔，進入後恢復上次位置與物資',map:'大地圖 (M)',markers:'我的標註',mapHint:'點按地圖新增標註；拖動平移、滾輪/雙指縮放；點地圖外、✕ 或 M 關閉',markerDefault:'標記',del:'刪',clickLook:'點擊畫面鎖定滑鼠轉視角，ESC 釋放',netSolo:'🔴 聯機失敗（點此重試）',netModeOnline:'🟢 聯機模式：進入後與大家同一村莊',netModeSolo:'🟢 聯機模式',netConnecting:'聯機連接中…',netOnline:'聯機中 · 在線 {n} 人',netDropped:'聯機已斷開，已回退單機',netFail:'聯機連接失敗，已回退單機',bikeTaken:'這輛車被別人騎走了',bag:'背包 (B)',backpack:'🎒 背包',fish:'魚',ore:'礦石',
-    cast:'按 F 拋竿釣魚',waitBite:'等待咬鉤…（移動取消）',bite:'咬鉤了！快按 F 收竿！',
+    cast:'按 F 拋竿釣魚',waitBite:'等待咬鉤…（移動取消）',bite:'咬鉤了！快按 F 提竿！',
     caughtFish:'釣到{fish}！',fishEscaped:'魚跑掉了…',fishEarly:'太早了，魚還沒咬鉤',
     spotEmpty:'這個釣點暫時沒魚了，過會兒再來',mine:'按 F 挖礦',gotOre:'{ore} +{n}',
     oreGone:'礦點已挖空，過會兒再來',emptyBag:'背包還空著，去砍樹、釣魚、挖礦吧',
-    rar_common:'常見',rar_uncommon:'少見',rar_rare:'稀有',rar_epic:'珍稀',
-    sp_crucian:'鯽魚',sp_carp:'鯉魚',sp_grass:'草魚',sp_silver:'鰱魚',sp_catfish:'鯰魚',sp_yellowhead:'黃顙魚',sp_mandarin:'鱖魚',
+    rar_common:'普通',rar_uncommon:'少見',rar_rare:'稀有',rar_epic:'珍稀',rar_legendary:'傳說',rar_junk:'雜物',
+    sp_crucian:'鯽魚',sp_carp:'鯉魚',sp_grass:'草魚',sp_silver:'鰱魚',sp_whitebait:'白條',sp_gudgeon:'麥穗魚',sp_loach:'泥鰍',sp_catfish:'鯰魚',sp_bream:'鯿魚',sp_perch:'鱸魚',sp_yellowhead:'黃顙魚',sp_mandarin:'鱖魚',sp_snakehead:'黑魚',sp_turtle:'甲魚',
     ore_stone:'石頭',ore_iron:'鐵礦',ore_copper:'銅礦',rotateTitle:'請橫屏遊玩',rotateHint:'把手機橫過來，視野更寬，操作更順手',rotateGo:'嘗試自動橫屏',rotateSkip:'繼續豎屏',keysTouch:'左搖桿移動 · 滑動螢幕轉視角 · ✋採集 · 🚲騎車',gather:'採集',sound:'聲音',busBoard:'按 E 上公車（0.5 豆幣 · 全程票）',busAlight:'按 E 下車',
     busNoCoins:'豆幣不夠，車票要 0.5 豆幣（去收購站賣點物資吧）',busTicket:'已買全程票 -0.5 豆幣',busGuestFree:'訪客免費乘車，註冊帳號後正常購票（0.5 豆幣）',
     busArrive:'🚌 {stop}站到了',busDepartNext:'🚌 開往下一站：{stop}',
@@ -691,12 +736,12 @@ const I18N = {
   'en':{title:'Maodou Village',sub:'Qiaocun (fictional village prototype)',nick:'Nickname',enter:'Enter village',wood:'Wood',
     keys:'WASD move · drag mouse to look · Shift run · F gather · E bike/bus · M map · B backpack',chop:'Press F to chop',bikeOn:'Press E to ride a shared bike',bikeOff:'Press E to get off',
     gotWood:'Wood +1',treeDown:'Timber!',place:'Qiaocun',speed:'Speed',guest:'Villager',saved:'Saved',restored:'Progress restored',reset:'Reset save',continueHint:'Save found — your position and items will be restored',map:'Map (M)',markers:'My markers',mapHint:'Tap map to add a marker; drag to pan, wheel/pinch to zoom; click outside, ✕ or M to close',markerDefault:'Marker',del:'Del',clickLook:'Click the view to lock mouse look, ESC to release',netSolo:'🔴 Connection failed (tap to retry)',netModeOnline:'🟢 Online: same village as everyone',netModeSolo:'🟢 Online mode',netConnecting:'Connecting…',netOnline:'Online · {n} player(s)',netDropped:'Disconnected — back to solo',netFail:'Connection failed — solo mode',bikeTaken:'That bike was taken',bag:'Backpack (B)',backpack:'🎒 Backpack',fish:'Fish',ore:'Ore',
-    cast:'Press F to cast',waitBite:'Waiting for a bite… (move to cancel)',bite:'Bite! Press F to reel in!',
+    cast:'Press F to cast',waitBite:'Waiting for a bite… (move to cancel)',bite:'Bite! Press F to hook it!',
     caughtFish:'Caught a {fish}!',fishEscaped:'It got away…',fishEarly:'Too early — no bite yet',
     spotEmpty:'No fish here for now, come back later',mine:'Press F to mine',gotOre:'{ore} +{n}',
     oreGone:'Vein mined out, come back later',emptyBag:'Empty pack — chop, fish or mine something',
-    rar_common:'Common',rar_uncommon:'Uncommon',rar_rare:'Rare',rar_epic:'Epic',
-    sp_crucian:'Crucian carp',sp_carp:'Carp',sp_grass:'Grass carp',sp_silver:'Silver carp',sp_catfish:'Catfish',sp_yellowhead:'Yellowhead catfish',sp_mandarin:'Mandarin fish',
+    rar_common:'Common',rar_uncommon:'Uncommon',rar_rare:'Rare',rar_epic:'Epic',rar_legendary:'Legendary',rar_junk:'Junk',
+    sp_crucian:'Crucian carp',sp_carp:'Carp',sp_grass:'Grass carp',sp_silver:'Silver carp',sp_whitebait:'Whitebait',sp_gudgeon:'Topmouth gudgeon',sp_loach:'Loach',sp_catfish:'Catfish',sp_bream:'Bream',sp_perch:'Perch',sp_yellowhead:'Yellowhead catfish',sp_mandarin:'Mandarin fish',sp_snakehead:'Snakehead',sp_turtle:'Softshell turtle',
     ore_stone:'Stone',ore_iron:'Iron ore',ore_copper:'Copper ore',rotateTitle:'Please rotate to landscape',rotateHint:'Turn your phone sideways for a wider view and easier controls',rotateGo:'Try auto-rotate',rotateSkip:'Stay in portrait',keysTouch:'Left stick to move · swipe to look · ✋ gather · 🚲 bike',gather:'Gather',sound:'Sound',busBoard:'Press E to board the bus (0.5 coins · flat fare)',busAlight:'Press E to get off',
     busNoCoins:'Not enough bean coins — fare is 0.5 (sell something at the buy-back stall)',busTicket:'Flat-fare ticket -0.5 coins',busGuestFree:'Guests ride free; register an account to buy tickets (0.5 coins)',
     busArrive:'🚌 Arriving at {stop}',busDepartNext:'🚌 Next stop: {stop}',
@@ -727,12 +772,12 @@ const I18N = {
   'ja':{title:'毛豆村',sub:'喬村（架空の村プロトタイプ）',nick:'ニックネーム',enter:'村に入る',wood:'木材',
     keys:'WASD 移動 · マウスドラッグで視点 · Shift ダッシュ · F 採集 · M 地図 · B リュック',chop:'Fキーで木を切る',bikeOn:'Eキーでシェア自転車に乗る',bikeOff:'Eキーで降りる',
     gotWood:'木材 +1',treeDown:'木が倒れた！',place:'喬村',speed:'速度',guest:'村人',saved:'保存済み',restored:'前回の進捗を復元',reset:'セーブをリセット',continueHint:'セーブが見つかりました。位置とアイテムを復元します',map:'地図 (M)',markers:'マイマーカー',mapHint:'タップでマーカー追加。ドラッグ移動、ホイール/ピンチでズーム。外側・✕・Mで閉じる',markerDefault:'マーカー',del:'削除',clickLook:'画面をクリックでマウス視点、ESCで解除',netSolo:'🔴 接続失敗（タップで再接続）',netModeOnline:'🟢 オンライン：みんなと同じ村',netModeSolo:'🟢 オンラインモード',netConnecting:'接続中…',netOnline:'オンライン · {n} 人',netDropped:'切断されました。ソロに戻ります',netFail:'接続失敗。ソロモードです',bikeTaken:'その自転車は使用中です',bag:'リュック (B)',backpack:'🎒 リュック',fish:'魚',ore:'鉱石',
-    cast:'Fキーで竿を投げる',waitBite:'当たり待ち…（移動でキャンセル）',bite:'当たった！Fキーで巻き上げ！',
+    cast:'Fキーで竿を投げる',waitBite:'当たり待ち…（移動でキャンセル）',bite:'当たった！Fキーで合わせろ！',
     caughtFish:'{fish}を釣った！',fishEscaped:'逃げられた…',fishEarly:'早すぎる、まだ当たっていない',
     spotEmpty:'この釣り場は今魚がいない、後でまた',mine:'Fキーで採掘',gotOre:'{ore} +{n}',
     oreGone:'鉱脈は掘り尽くした、後でまた',emptyBag:'リュックは空。伐採・釣り・採掘をしよう',
-    rar_common:'普通',rar_uncommon:'やや珍しい',rar_rare:'レア',rar_epic:'激レア',
-    sp_crucian:'フナ',sp_carp:'コイ',sp_grass:'ソウギョ',sp_silver:'ハクレン',sp_catfish:'ナマズ',sp_yellowhead:'ギギ',sp_mandarin:'ケツギョ',
+    rar_common:'普通',rar_uncommon:'やや珍しい',rar_rare:'レア',rar_epic:'激レア',rar_legendary:'伝説',rar_junk:'ガラクタ',
+    sp_crucian:'フナ',sp_carp:'コイ',sp_grass:'ソウギョ',sp_silver:'ハクレン',sp_whitebait:'シラウオ',sp_gudgeon:'モツゴ',sp_loach:'ドジョウ',sp_catfish:'ナマズ',sp_bream:'ダントウボウ',sp_perch:'スズキ',sp_yellowhead:'ギギ',sp_mandarin:'ケツギョ',sp_snakehead:'ライギョ',sp_turtle:'スッポン',
     ore_stone:'石',ore_iron:'鉄鉱石',ore_copper:'銅鉱石',rotateTitle:'横向きで遊んでください',rotateHint:'スマホを横にすると視野が広く操作しやすくなります',rotateGo:'自動で横向きにする',rotateSkip:'縦向きのまま',keysTouch:'左スティック移動 · スワイプで視点 · ✋採集 · 🚲自転車',gather:'採集',sound:'サウンド',busBoard:'Eキーでバスに乗る（豆コイン0.5・均一運賃）',busAlight:'Eキーで降りる',
     busNoCoins:'豆コイン不足。運賃は0.5（買取所で物を売ろう）',busTicket:'均一運賃チケット -豆コイン0.5',busGuestFree:'ゲストは無料。登録後は通常運賃（豆コイン0.5）',
     busArrive:'🚌 {stop}に到着',busDepartNext:'🚌 次は{stop}',
@@ -1008,7 +1053,268 @@ const FB_I18N={
   gmResetPasswordNeedUser:'アカウントプレイヤーを選ぶかユーザー名を入力してください（ゲストにパスワードなし）'}};
 function ft(key){ const d=FB_I18N[lang]||FB_I18N['zh-CN'];
   return d[key]||FB_I18N['zh-CN'][key]||key; }
-const BUILD_VERSION='2026-12-24.5'; // 版本标识：登录页/HUD 显示，排查缓存旧版
+/* 钓鱼图鉴/小游戏文案（四语） */
+const FISH_I18N={
+ "zh-CN": {
+  "dex": "钓鱼图鉴",
+  "dexProgress": "收集进度 {n}/{total}",
+  "dexUnknown": "???",
+  "dexHint": "在浍河边抛竿钓鱼，钓到的鱼会点亮图鉴；集齐 14 种得称号「浍河渔王」。访客图鉴存本地，账号云存档。",
+  "dexHabit": "习性",
+  "dexBest": "最佳",
+  "dexPrice": "收购价 {n} 豆币",
+  "dexRecord": "纪录 {kg} · {cm} cm",
+  "dexCount": "钓获 {n} 次",
+  "dexFirst": "首次 {date}",
+  "dexNotYet": "尚未钓到",
+  "fishking": "浍河渔王",
+  "fishkingGot": "集齐图鉴！获得称号「浍河渔王」🎣",
+  "perfect": "完美提竿！",
+  "hooked": "咬住了！按住 F 收线，鱼挣扎（红）时松开！",
+  "struggleHold": "按住 F / 按住按钮收线",
+  "struggleSurge": "鱼在挣扎——松开！",
+  "struggleProgress": "收线进度",
+  "struggleTension": "鱼线张力",
+  "junkWeed": "钓上来一团水草…鱼在下面偷笑",
+  "junkShoe": "钓上来一只旧鞋，谁的？",
+  "struggleEscape": "鱼线绷断了，鱼跑了…",
+  "struggleTimeout": "拉锯太久，鱼脱钩了…",
+  "catchWeight": "重量",
+  "catchLength": "长度",
+  "catchRarity": "稀有度",
+  "catchRecord": "★ 新纪录！",
+  "catchNew": "图鉴新点亮！",
+  "catchClose": "收下",
+  "legendaryAnnounce": "🎣 传说！{name} 在浍河钓到了传说鱼 {fish}（{kg}）！",
+  "fishkingAnnounce": "👑 {name} 集齐钓鱼图鉴，获得称号「浍河渔王」！",
+  "gmResetDex": "重置图鉴",
+  "dexGuestLocal": "访客图鉴（本地）",
+  "castHint2": "浮漂下沉瞬间按 F 提竿，越快越完美",
+  "hab_crucian": "耐寒耐低氧，爱在水草边觅食",
+  "best_crucian": "河湾水草边 · 清晨/黄昏 · 多云",
+  "hab_carp": "底层杂食，力气大，爱拱泥找食",
+  "best_carp": "深水缓流处 · 清晨 · 小雨",
+  "hab_grass": "以水草为食，游速快，个头大",
+  "best_grass": "水草丰茂的河段 · 上午 · 晴",
+  "hab_silver": "滤食浮游生物，常在中上层活动",
+  "best_silver": "开阔水面 · 上午 · 晴",
+  "hab_whitebait": "成群在水面附近活动，反应灵敏",
+  "best_whitebait": "近岸浅水 · 清晨 · 晴",
+  "hab_gudgeon": "小型底栖鱼，爱在沙石底啄食",
+  "best_gudgeon": "浅滩沙底 · 白天 · 多云",
+  "hab_loach": "钻泥高手，雨天格外活跃",
+  "best_loach": "泥底浅滩 · 雨天 · 黄昏",
+  "hab_catfish": "夜行性，靠胡须探食，力气惊人",
+  "best_catfish": "深潭石缝 · 夜晚 · 小雨",
+  "hab_bream": "体侧扁，爱在缓流中层巡游",
+  "best_bream": "缓流河湾 · 上午 · 多云",
+  "hab_perch": "凶猛小猎手，爱追小鱼小虾",
+  "best_perch": "桥墩/石堆旁 · 清晨 · 晴",
+  "hab_yellowhead": "底栖夜行，背鳍有硬刺，小心扎手",
+  "best_yellowhead": "石缝泥底 · 夜晚 · 雨天",
+  "hab_mandarin": "伏击型猎手，藏在石缝等小鱼经过",
+  "best_mandarin": "深水石堆 · 黄昏 · 多云",
+  "hab_snakehead": "凶猛耐低氧，能短暂离水呼吸",
+  "best_snakehead": "水草密处 · 清晨 · 小雨",
+  "hab_turtle": "浍河老寿星，极难一见，咬钩沉稳有力",
+  "best_turtle": "深潭静水 · 黄昏 · 雨后"
+ },
+ "zh-TW": {
+  "dex": "釣魚圖鑑",
+  "dexProgress": "收集進度 {n}/{total}",
+  "dexUnknown": "???",
+  "dexHint": "在澮河邊拋竿釣魚，釣到的魚會點亮圖鑑；集齊 14 種得稱號「澮河漁王」。訪客圖鑑存本地，帳號雲存檔。",
+  "dexHabit": "習性",
+  "dexBest": "最佳",
+  "dexPrice": "收購價 {n} 豆幣",
+  "dexRecord": "紀錄 {kg} · {cm} cm",
+  "dexCount": "釣獲 {n} 次",
+  "dexFirst": "首次 {date}",
+  "dexNotYet": "尚未釣到",
+  "fishking": "澮河漁王",
+  "fishkingGot": "集齊圖鑑！獲得稱號「澮河漁王」🎣",
+  "perfect": "完美提竿！",
+  "hooked": "咬住了！按住 F 收線，魚掙扎（紅）時鬆開！",
+  "struggleHold": "按住 F / 按住按鈕收線",
+  "struggleSurge": "魚在掙扎——鬆開！",
+  "struggleProgress": "收線進度",
+  "struggleTension": "魚線張力",
+  "junkWeed": "釣上來一團水草…魚在下面偷笑",
+  "junkShoe": "釣上來一隻舊鞋，誰的？",
+  "struggleEscape": "魚線繃斷了，魚跑了…",
+  "struggleTimeout": "拉鋸太久，魚脫鉤了…",
+  "catchWeight": "重量",
+  "catchLength": "長度",
+  "catchRarity": "稀有度",
+  "catchRecord": "★ 新紀錄！",
+  "catchNew": "圖鑑新點亮！",
+  "catchClose": "收下",
+  "legendaryAnnounce": "🎣 傳說！{name} 在澮河釣到了傳說魚 {fish}（{kg}）！",
+  "fishkingAnnounce": "👑 {name} 集齊釣魚圖鑑，獲得稱號「澮河漁王」！",
+  "gmResetDex": "重置圖鑑",
+  "dexGuestLocal": "訪客圖鑑（本地）",
+  "castHint2": "浮漂下沉瞬間按 F 提竿，越快越完美",
+  "hab_crucian": "耐寒耐低氧，愛在水草邊覓食",
+  "best_crucian": "河灣水草邊 · 清晨/黃昏 · 多雲",
+  "hab_carp": "底層杂食，力氣大，愛拱泥找食",
+  "best_carp": "深水緩流处 · 清晨 · 小雨",
+  "hab_grass": "以水草为食，游速快，個頭大",
+  "best_grass": "水草豐茂的河段 · 上午 · 晴",
+  "hab_silver": "濾食浮游生物，常在中上層活动",
+  "best_silver": "開闊水面 · 上午 · 晴",
+  "hab_whitebait": "成群在水面附近活动，反应靈敏",
+  "best_whitebait": "近岸淺水 · 清晨 · 晴",
+  "hab_gudgeon": "小型底栖鱼，愛在沙石底啄食",
+  "best_gudgeon": "淺灘沙底 · 白天 · 多雲",
+  "hab_loach": "鑽泥高手，雨天格外活躍",
+  "best_loach": "泥底淺灘 · 雨天 · 黃昏",
+  "hab_catfish": "夜行性，靠鬍鬚探食，力氣驚人",
+  "best_catfish": "深潭石缝 · 夜晚 · 小雨",
+  "hab_bream": "体側扁，愛在緩流中層巡遊",
+  "best_bream": "緩流河灣 · 上午 · 多雲",
+  "hab_perch": "凶猛小獵手，愛追小鱼小蝦",
+  "best_perch": "橋墩/石堆旁 · 清晨 · 晴",
+  "hab_yellowhead": "底栖夜行，背鳍有硬刺，小心扎手",
+  "best_yellowhead": "石缝泥底 · 夜晚 · 雨天",
+  "hab_mandarin": "伏擊型獵手，藏在石缝等小鱼經過",
+  "best_mandarin": "深水石堆 · 黃昏 · 多雲",
+  "hab_snakehead": "凶猛耐低氧，能短暂離水呼吸",
+  "best_snakehead": "水草密处 · 清晨 · 小雨",
+  "hab_turtle": "浍河老壽星，极難一見，咬钩沉穩有力",
+  "best_turtle": "深潭静水 · 黃昏 · 雨後"
+ },
+ "en": {
+  "dex": "Fish Dex",
+  "dexProgress": "Collected {n}/{total}",
+  "dexUnknown": "???",
+  "dexHint": "Fish the Hui River to light up the dex. Collect all 14 for the title \"Hui River Fisher King\". Guests keep a local dex; accounts save to the cloud.",
+  "dexHabit": "Habits",
+  "dexBest": "Best",
+  "dexPrice": "Sells for {n} coins",
+  "dexRecord": "Record {kg} · {cm} cm",
+  "dexCount": "Caught ×{n}",
+  "dexFirst": "First {date}",
+  "dexNotYet": "Not caught yet",
+  "fishking": "Hui River Fisher King",
+  "fishkingGot": "Dex complete! Title earned: \"Hui River Fisher King\" 🎣",
+  "perfect": "Perfect hook!",
+  "hooked": "Hooked! Hold F to reel; release when it surges (red)!",
+  "struggleHold": "Hold F / hold the button to reel",
+  "struggleSurge": "It is surging — release!",
+  "struggleProgress": "Reel progress",
+  "struggleTension": "Line tension",
+  "junkWeed": "Just a clump of weed… the fish are laughing",
+  "junkShoe": "An old shoe. Whose is it?",
+  "struggleEscape": "The line snapped — it got away…",
+  "struggleTimeout": "Too long a fight — the hook slipped…",
+  "catchWeight": "Weight",
+  "catchLength": "Length",
+  "catchRarity": "Rarity",
+  "catchRecord": "★ New record!",
+  "catchNew": "New dex entry!",
+  "catchClose": "Keep it",
+  "legendaryAnnounce": "🎣 Legendary! {name} caught a legendary {fish} ({kg}) in the Hui River!",
+  "fishkingAnnounce": "👑 {name} completed the Fish Dex and earned \"Hui River Fisher King\"!",
+  "gmResetDex": "Reset dex",
+  "dexGuestLocal": "Guest dex (local)",
+  "castHint2": "Press F the instant the float sinks — faster is perfect",
+  "hab_crucian": "Hardy and cold-tolerant; feeds along weed beds",
+  "best_crucian": "Weedy bays · dawn/dusk · cloudy",
+  "hab_carp": "Bottom feeder with real pulling power",
+  "best_carp": "Deep slow water · dawn · light rain",
+  "hab_grass": "Eats water plants; fast and grows big",
+  "best_grass": "Weedy stretches · morning · sunny",
+  "hab_silver": "Filter-feeds near the surface",
+  "best_silver": "Open water · morning · sunny",
+  "hab_whitebait": "Schools near the surface, quick to spook",
+  "best_whitebait": "Shallow banks · dawn · sunny",
+  "hab_gudgeon": "Tiny bottom fish pecking at sand and gravel",
+  "best_gudgeon": "Sandy shallows · daytime · cloudy",
+  "hab_loach": "Burrows in mud; lively in the rain",
+  "best_loach": "Muddy shallows · rain · dusk",
+  "hab_catfish": "Nocturnal, whiskered, surprisingly strong",
+  "best_catfish": "Deep pools and rocks · night · light rain",
+  "hab_bream": "Deep-bodied cruiser of slow mid-water",
+  "best_bream": "Slow bays · morning · cloudy",
+  "hab_perch": "Bold little hunter chasing fry and shrimp",
+  "best_perch": "Bridge piles and rocks · dawn · sunny",
+  "hab_yellowhead": "Bottom-dwelling night feeder; mind the fin spines",
+  "best_yellowhead": "Rocky mud bottom · night · rain",
+  "hab_mandarin": "Ambush hunter hiding among rocks",
+  "best_mandarin": "Deep rocky water · dusk · cloudy",
+  "hab_snakehead": "Fierce, tolerates low oxygen, can breathe air briefly",
+  "best_snakehead": "Thick weeds · dawn · light rain",
+  "hab_turtle": "The old sage of the Hui River; rarely seen, pulls steady and strong",
+  "best_turtle": "Deep quiet pools · dusk · after rain"
+ },
+ "ja": {
+  "dex": "魚図鑑",
+  "dexProgress": "収集 {n}/{total}",
+  "dexUnknown": "???",
+  "dexHint": "澮河で釣ると図鑑が点灯します。14種集めると称号「澮河の釣り王」。ゲストはローカル保存、アカウントはクラウド保存。",
+  "dexHabit": "習性",
+  "dexBest": "ベスト",
+  "dexPrice": "買取 {n} 豆コイン",
+  "dexRecord": "記録 {kg} · {cm} cm",
+  "dexCount": "釣獲 {n} 回",
+  "dexFirst": "初回 {date}",
+  "dexNotYet": "未釣獲",
+  "fishking": "澮河の釣り王",
+  "fishkingGot": "図鑑完成！称号「澮河の釣り王」を獲得 🎣",
+  "perfect": "完璧な合わせ！",
+  "hooked": "かかった！F長押しで巻き、暴れたら（赤）離せ！",
+  "struggleHold": "F長押し / ボタン長押しで巻く",
+  "struggleSurge": "暴れている——離せ！",
+  "struggleProgress": "巻き上げ進捗",
+  "struggleTension": "糸の張力",
+  "junkWeed": "水草の塊だった…魚が笑っている",
+  "junkShoe": "古い靴。誰の？",
+  "struggleEscape": "糸が切れた。逃げられた…",
+  "struggleTimeout": "長引いて針が外れた…",
+  "catchWeight": "重さ",
+  "catchLength": "長さ",
+  "catchRarity": "レア度",
+  "catchRecord": "★ 新記録！",
+  "catchNew": "図鑑に新規登録！",
+  "catchClose": "受け取る",
+  "legendaryAnnounce": "🎣 伝説！{name} が澮河で伝説の{fish}（{kg}）を釣った！",
+  "fishkingAnnounce": "👑 {name} が魚図鑑を完成し「澮河の釣り王」になった！",
+  "gmResetDex": "図鑑初期化",
+  "dexGuestLocal": "ゲスト図鑑（ローカル）",
+  "castHint2": "浮きが沈んだ瞬間にF。速いほど完璧",
+  "hab_crucian": "寒さと低酸素に強く、水草のそばで餌を探す",
+  "best_crucian": "水草のある湾 · 朝夕 · 曇り",
+  "hab_carp": "底生の雑食性で引きが強い",
+  "best_carp": "深い緩流 · 早朝 · 小雨",
+  "hab_grass": "水草を食べ、速く大きく育つ",
+  "best_grass": "水草の多い区間 · 午前 · 晴れ",
+  "hab_silver": "プランクトンを濾し取り、中上層を泳ぐ",
+  "best_silver": "開けた水面 · 午前 · 晴れ",
+  "hab_whitebait": "水面近くを群れで泳ぎ、反応が速い",
+  "best_whitebait": "岸辺の浅瀬 · 早朝 · 晴れ",
+  "hab_gudgeon": "砂礫の底をつつく小型の底生魚",
+  "best_gudgeon": "浅瀬の砂底 · 昼 · 曇り",
+  "hab_loach": "泥に潜る名人で、雨の日に活発",
+  "best_loach": "泥底の浅瀬 · 雨 · 夕方",
+  "hab_catfish": "夜行性でひげで餌を探し、力が強い",
+  "best_catfish": "深い淵と岩場 · 夜 · 小雨",
+  "hab_bream": "体高があり、緩流の中層を巡る",
+  "best_bream": "緩やかな湾 · 午前 · 曇り",
+  "hab_perch": "小魚やエビを追う勇敢な小ハンター",
+  "best_perch": "橋脚や岩のそば · 早朝 · 晴れ",
+  "hab_yellowhead": "底生で夜行性。背びれの棘に注意",
+  "best_yellowhead": "岩と泥の底 · 夜 · 雨",
+  "hab_mandarin": "岩陰で小魚を待ち伏せする",
+  "best_mandarin": "深い岩場 · 夕方 · 曇り",
+  "hab_snakehead": "凶暴で低酸素に強く、短時間空気呼吸もできる",
+  "best_snakehead": "水草の密な場所 · 早朝 · 小雨",
+  "hab_turtle": "澮河の長老。めったに見られず、引きは重く安定",
+  "best_turtle": "深く静かな淵 · 夕方 · 雨上がり"
+ }
+};
+function fishT(key){ const d=FISH_I18N[lang]||FISH_I18N['zh-CN'];
+  return d[key]||FISH_I18N['zh-CN'][key]||key; }
+const BUILD_VERSION='2026-12-24.6'; // 版本标识：登录页/HUD 显示，排查缓存旧版
 const DEFAULT_SERVER='wss://1-94-255-126.sslip.io';
 // 默认联机：无 ?server= 也连默认服务器（旧版无参数=单机，互相看不见的根因）；
 // ?server= 覆盖，?solo=1 才单机
@@ -1213,12 +1519,29 @@ function pointInPoly(x,z,poly){
 const tileId=(x,z)=>Math.floor(x/512)+','+Math.floor(z/512); // 512m分块（规范）
 
 /* ============ 背包（正式物资结构，四期交易行复用） ============ */
-// 二期鱼种（浍河/黄河常见鱼，权重与服务端 FISH_SPECIES 一致）与矿石种类
+/* 钓鱼图鉴 14 种北方淡水鱼（权重/价格/重量长度范围与服务端 FISH_SPECIES 一致） */
 const FISH_SPECIES=[
-  {id:'crucian',weight:30,rarity:'common'},{id:'carp',weight:25,rarity:'common'},
-  {id:'grass',weight:16,rarity:'common'},{id:'silver',weight:14,rarity:'common'},
-  {id:'catfish',weight:9,rarity:'uncommon'},{id:'yellowhead',weight:4,rarity:'rare'},
-  {id:'mandarin',weight:2,rarity:'epic'}];
+  {id:'crucian',rarity:'common',weight:26,price:5,kg:[0.10,0.80],cm:[12,28],icon:'🐟'},
+  {id:'carp',rarity:'common',weight:22,price:6,kg:[0.30,4.00],cm:[20,60],icon:'🐠'},
+  {id:'grass',rarity:'common',weight:14,price:7,kg:[0.50,6.00],cm:[25,75],icon:'🐟'},
+  {id:'silver',rarity:'common',weight:12,price:7,kg:[0.40,5.00],cm:[25,70],icon:'🐠'},
+  {id:'whitebait',rarity:'common',weight:10,price:3,kg:[0.01,0.08],cm:[6,14],icon:'🐟'},
+  {id:'gudgeon',rarity:'common',weight:8,price:3,kg:[0.01,0.06],cm:[5,11],icon:'🐟'},
+  {id:'loach',rarity:'common',weight:7,price:4,kg:[0.02,0.15],cm:[8,20],icon:'🪱'},
+  {id:'catfish',rarity:'uncommon',weight:7,price:12,kg:[0.30,5.00],cm:[25,80],icon:'🐡'},
+  {id:'bream',rarity:'uncommon',weight:6,price:10,kg:[0.20,2.00],cm:[18,45],icon:'🐠'},
+  {id:'perch',rarity:'uncommon',weight:5,price:16,kg:[0.15,1.50],cm:[15,40],icon:'🐟'},
+  {id:'yellowhead',rarity:'rare',weight:3,price:20,kg:[0.10,0.80],cm:[15,35],icon:'🐡'},
+  {id:'mandarin',rarity:'rare',weight:1.6,price:40,kg:[0.30,2.50],cm:[20,50],icon:'🐠'},
+  {id:'snakehead',rarity:'rare',weight:1.2,price:30,kg:[0.40,4.00],cm:[25,70],icon:'🐟'},
+  {id:'turtle',rarity:'legendary',weight:0.15,price:120,kg:[0.50,5.00],cm:[15,40],icon:'🐢'}];
+const FISH_BY_ID=new Map(FISH_SPECIES.map(f=>[f.id,f]));
+const FISH_WINDOW_MS=1800,FISH_PERFECT_MS=550; // 与服务端一致
+const FISH_STRUGGLE={common:{needMs:1400,tensionRate:0.55},
+  uncommon:{needMs:2200,tensionRate:0.70},rare:{needMs:3200,tensionRate:0.85},
+  legendary:{needMs:4500,tensionRate:1.00},junk:{needMs:700,tensionRate:0}};
+function fmtKg(kg){ return kg<0.1?Math.round(kg*1000)+' g'
+  :(Math.round(kg*100)/100)+' kg'; }
 const ORE_KINDS=['stone','iron','copper'];
 const inventory = { items:{ wood:{item_id:'wood',name:'木材',count:0} },
   fish:{}, ores:{}, coins:100, tools:{stone_axe:0,stone_pick:0} }; // 豆币：单机本地钱包（初始100），联机账号以服务端为准；tools=耐久0~100
@@ -1335,13 +1658,58 @@ function updateHudCounts(){
   try{ updateOwnToolMeshes(); }catch(e){ /* 玩家模型未建时跳过 */ }
 }
 function addItem(id,n){ inventory.items[id].count+=n; updateHudCounts(); }
-function rollFishLocal(){ // 单机判定用，权重同服务端
-  const total=FISH_SPECIES.reduce((a,f)=>a+f.weight,0);
-  let r=Math.random()*total;
-  for(const f of FISH_SPECIES){ r-=f.weight; if(r<=0) return f.id; }
-  return 'crucian';
+function rollFishLocal(perfect){ // 单机判定，规则同服务端 rollFishCatch
+  if(Math.random()<(perfect?0.03:0.08))
+    return {kind:'junk',junk:Math.random()<0.5?'weed':'shoe',rarity:'junk',kg:0,cm:0};
+  const boost={common:0.75,uncommon:1.6,rare:2.4,legendary:3};
+  const w=f=>f.weight*(perfect?boost[f.rarity]:1);
+  const total=FISH_SPECIES.reduce((a,f)=>a+w(f),0);
+  let r=Math.random()*total,sp=FISH_SPECIES[0];
+  for(const f of FISH_SPECIES){ r-=w(f); if(r<=0){ sp=f; break; } }
+  let t=Math.pow(Math.random(),2.1);
+  if(perfect) t=Math.min(1,t*1.15+0.05);
+  const kg=Math.round((sp.kg[0]+(sp.kg[1]-sp.kg[0])*t)*100)/100;
+  const cm=Math.round((sp.cm[0]+(sp.cm[1]-sp.cm[0])*(0.25+0.75*Math.sqrt(t)))
+    *(0.95+Math.random()*0.1));
+  return {kind:'fish',species:sp.id,rarity:sp.rarity,kg,cm};
 }
-// 钓鱼进行中状态：{spot,phase:'casting'|'waiting'|'bite',biteAt,windowEnd,ackTimer}
+/* 钓鱼图鉴状态：账号以服务端为准（FishDex.server），访客/单机本地存档。
+   entries:{sp:{count,bestKg,bestCm,firstAt,lastAt}}，集齐得称号 fishking。 */
+const FishDex={server:null,local:null};
+function fishDexFresh(){ return {entries:{},title:null,completedAt:null}; }
+function fishDexEnsureLocal(){
+  if(!FishDex.local) FishDex.local=fishDexFresh();
+  const d=FishDex.local;
+  if(!d.entries||typeof d.entries!=='object') d.entries={};
+  for(const k of Object.keys(d.entries))
+    if(!FISH_BY_ID.has(k)||!d.entries[k]||!(d.entries[k].count>0)) delete d.entries[k];
+  if(Object.keys(d.entries).length>=FISH_SPECIES.length){
+    if(d.title!=='fishking'){ d.title='fishking';
+      if(!d.completedAt) d.completedAt=Date.now(); }
+  }else{ d.title=null; d.completedAt=null; }
+  return d;
+}
+function fishDexState(){ // 联机账号用服务端；访客/单机本地
+  if(typeof Net!=='undefined'&&Net.connected&&typeof Social!=='undefined'&&Social.account)
+    return FishDex.server||fishDexFresh();
+  return fishDexEnsureLocal();
+}
+function fishDexCount(){ return Object.keys(fishDexState().entries||{}).length; }
+function fishDexRecordLocal(c){ // 访客/单机记账，返回 {record,newSpecies,titleNew,entry}
+  const d=fishDexEnsureLocal(), now=Date.now();
+  const hadTitle=d.title==='fishking';
+  let e=d.entries[c.species]; const newSpecies=!e;
+  if(!e) e=d.entries[c.species]={count:0,bestKg:0,bestCm:0,firstAt:now,lastAt:now};
+  const record=c.kg>e.bestKg;
+  e.count+=1; e.lastAt=now;
+  if(c.kg>e.bestKg) e.bestKg=c.kg;
+  if(c.cm>e.bestCm) e.bestCm=c.cm;
+  fishDexEnsureLocal();
+  return {record,newSpecies,entry:{...e},
+    titleNew:!hadTitle&&d.title==='fishking'};
+}
+// 钓鱼进行中：{spot,phase:'casting'|'waiting'|'bite'|'struggle',biteAt,windowEnd,
+//   perfect,holding,progress,tension,surge,catch(单机),ackTimer}
 let fishing=null;
 
 /* ============ 音乐与音效（WebAudio 原创合成） ============
@@ -1404,7 +1772,11 @@ const Sound={
   treeFall(){ this.noise(0.9,{vol:0.3,freq:1600,slideTo:180}); this.tone(90,0.7,{type:'triangle',vol:0.2,at:0.45,slideTo:45}); },
   cast(){ this.noise(0.35,{vol:0.14,freq:600,type:'bandpass',q:2,slideTo:2400});
     this.tone(420,0.18,{type:'sine',vol:0.1,at:0.32,slideTo:180}); },
-  bite(){ this.tone(1175,0.09,{type:'sine',vol:0.18}); this.tone(1568,0.12,{type:'sine',vol:0.18,at:0.1}); },
+  bite(){ this.tone(1175,0.09,{type:'sine',vol:0.18}); this.tone(1568,0.12,{type:'sine',vol:0.18,at:0.1});
+    this.noise(0.18,{vol:0.16,freq:900,type:'bandpass',q:1.5,slideTo:300}); }, // 浮漂下沉水花
+  splash(){ this.noise(0.28,{vol:0.2,freq:700,type:'bandpass',q:1.2,slideTo:2200});
+    this.tone(330,0.16,{type:'sine',vol:0.1,at:0.05,slideTo:660}); }, // 抛竿落水/上鱼水花
+  struggle(){ this.noise(0.22,{vol:0.14,freq:500,type:'bandpass',q:2,slideTo:1400}); },
   reel(){ [659,784,988,1319].forEach((f,i)=>this.tone(f,0.22,{type:'triangle',vol:0.14,at:i*0.08})); },
   escape(){ this.tone(520,0.3,{type:'sine',vol:0.12,slideTo:260}); },
   mine(){ this.noise(0.06,{vol:0.25,freq:2600,type:'highpass'});
@@ -3158,6 +3530,15 @@ function makeAvatar(bodyColor,capColor){
   const pick=makeToolMesh('stone_pick');
   pick.position.set(0,-0.62,0.1); pick.rotation.z=0.35; armL.add(pick);
   g.userData.toolMeshes={stone_axe:axe,stone_pick:pick};
+  // 钓鱼竿（钓鱼时显示，挂右手随挥臂动）
+  const rod=new THREE.Group();
+  const rodPole=new THREE.Mesh(new THREE.CylinderGeometry(0.018,0.03,2.6,6),
+    mat(0x6b4423)); rodPole.position.y=1.1; rod.add(rodPole);
+  const rodReel=new THREE.Mesh(new THREE.CylinderGeometry(0.09,0.09,0.06,10),
+    mat(0x3a7bd5)); rodReel.rotation.z=Math.PI/2; rodReel.position.y=0.05;
+  rod.add(rodReel);
+  rod.position.set(0,-0.62,0.12); rod.rotation.x=1.05; rod.visible=false;
+  armR.add(rod); g.userData.rod=rod;
   g.userData.parts={body,head,cap,brim,legL,legR,armL,armR,
     base:{bodyY:1.02,headY:1.72,capY:1.95,brimY:1.9}};
   g.userData.anim=createAnimState();
@@ -3172,18 +3553,24 @@ function isTeammateRemote(r){
     (r.username&&m.username===r.username)||
     (r.uid!==null&&r.uid!==undefined&&m.uid!==null&&m.uid!==undefined&&m.uid===r.uid));
 }
-function titleTextOf(title){ // 心愿称号文案（wt 在心愿模块定义，守卫未就绪）
-  return title==='ferryman'&&typeof wt==='function'?wt('wishTitle'):''; }
+function titleTextOf(title){ // 称号文案：送行人/浍河渔王，可并存（数组）
+  const arr=Array.isArray(title)?title:(title?[title]:[]);
+  return arr.map(t=>t==='ferryman'&&typeof wt==='function'?wt('wishTitle')
+    :t==='fishking'?fishT('fishking'):'').filter(Boolean).join(' · '); }
+function myTitles(){ const out=[];
+  if(typeof myTitle==='function'&&myTitle()) out.push(myTitle());
+  try{ if(fishDexState().title==='fishking') out.push('fishking'); }catch(e){}
+  return out; }
 function refreshRemoteNameplate(r){
   if(!r||!r.mesh) return;
   setNameplate(r.mesh,r.name||I18N[lang].guest,
     {uid:(r.uid===undefined?null:r.uid),teammate:isTeammateRemote(r),
-     titleText:titleTextOf(r.title)});
+     titleText:titleTextOf(r.titles&&r.titles.length?r.titles:r.title)});
 }
 function refreshSelfNameplate(){
   if(!started||!showMyName){ setNameplate(player,null); return; }
   setNameplate(player,playerName,{uid:myUid(),self:true,
-    titleText:titleTextOf(typeof myTitle==='function'?myTitle():null)});
+    titleText:titleTextOf(myTitles())});
 }
 function refreshAllNameplates(){
   refreshSelfNameplate();
@@ -4093,6 +4480,7 @@ function updateNetHud(){
         applyLandSnapshot(msg.land); // 五期地块/建筑快照
         applyQuestSnapshot(msg); // 六期 NPC/任务快照
         applyWishSnapshot(msg); // 心愿v1 快照
+        FishDex.server=msg.fishDex||null; refreshFishDexUi(); renderMyId(); refreshSelfNameplate();
         applyEnvSnapshot(msg.env,false); // 七期昼夜/天气快照
         toast(I18N[lang].netOnline.replace('{n}',Net.onlineCount||(Net.remotes.size+1)));
         updateNetHud(); saveGame();
@@ -4153,23 +4541,71 @@ function updateNetHud(){
           clearTimeout(fishing.ackTimer); }
         break;
       case 'fish_bite':
-        if(fishing){ fishing.phase='bite';
-          fishing.windowEnd=Date.now()+(msg.window_ms||1500);
-          toast(I18N[lang].bite); Sound.bite(); }
+        if(fishing){ fishing.phase='bite'; fishing.biteAt=Date.now();
+          fishing.windowEnd=Date.now()+(msg.window_ms||FISH_WINDOW_MS);
+          toast(I18N[lang].bite); Sound.bite();
+          if(navigator.vibrate) navigator.vibrate([70,40,70]);
+          spawnRipple(fishing.spot.x,fishing.spot.z,true); updateFishHud(); }
         break;
+      case 'fish_hooked':
+        if(fishing){ fishing.phase='struggle'; fishing.perfect=!!msg.perfect;
+          fishing.progress=0; fishing.tension=0; fishing.surge=false;
+          fishing.holding=false;
+          if(msg.perfect) toast('★ '+fishT('perfect'));
+          toast(fishT('hooked')); Sound.struggle();
+          if(navigator.vibrate) navigator.vibrate(60);
+          spawnRipple(fishing.spot.x,fishing.spot.z,true); updateFishHud(); }
+        break;
+      case 'fish_struggle':
+        if(fishing&&fishing.phase==='struggle'){
+          fishing.progress=msg.progress||0; fishing.tension=msg.tension||0;
+          const wasSurge=fishing.surge; fishing.surge=!!msg.surge;
+          if(fishing.surge&&!wasSurge&&navigator.vibrate) navigator.vibrate(35);
+          updateFishHud(); }
+        break;
+      case 'fish_dex_state':
+        FishDex.server=msg.fishDex||null; refreshFishDexUi();
+        renderMyId(); refreshSelfNameplate(); break;
       case 'fish_result':{
-        const wasFishing=!!fishing; fishing=null;
-        if(msg.caught) Sound.reel(); else if(wasFishing) Sound.escape();
-        if(msg.caught) toast(I18N[lang].caughtFish.replace('{fish}',I18N[lang]['sp_'+msg.species]||msg.species));
-        else if(wasFishing) toast(msg.reason==='too_early'?I18N[lang].fishEarly:I18N[lang].fishEscaped);
+        const wasFishing=!!fishing; const spot=fishing?fishing.spot:null;
+        endFishing();
+        if(msg.fishDex) FishDex.server=msg.fishDex;
+        else if(msg.caught&&msg.species&&!(Net.connected&&Social.account)){
+          // 访客联机：图鉴本地记账（服务端回传 entry 仅作参考，本地累计）
+          const dexRes=fishDexRecordLocal(
+            {species:msg.species,kg:msg.kg,cm:msg.cm});
+          msg.record=dexRes.record; msg.newSpecies=dexRes.newSpecies;
+          msg.titleNew=dexRes.titleNew;
+          msg.dexCount=fishDexCount(); msg.dexTotal=FISH_SPECIES.length;
+          saveGame();
+        }
+        if(msg.caught){ Sound.reel(); Sound.splash();
+          if(spot) spawnRipple(spot.x,spot.z,true);
+          showCatchCard(msg);
+          if(msg.titleNew){ toast(fishT('fishkingGot'));
+            renderMyId(); refreshSelfNameplate(); }
+        }else if(msg.junk){ Sound.escape(); showCatchCard(msg); }
+        else if(wasFishing){ Sound.escape();
+          toast(msg.reason==='too_early'?I18N[lang].fishEarly
+            :msg.reason==='struggle_escape'?fishT('struggleEscape')
+            :msg.reason==='struggle_timeout'?fishT('struggleTimeout')
+            :I18N[lang].fishEscaped); }
+        refreshFishDexUi();
         break;
       }
       case 'fish_rejected':
-        if(fishing){ clearTimeout(fishing.ackTimer); fishing=null; }
+        if(fishing) endFishing();
         if(msg.id) applyNodeState(msg,true);
         if(msg.reason==='spot_empty') toast(I18N[lang].spotEmpty);
         break;
-      case 'fish_state': break; // 别人抛竿/鱼跑，暂无视觉（鱼点余量走 resource 广播）
+      case 'fish_state':{ // 别人抛竿/咬住/跑鱼：涟漪+鱼竿视觉
+        const n=nodeIndex.get(msg.id);
+        const rp=msg.by?Net.remotes.get(msg.by):null;
+        if(n&&(msg.state==='cast'||msg.state==='hooked'))
+          spawnRipple(n.x,n.z,msg.state==='hooked');
+        if(rp) setRodVisible(rp.mesh,
+          msg.state==='cast'||msg.state==='hooked');
+        break; }
       case 'inventory': applyInventory(msg); break;
       case 'bike': applyBikeState(msg); break;
       case 'bike_rejected': toast(I18N[lang].bikeTaken); break;
@@ -4207,7 +4643,8 @@ function updateNetHud(){
     }
   }
   function fallbackToSolo(failed){
-    if(fishing){ clearTimeout(fishing.ackTimer); fishing=null; }
+    if(fishing) endFishing();
+    FishDex.server=null; refreshFishDexUi();
     if(!Net.connected&&!Net.connecting&&!ws) return; // 已单机，避免重复回退
     const wasOnline=Net.connected;
     Net.connected=false; Net.connecting=false; Net.myId=null; ws=null;
@@ -4399,7 +4836,8 @@ addEventListener('keydown',e=>{
   if(act) keys[act]=true;
   if(act==='run'&&e.code==='ShiftRight') keys.run=true;
   if(e.code==='ShiftRight'&&Settings.keys.run==='ShiftLeft') keys.run=true; // 右Shift副键
-  if(act==='interact') tryInteract();
+  if(act==='interact'){ if(fishing&&fishing.phase==='struggle') setFishHolding(true);
+    else if(!e.repeat) tryInteract(); }
   if(act==='vehicle') tryVehicle();
   if(act==='map'&&started) toggleBigmap();
   if(act==='bag'&&started) toggleBackpack();
@@ -4422,12 +4860,15 @@ addEventListener('keydown',e=>{
 addEventListener('keyup',e=>{
   const act=actionForCode(e.code,typeof Land!=='undefined'&&Land.buildOpen);
   if(act) keys[act]=false;
+  if(act==='interact') setFishHolding(false);
   if(e.code==='ShiftRight') keys.run=false;
 });
 let dragging=false,lastMX=0,lastMY=0;
 let pinchStartDist=0,pinchStartCam=P.camDist;
 renderer.domElement.addEventListener('pointerdown',e=>{
   if(e.pointerType==='mouse'){
+    if(started&&fishing&&fishing.phase==='bite') hookFish();
+    else if(started&&fishing&&fishing.phase==='struggle') setFishHolding(true);
     if(started&&!mapOpen&&document.pointerLockElement!==renderer.domElement){
       const pr=renderer.domElement.requestPointerLock({unadjustedMovement:true});
       if(pr&&pr.catch) pr.catch(()=>{ try{renderer.domElement.requestPointerLock();}catch(_){} });
@@ -4524,7 +4965,7 @@ const joy={x:0,y:0,mag:0,active:false}; // x 右正，y 下正；mag 0~1，>0.85
     joyId=null; joy.active=false; joy.x=joy.y=joy.mag=0; setKnob(0,0); };
   base.addEventListener('pointerup',end); base.addEventListener('pointercancel',end);
   // 按钮各自按 pointerId 跟踪，可与摇杆+视角同时按；采集键按住连发（钓鱼中不连发）
-  const bind=(id,fn,repeat)=>{ const el=$(id); const timers=new Map();
+  const bind=(id,fn,repeat,onRelease)=>{ const el=$(id); const timers=new Map();
     el.addEventListener('pointerdown',e=>{ e.preventDefault(); e.stopPropagation();
       touchDown(TouchPtrs,e.pointerId,'button',e.clientX,e.clientY);
       try{ el.setPointerCapture(e.pointerId); }catch(_){}
@@ -4539,11 +4980,13 @@ const joy={x:0,y:0,mag:0,active:false}; // x 右正，y 下正；mag 0~1，>0.85
       if(![...TouchPtrs.values()].some(v=>v.role==='button'))
         el.classList.remove('held');
       else if(timers.size===0) el.classList.remove('held');
+      if(onRelease) onRelease();
     };
     el.addEventListener('pointerup',release);
     el.addEventListener('pointercancel',release);
   };
-  bind('btnGather',()=>{ if(started) tryInteract(); },true);
+  bind('btnGather',()=>{ if(started) tryInteract(); },true,
+    ()=>setFishHolding(false));
   bind('btnBike',()=>{ if(started) tryVehicle(); });
   bind('btnMap',()=>{ if(started){ Sound.ui(); toggleBigmap(); } });
   bind('btnBag',()=>{ if(started){ Sound.ui(); toggleBackpack(); } });
@@ -4603,7 +5046,8 @@ function nearWorkbench(){
 }
 function tryInteract(){
   if(!started||P.riding||P.busId) return; // 公交上不能采集
-  if(fishing){ reelFish(); return; }
+  if(fishing){ if(fishing.phase==='struggle') setFishHolding(true);
+    else hookFish(); return; }
   const ti=nearestTree(), fish=nearestNode('fish',6), ore=nearestNode('ore',3.4);
   const cands=[];
   const npcNear=nearestNpc(3.6); // 六期：靠近村民按 F 对话
@@ -4624,43 +5068,324 @@ function tryInteract(){
   if(!cands.length) return;
   cands.sort((a,b)=>a.d-b.d); cands[0].fn();
 }
+/* ---- 钓鱼体验：抛竿弧线+落水涟漪、浮漂浮沉、咬钩震动、
+   提竿时机（完美窗口）、挣扎收线（按住收线/挣扎松开）、上鱼卡 ---- */
+const FishFx={bobber:null,line:null,ripples:[],castT:0,castFrom:null};
+function ensureFishFx(){
+  if(FishFx.bobber) return;
+  const g=new THREE.Group();
+  const top=new THREE.Mesh(new THREE.SphereGeometry(0.14,10,8),
+    new THREE.MeshLambertMaterial({color:0xe23b2e})); top.position.y=0.09;
+  const bot=new THREE.Mesh(new THREE.SphereGeometry(0.13,10,8),
+    new THREE.MeshLambertMaterial({color:0xffffff})); bot.position.y=-0.04;
+  const tip=new THREE.Mesh(new THREE.CylinderGeometry(0.02,0.02,0.34,6),
+    new THREE.MeshLambertMaterial({color:0xffd76a})); tip.position.y=0.3;
+  g.add(top,bot,tip); g.visible=false; scene.add(g); FishFx.bobber=g;
+  const geo=new THREE.BufferGeometry().setFromPoints(
+    [new THREE.Vector3(),new THREE.Vector3()]);
+  FishFx.line=new THREE.Line(geo,new THREE.LineBasicMaterial(
+    {color:0xffffff,transparent:true,opacity:0.75}));
+  FishFx.line.visible=false; scene.add(FishFx.line);
+}
+function spawnRipple(x,z,big){
+  ensureFishFx();
+  const m=new THREE.Mesh(new THREE.TorusGeometry(0.5,0.045,8,28),
+    new THREE.MeshBasicMaterial({color:0xd8f2ff,transparent:true,opacity:0.9}));
+  m.rotation.x=Math.PI/2; m.position.set(x,0.14,z);
+  scene.add(m);
+  FishFx.ripples.push({m,t:0,max:big?3.2:2});
+}
+function setRodVisible(mesh,on){
+  const rod=mesh&&mesh.userData&&mesh.userData.rod;
+  if(rod) rod.visible=!!on;
+}
+function updateFishHud(){
+  const hud=$('fishHud'); if(!hud) return;
+  if(!fishing||(fishing.phase!=='bite'&&fishing.phase!=='struggle')){
+    hud.style.display='none'; return; }
+  hud.style.display='block';
+  const now=Date.now();
+  $('fishHudTitle').textContent=fishing.phase==='bite'
+    ?'🎣 '+I18N[lang].bite:'🎣 '+fishT('hooked');
+  const timing=fishing.phase==='bite';
+  $('fishTimingBar').style.display=timing?'':'none';
+  $('fishTimingLabel').style.display=timing?'':'none';
+  $('fishProgressBar').style.display=timing?'none':'';
+  $('fishProgressLabel').style.display=timing?'none':'';
+  $('fishTensionBar').style.display=timing?'none':'';
+  $('fishTensionLabel').style.display=timing?'none':'';
+  if(timing){
+    const left=clamp((fishing.windowEnd-now)/FISH_WINDOW_MS,0,1);
+    $('fishTimingFill').style.width=(left*100)+'%';
+    const inPerfect=now-(fishing.biteAt||now)<=FISH_PERFECT_MS;
+    $('fishTimingLabel').textContent=(inPerfect?'★ ':'')+fishT('castHint2');
+  }else{
+    $('fishProgressFill').style.width=(clamp(fishing.progress||0,0,1)*100)+'%';
+    $('fishTensionFill').style.width=(clamp(fishing.tension||0,0,1)*100)+'%';
+    $('fishProgressLabel').textContent=fishT('struggleProgress');
+    $('fishTensionLabel').textContent=fishing.surge
+      ?'🔴 '+fishT('struggleSurge'):fishT('struggleTension')+' · '+fishT('struggleHold');
+    hud.classList.toggle('surge',!!fishing.surge);
+  }
+}
+let catchCardTimer=null;
+function showCatchCard(msg){
+  const card=$('catchCard'); if(!card) return;
+  const t=I18N[lang];
+  if(msg.junk){
+    $('ccIcon').textContent=msg.junk==='shoe'?'👞':'🌿';
+    $('ccName').textContent=fishT(msg.junk==='shoe'?'junkShoe':'junkWeed');
+    $('ccLine').textContent=''; $('ccBadge').textContent='';
+  }else{
+    const sp=FISH_BY_ID.get(msg.species);
+    $('ccIcon').textContent=sp?sp.icon:'🐟';
+    $('ccName').textContent=(msg.perfect?'★ ':'')+(t['sp_'+msg.species]||msg.species);
+    $('ccLine').textContent=fishT('catchWeight')+' '+fmtKg(msg.kg||0)
+      +' · '+fishT('catchLength')+' '+(msg.cm||0)+' cm · '
+      +fishT('catchRarity')+' '+(t['rar_'+msg.rarity]||msg.rarity)
+      +(msg.dexCount?' · '+fishT('dexProgress')
+        .replace('{n}',msg.dexCount).replace('{total}',msg.dexTotal||14):'');
+    $('ccBadge').textContent=[msg.perfect?fishT('perfect'):'',
+      msg.newSpecies?fishT('catchNew'):'',msg.record?fishT('catchRecord'):'',
+      msg.titleNew?fishT('fishkingGot'):''].filter(Boolean).join(' ');
+  }
+  $('ccClose').textContent=fishT('catchClose');
+  card.style.display='block';
+  clearTimeout(catchCardTimer);
+  catchCardTimer=setTimeout(()=>{ card.style.display='none'; },7000);
+}
+try{ $('ccClose').onclick=()=>{ $('catchCard').style.display='none'; Sound.ui(); };
+  $('catchCard').addEventListener('pointerdown',e=>e.stopPropagation());
+}catch(e){}
 function tryCast(spot){
-  if(chopCooldown>0) return;
+  if(chopCooldown>0||fishing) return;
   chopCooldown=0.45;
   P.heading=Math.atan2(spot.x-P.x,spot.z-P.z);
   triggerAvatarAction(player,'fish_cast',0.5);
-  fishing={spot,phase:'casting',biteAt:0,windowEnd:0,ackTimer:null}; Sound.cast();
+  ensureFishFx(); setRodVisible(player,true);
+  fishing={spot,phase:'casting',biteAt:0,windowEnd:0,ackTimer:null,
+    holding:false,progress:0,tension:0,surge:false,perfect:false};
+  FishFx.castT=0;
+  FishFx.castFrom={x:P.x+Math.sin(P.heading)*0.6,z:P.z+Math.cos(P.heading)*0.6};
+  FishFx.bobber.visible=true; FishFx.line.visible=true;
+  Sound.cast();
+  setTimeout(()=>{ if(fishing&&fishing.spot===spot){
+    spawnRipple(spot.x,spot.z,false); Sound.splash(); } },450);
   if(Net.connected){
     Net.send({type:'fish_cast',resource_id:spot.id});
-    // 服务端无响应（旧版服务端不懂钓鱼）则取消，不卡死在抛竿状态
     fishing.ackTimer=setTimeout(()=>{ if(fishing&&fishing.phase==='casting'){
-      fishing=null; toast(I18N[lang].netFail); } },2500);
+      endFishing(); toast(I18N[lang].netFail); } },2500);
   }else{
     fishing.phase='waiting';
-    fishing.biteAt=Date.now()+(1500+Math.random()*4500)*weatherFishFactorClient(Env.weather); // 单机同服务端，雨天更快
+    fishing.biteAt=Date.now()+(1500+Math.random()*4500)
+      *weatherFishFactorClient(Env.weather); // 单机同服务端，雨天更快
   }
 }
-function reelFish(){
-  if(!fishing) return;
+function endFishing(){
+  if(fishing) clearTimeout(fishing.ackTimer);
+  fishing=null; setRodVisible(player,false);
+  if(FishFx.bobber) FishFx.bobber.visible=false;
+  if(FishFx.line) FishFx.line.visible=false;
+  updateFishHud();
+}
+function hookFish(){ // 提竿：咬钩窗口内按 F/点击；太早脱钩、太晚跑鱼
+  if(!fishing||fishing.phase==='struggle') return;
   triggerAvatarAction(player,'fish_reel',0.55);
-  const spot=fishing.spot;
-  if(Net.connected){ Net.send({type:'fish_reel'}); return; } // 等 fish_result
-  const now=Date.now(), phase=fishing.phase, windowEnd=fishing.windowEnd;
-  fishing=null;
-  if(phase!=='bite'){ toast(I18N[lang].fishEarly); Sound.escape(); return; }
-  if(now>windowEnd){ toast(I18N[lang].fishEscaped); Sound.escape(); return; }
-  const species=rollFishLocal();
-  inventory.fish[species]++; updateHudCounts(); renderBackpack();
+  if(Net.connected){ Net.send({type:'fish_hook'}); return; }
+  const now=Date.now();
+  if(fishing.phase!=='bite'||now<fishing.biteAt-200){
+    endFishing(); toast(I18N[lang].fishEarly); Sound.escape(); return; }
+  if(now>fishing.windowEnd+650){
+    endFishing(); toast(I18N[lang].fishEscaped); Sound.escape(); return; }
+  fishing.perfect=now-fishing.biteAt<=FISH_PERFECT_MS;
+  fishing.catch=rollFishLocal(fishing.perfect);
+  startStruggleLocal();
+}
+function startStruggleLocal(){
+  const par=FISH_STRUGGLE[fishing.catch.rarity]||FISH_STRUGGLE.common;
+  const now=Date.now(), surges=[];
+  let t=now+500+Math.random()*600;
+  const every={common:[900,1600],uncommon:[750,1300],rare:[600,1050],
+    legendary:[500,900],junk:[99999,99999]}[fishing.catch.rarity];
+  const dur={common:[350,550],uncommon:[450,700],rare:[550,850],
+    legendary:[650,1000],junk:[0,0]}[fishing.catch.rarity];
+  while(t<now+par.needMs*2.2){
+    const d=dur[0]+Math.random()*Math.max(0,dur[1]-dur[0]);
+    surges.push({start:t,end:t+d});
+    t+=d+every[0]+Math.random()*Math.max(0,every[1]-every[0]);
+  }
+  fishing.phase='struggle'; fishing.progress=0; fishing.tension=0;
+  fishing.surge=false; fishing.holding=false;
+  fishing.struggle={startedAt:now,lastAt:now,needMs:par.needMs,
+    tensionRate:par.tensionRate,surges,timeoutAt:now+par.needMs*2.6+2500};
+  if(fishing.perfect) toast('★ '+fishT('perfect'));
+  toast(fishT('hooked')); Sound.struggle();
+  if(navigator.vibrate) navigator.vibrate(60);
+  spawnRipple(fishing.spot.x,fishing.spot.z,true);
+  updateFishHud();
+}
+function setFishHolding(on){
+  if(!fishing||fishing.phase!=='struggle') return;
+  if(fishing.holding===!!on) return;
+  fishing.holding=!!on;
+  if(Net.connected) Net.send({type:'fish_pull',holding:!!on});
+}
+function finishCatchLocal(){
+  const spot=fishing.spot,c=fishing.catch,perfect=fishing.perfect;
+  endFishing();
+  if(c.kind==='junk'){
+    showCatchCard({junk:c.junk}); Sound.escape(); saveGame(); return;
+  }
+  inventory.fish[c.species]=(inventory.fish[c.species]|0)+1;
   spot.remaining--;
-  if(spot.remaining<=0){ spot.remaining=0; spot.state='gone'; spot.respawn_at=now+FISH_RESPAWN_MS; }
-  updateNodeVisual(spot); saveGame(); Sound.reel();
-  toast(I18N[lang].caughtFish.replace('{fish}',I18N[lang]['sp_'+species]));
+  if(spot.remaining<=0){ spot.remaining=0; spot.state='gone';
+    spot.respawn_at=Date.now()+FISH_RESPAWN_MS; }
+  const dex=fishDexRecordLocal(c);
+  updateNodeVisual(spot); updateHudCounts(); renderBackpack();
+  Sound.reel(); Sound.splash(); spawnRipple(spot.x,spot.z,true);
+  showCatchCard({species:c.species,rarity:c.rarity,kg:c.kg,cm:c.cm,perfect,
+    record:dex.record,newSpecies:dex.newSpecies,titleNew:dex.titleNew,
+    dexCount:fishDexCount(),dexTotal:FISH_SPECIES.length});
+  if(dex.titleNew){ toast(fishT('fishkingGot'));
+    renderMyId(); refreshSelfNameplate(); }
+  refreshFishDexUi(); saveGame();
+}
+function reelFish(){ // 兼容旧调用：钓鱼中按 F = 提竿/按住收线
+  if(!fishing) return;
+  if(fishing.phase==='struggle'){ setFishHolding(true); return; }
+  hookFish();
 }
 function cancelFishing(){
   if(!fishing) return;
-  clearTimeout(fishing.ackTimer); fishing=null;
+  const wasStruggle=fishing.phase==='struggle';
+  endFishing();
   if(Net.connected) Net.send({type:'fish_cancel'});
+  if(wasStruggle) Sound.escape();
 }
+function updateFishing(dt,nowMs){
+  // 涟漪扩散
+  for(let i=FishFx.ripples.length-1;i>=0;i--){
+    const r=FishFx.ripples[i]; r.t+=dt;
+    const k=r.t/1.1;
+    if(k>=1){ scene.remove(r.m); r.m.geometry.dispose(); r.m.material.dispose();
+      FishFx.ripples.splice(i,1); continue; }
+    const sc=0.4+k*r.max; r.m.scale.set(sc,sc,1);
+    r.m.material.opacity=0.9*(1-k);
+  }
+  if(!fishing){ updateFishHud(); return; }
+  const spot=fishing.spot;
+  ensureFishFx();
+  // 浮漂：抛竿弧线→落水浮动→咬钩下沉→挣扎窜动
+  if(FishFx.castT<1){
+    FishFx.castT=Math.min(1,FishFx.castT+dt/0.45);
+    const k=FishFx.castT, f=FishFx.castFrom||{x:P.x,z:P.z};
+    FishFx.bobber.position.set(f.x+(spot.x-f.x)*k,
+      1.2+Math.sin(k*Math.PI)*2.2-(k*k)*1.05,f.z+(spot.z-f.z)*k);
+  }else{
+    const biting=fishing.phase==='bite', struggling=fishing.phase==='struggle';
+    const sink=biting?-0.22+Math.sin(nowMs/70)*0.06
+      :struggling?-0.1+Math.sin(nowMs/90)*0.14
+      :Math.sin(nowMs/380+spot.phase)*0.05;
+    const jx=struggling?Math.sin(nowMs/130)*0.35:0;
+    const jz=struggling?Math.cos(nowMs/160)*0.35:0;
+    FishFx.bobber.position.set(spot.x+jx,0.14+sink,spot.z+jz);
+    if(struggling&&Math.random()<dt*2.2) spawnRipple(spot.x,spot.z,false);
+  }
+  FishFx.bobber.visible=true;
+  const hand=new THREE.Vector3(P.x+Math.sin(P.heading)*0.75,
+    1.55+groundHeightAt(P.x,P.z),P.z+Math.cos(P.heading)*0.75);
+  const pos=FishFx.line.geometry.attributes.position;
+  pos.setXYZ(0,hand.x,hand.y,hand.z);
+  pos.setXYZ(1,FishFx.bobber.position.x,FishFx.bobber.position.y+0.25,
+    FishFx.bobber.position.z);
+  pos.needsUpdate=true; FishFx.line.visible=true;
+  // 单机咬钩/窗口/挣扎模拟（联机以服务端消息为准）
+  if(!Net.connected){
+    if(fishing.phase==='waiting'&&nowMs>=fishing.biteAt){
+      fishing.phase='bite'; fishing.windowEnd=nowMs+FISH_WINDOW_MS;
+      toast(I18N[lang].bite); Sound.bite();
+      if(navigator.vibrate) navigator.vibrate([70,40,70]);
+      spawnRipple(spot.x,spot.z,true);
+    }else if(fishing.phase==='bite'&&nowMs>fishing.windowEnd+650){
+      endFishing(); toast(I18N[lang].fishEscaped); Sound.escape();
+    }else if(fishing.phase==='struggle'){
+      const st=fishing.struggle;
+      const sdt=Math.min(0.05,Math.max(0,(nowMs-st.lastAt)/1000));
+      st.lastAt=nowMs;
+      fishing.surge=st.surges.some(w=>nowMs>=w.start&&nowMs<=w.end);
+      if(fishing.holding){
+        fishing.progress+=sdt*1000/st.needMs*(fishing.surge?0.35:1);
+        fishing.tension+=sdt*(fishing.surge?st.tensionRate:-0.25);
+      }else{
+        fishing.tension-=sdt*0.55;
+        fishing.progress=Math.max(0,fishing.progress-sdt*0.015);
+      }
+      fishing.tension=clamp(fishing.tension,0,1.15);
+      if(fishing.tension>=1){ endFishing();
+        toast(fishT('struggleEscape')); Sound.escape(); }
+      else if(fishing.progress>=1) finishCatchLocal();
+      else if(nowMs>st.timeoutAt){ endFishing();
+        toast(fishT('struggleTimeout')); Sound.escape(); }
+    }
+  }else if(fishing.phase==='bite'&&nowMs>fishing.windowEnd+900){
+    endFishing(); toast(I18N[lang].fishEscaped); // 服务端结果未到也释放
+  }
+  updateFishHud();
+}
+/* ---- 图鉴面板（任务面板页签） ---- */
+function renderFishDex(){
+  const list=$('dexList'); if(!list) return;
+  const t=I18N[lang], dex=fishDexState(), entries=dex.entries||{};
+  list.innerHTML='';
+  const head=document.createElement('div'); head.className='qDesc';
+  const guestLocal=!(Net.connected&&Social.account);
+  head.textContent=fishT('dexProgress').replace('{n}',Object.keys(entries).length)
+    .replace('{total}',FISH_SPECIES.length)
+    +(dex.title==='fishking'?' · 👑 '+fishT('fishking'):'')
+    +(guestLocal?' · '+fishT('dexGuestLocal'):'')+'\n'+fishT('dexHint');
+  head.style.whiteSpace='pre-line'; list.appendChild(head);
+  const grid=document.createElement('div'); grid.className='dexGrid';
+  for(const sp of FISH_SPECIES){
+    const e=entries[sp.id];
+    const card=document.createElement('div');
+    card.className='dexCard'+(e?'':' locked');
+    const icon=document.createElement('div'); icon.className='dexIcon';
+    icon.textContent=e?sp.icon:'🐟';
+    if(!e) icon.style.filter='brightness(0) opacity(.55)'; // 剪影
+    card.appendChild(icon);
+    const name=document.createElement('div'); name.className='dexName';
+    name.textContent=e?t['sp_'+sp.id]:fishT('dexUnknown');
+    const rar=document.createElement('span');
+    rar.className='rar-'+sp.rarity;
+    rar.textContent=' · '+(t['rar_'+sp.rarity]||sp.rarity);
+    name.appendChild(rar); card.appendChild(name);
+    const meta=document.createElement('div'); meta.className='dexMeta';
+    meta.textContent=e
+      ? fishT('hab_'+sp.id)+'\n'+fishT('dexBest')+'：'+fishT('best_'+sp.id)
+        +'\n'+fishT('dexPrice').replace('{n}',sp.price)
+        +' · '+fishT('dexRecord').replace('{kg}',fmtKg(e.bestKg||0))
+          .replace('{cm}',e.bestCm||0)
+        +'\n'+fishT('dexCount').replace('{n}',e.count||0)
+        +(e.firstAt?' · '+fishT('dexFirst').replace('{date}',
+          new Date(e.firstAt).toLocaleDateString()):'')
+      : fishT('dexNotYet')+'\n'+fishT('dexBest')+'：'+fishT('best_'+sp.id);
+    meta.style.whiteSpace='pre-line'; card.appendChild(meta);
+    grid.appendChild(card);
+  }
+  list.appendChild(grid);
+}
+function refreshFishDexUi(){
+  const tab=$('tabDex'); if(tab) tab.textContent='🎣 '+fishT('dex')
+    +' '+fishDexCount()+'/'+FISH_SPECIES.length;
+  if(typeof Wish!=='undefined'&&Wish.tab==='dex') renderFishDex();
+}
+try{ $('fishHud').addEventListener('pointerdown',e=>{
+    e.preventDefault(); e.stopPropagation();
+    if(fishing&&fishing.phase==='bite') hookFish();
+    else setFishHolding(true); });
+  addEventListener('pointerup',()=>setFishHolding(false));
+  addEventListener('pointercancel',()=>setFishHolding(false));
+}catch(e){}
 function wearOwnTool(kind){ // 单机耐久扣减（联机以服务端 inventory 为准）
   if(wearToolState(inventory.tools,kind))
     toast(I18N[lang].toolBroke.replace('{tool}',I18N[lang]['tool_'+kind]));
@@ -4872,7 +5597,7 @@ function renderBackpack(){
       (dur>0?t.durability.replace('{n}',dur):t.toolNone)+'</b></div>';
   }
   for(const f of FISH_SPECIES)
-    row('🐟',t['sp_'+f.id],inventory.fish[f.id]|0,t['rar_'+f.rarity]);
+    row(f.icon,t['sp_'+f.id],inventory.fish[f.id]|0,t['rar_'+f.rarity]);
   for(const k of ORE_KINDS)
     row(k==='stone'?'🪨':k==='iron'?'⛏':'🟢',t['ore_'+k],inventory.ores[k]|0);
   try{ // 房屋模型包（名称/建筑数/打包时间）
@@ -5217,8 +5942,7 @@ function myIdLabel(){
   return name+' ('+(Net.connected?t.guestTag:t.localTag)+')';
 }
 function renderMyId(){
-  const tt=(typeof myTitle==='function'&&typeof wt==='function'&&myTitle())
-    ?' · '+wt('wishTitle'):'';
+  const tt=titleTextOf(myTitles())?' · '+titleTextOf(myTitles()):'';
   const el=$('myIdText'); if(el) el.textContent='🪪 '+myIdLabel()+tt+' ⧉';
   const hn=$('hudName'); if(hn&&started) hn.textContent=myIdLabel()+tt;
   const c1=$('showMyNameChk'),c2=$('showMyNameChk2');
@@ -5425,9 +6149,11 @@ function openProfileCard(from){ // 世界聊天点名字：资料卡（昵称/ID
   const guest=!from.username&&uid===null&&!isSelf;
   const online=isSelf||!!remote||!!(friend&&friend.online);
   let title=from.titleText||remote&&remote.titleText||null;
-  const rawTitle=from.title||(remote&&remote.title)||(isSelf&&typeof myTitle==='function'?myTitle():null);
-  if(!title&&rawTitle) title=(rawTitle==='ferryman'&&typeof wt==='function')
-    ?wt('wishTitle'):rawTitle;
+  const rawTitles=(from.titles&&from.titles.length?from.titles:null)
+    ||(remote&&remote.titles&&remote.titles.length?remote.titles:null)
+    ||(isSelf?myTitles():null)
+    ||((from.title||(remote&&remote.title))?[from.title||remote.title]:null);
+  if(!title&&rawTitles) title=titleTextOf(rawTitles)||null;
   card.innerHTML='';
   const head=socialEl('h3',(from.name||'?')+(guest?' ('+t.guestTag+')':''));
   const close=actBtn('✕','alt',()=>{ card.style.display='none'; });
@@ -5458,6 +6184,24 @@ function openProfileCard(from){ // 世界聊天点名字：资料卡（昵称/ID
 function appendChat(msg){
   const t=I18N[lang];
   const box=$('chatMsgs');
+  if(msg.system){ // 系统消息（传说鱼/渔王称号，本地四语渲染）
+    const line=socialEl('div');
+    line.style.color='#ffd76a'; line.style.fontWeight='bold';
+    const name=(msg.from&&msg.from.name)||'';
+    line.textContent=msg.event==='legendary_catch'
+      ? fishT('legendaryAnnounce').replace('{name}',name)
+          .replace('{fish}',t['sp_'+msg.species]||msg.species)
+          .replace('{kg}',fmtKg(msg.kg||0))
+      : msg.event==='fishking_title'
+      ? fishT('fishkingAnnounce').replace('{name}',name)
+      : (msg.text||'');
+    box.appendChild(line);
+    while(box.children.length>120) box.removeChild(box.firstChild);
+    box.scrollTop=box.scrollHeight;
+    if(!Social.open) toast(line.textContent.slice(0,60));
+    Sound.bell();
+    return;
+  }
   const chanLabel=msg.channel==='world'?t.chanWorld:msg.channel==='team'?t.chanTeam:t.chanFriend;
   const line=socialEl('div');
   line.appendChild(socialEl('span',`[${chanLabel}] `,'ch'));
@@ -5811,6 +6555,8 @@ $('gmResetQuestsBtn').onclick=()=>{ const u=gmNeedTarget(); if(!u) return;
   Net.send({type:'gm_reset_quests',username:u}); };
 $('gmResetWishesBtn').onclick=()=>{ const u=gmNeedTarget(); if(!u) return;
   Net.send({type:'gm_reset_wishes',username:u}); };
+$('gmResetDexBtn').onclick=()=>{ const u=gmNeedTarget(); if(!u) return;
+  Net.send({type:'gm_reset_fishdex',username:u}); };
 $('gmResetPasswordBtn').onclick=()=>{ // GM 重置密码（选在线/账号用户输入新密码）
   const u=gmTarget();
   if(!u){ toast(ft('gmResetPasswordNeedUser')); return; }
@@ -5878,14 +6624,13 @@ function handleGmMessage(msg){
 /* ============ 四期经济：豆币/收购站/玩家交易/交易行 ============
    豆币只在游戏内循环，不与人民币兑换、不提现、不用真实货币购买。
    联机账号服务端权威记账；单机收购站本地出售；访客经济功能全部受限。 */
-const Economy={open:false,pane:'shop',prices:{wood:3,stone:2,iron:8,copper:10,crucian:5,carp:6,
-    grass:7,silver:7,catfish:12,yellowhead:20,mandarin:40},
+const Economy={open:false,pane:'shop',prices:{wood:3,stone:2,iron:8,copper:10,
+    ...Object.fromEntries(FISH_SPECIES.map(f=>[f.id,f.price]))},
   shop:{x:-8,z:-6,range:12},feeRate:0.05,trade:null,pendingTrade:null,
   listings:[],marketTotal:0,marketPage:0,marketFilter:'',marketMine:false,
   applySnapshot(e){ if(e.prices) this.prices=e.prices; if(e.shop) this.shop=e.shop;
     if(isFinite(e.feeRate)) this.feeRate=e.feeRate; }};
-const ECON_ITEMS=['wood','crucian','carp','grass','silver','catfish','yellowhead','mandarin',
-  'stone','iron','copper'];
+const ECON_ITEMS=['wood',...FISH_SPECIES.map(f=>f.id),'stone','iron','copper'];
 function itemName(item){ const t=I18N[lang];
   return item==='wood'?t.wood:(t['sp_'+item]||t['ore_'+item]||item); }
 function itemOwned(item){ return item==='wood'?inventory.items.wood.count
@@ -7643,7 +8388,8 @@ function toggleQuestPanel(force){
   $('questPanel').style.display=Quest.open?'flex':'none';
   if(Quest.open){ if(document.pointerLockElement) document.exitPointerLock();
     Sound.ui(); renderQuestPanel();
-    if(typeof Wish!=='undefined'&&Wish.tab==='wishes') renderWishBook(); }
+    if(typeof Wish!=='undefined'&&Wish.tab==='wishes') renderWishBook();
+    if(typeof Wish!=='undefined'&&Wish.tab==='dex') renderFishDex(); }
 }
 function questRowEl(def){
   const st=questState();
@@ -8265,22 +9011,29 @@ function setQuestTab(tab){
   Wish.tab=tab;
   $('tabQuests').classList.toggle('on',tab==='quests');
   $('tabWishes').classList.toggle('on',tab==='wishes');
+  $('tabDex').classList.toggle('on',tab==='dex');
   $('questList').style.display=tab==='quests'?'':'none';
   $('wishList').style.display=tab==='wishes'?'':'none';
+  $('dexList').style.display=tab==='dex'?'':'none';
   $('t-questTitle').textContent=tab==='wishes'
-    ?'📖 '+wt('wishBook'):'📜 '+qt('quests');
-  if(tab==='wishes') renderWishBook(); else renderQuestPanel();
+    ?'📖 '+wt('wishBook'):tab==='dex'?'🎣 '+fishT('dex'):'📜 '+qt('quests');
+  if(tab==='wishes') renderWishBook();
+  else if(tab==='dex') renderFishDex();
+  else renderQuestPanel();
 }
 $('tabQuests').onclick=()=>{ Sound.ui(); setQuestTab('quests'); };
 $('tabWishes').onclick=()=>{ Sound.ui(); setQuestTab('wishes'); };
+$('tabDex').onclick=()=>{ Sound.ui(); setQuestTab('dex'); };
 function refreshWishUi(){
   $('tabQuests').textContent='📜 '+qt('quests');
   $('tabWishes').textContent='📖 '+wt('wishBook');
   const gb=$('gmResetWishesBtn'); if(gb) gb.textContent=wt('gmResetWishes');
+  const gd=$('gmResetDexBtn'); if(gd) gd.textContent=fishT('gmResetDex');
   for(const def of WISH_DEFS){ const mesh=Wish.meshes.get(def.id);
     if(mesh) setNameplate(mesh,wt('w_'+def.id+'_name'),
       {npc:true,wish:true,tagText:wt('wishTag')}); }
   if(Wish.tab==='wishes') renderWishBook();
+  refreshFishDexUi();
   if(Wish.dialogWish) renderWishDialog();
   renderQuestTracker();
 }
@@ -8330,7 +9083,9 @@ function handleWishMessage(msg){
       refreshWishUi(); return true;
     case 'player_title':{
       const r=Net.remotes.get(msg.id);
-      if(r){ r.title=msg.title||null; refreshRemoteNameplate(r); }
+      if(r){ r.title=msg.title||null;
+        r.titles=Array.isArray(msg.titles)?msg.titles:(msg.title?[msg.title]:[]);
+        refreshRemoteNameplate(r); }
       return true; }
   }
   return false;
@@ -8359,7 +9114,8 @@ function saveGame(){
       land:{plotId:Land.local.plotId,expiresAt:Land.local.expiresAt,
         buildings:Land.local.buildings,name:Land.local.name||null,
         houseModels:Land.local.houseModels||[]},
-      quests:Quest.local,wishes:Wish.local,saved_at:Date.now()}));
+      quests:Quest.local,wishes:Wish.local,
+      fishDex:fishDexEnsureLocal(),saved_at:Date.now()}));
     $('saveState').textContent=I18N[lang].saved+' '+new Date().toLocaleTimeString();
   }catch(e){}
 }
@@ -8421,6 +9177,8 @@ function start(skipConnect){
     inventory.items.wood.count=SAVE.wood|0;
     if(SAVE.fish) for(const f of FISH_SPECIES)
       if(Number.isInteger(SAVE.fish[f.id])) inventory.fish[f.id]=SAVE.fish[f.id];
+    if(SAVE.fishDex&&typeof SAVE.fishDex==='object')
+      FishDex.local=SAVE.fishDex; fishDexEnsureLocal(); refreshFishDexUi();
     if(SAVE.ores) for(const k of ORE_KINDS)
       if(Number.isInteger(SAVE.ores[k])) inventory.ores[k]=SAVE.ores[k];
     if(isFinite(SAVE.coins)&&SAVE.coins>=0) inventory.coins=roundCoins(SAVE.coins);
@@ -8546,7 +9304,7 @@ function animate(){
     player.rotation.y=selfAnim.heading;
     updateAvatarAnim(player,dt,{speed:selfAnim.speed,riding:P.riding,
       seated:!!P.busId,fishing:!!fishing,
-      fishBite:!!(fishing&&fishing.phase==='bite'),distance:0});
+      fishBite:!!(fishing&&(fishing.phase==='bite'||fishing.phase==='struggle')),distance:0});
     selfAnim.prevX=P.x; selfAnim.prevZ=P.z;
   }
   Net.tick(dt);
@@ -8578,9 +9336,12 @@ function animate(){
   const nowMs=Date.now();
   for(const n of nodes){
     if(n.type==='fish'&&n.bob&&n.mesh.visible){
-      const biting=fishing&&fishing.spot===n&&fishing.phase==='bite';
-      n.bob.position.y=0.12+Math.sin(nowMs/380+n.phase)*(biting?0.16:0.05);
-      if(n.ring){ const sc=biting?1+Math.sin(nowMs/90)*0.18:1; n.ring.scale.set(sc,sc,1); }
+      const mine=fishing&&fishing.spot===n;
+      const biting=mine&&fishing.phase==='bite';
+      n.bob.visible=!mine; // 自己钓鱼时用 FishFx 浮漂，钓点浮漂隐藏
+      n.bob.position.y=0.12+Math.sin(nowMs/380+n.phase)*0.05;
+      if(n.ring){ const sc=biting?1+Math.sin(nowMs/90)*0.18:1;
+        n.ring.scale.set(sc,sc,1); }
     }
     if(n.shakeT>0){ n.shakeT-=dt;
       if(n.type==='ore') n.mesh.rotation.z=Math.sin(n.shakeT*40)*0.05*n.shakeT;
@@ -8589,16 +9350,7 @@ function animate(){
       n.state='alive'; n.remaining=n.maxRemaining; n.respawn_at=null; updateNodeVisual(n);
     }
   }
-  if(fishing&&!Net.connected){
-    if(fishing.phase==='waiting'&&nowMs>=fishing.biteAt){
-      fishing.phase='bite'; fishing.windowEnd=nowMs+1500; toast(I18N[lang].bite); Sound.bite();
-    }else if(fishing.phase==='bite'&&nowMs>fishing.windowEnd){
-      fishing=null; toast(I18N[lang].fishEscaped);
-    }
-  }
-  if(fishing&&Net.connected&&fishing.phase==='bite'&&nowMs>fishing.windowEnd+300){
-    fishing=null; toast(I18N[lang].fishEscaped); // 服务端结果未到也先释放状态
-  }
+  updateFishing(dt,nowMs); // 浮漂/涟漪/单机判定/挣扎条
 
   if(typeof updateLandmarkFlags==='function') updateLandmarkFlags(nowMs);
   /* 相机：第三人称跟随 / 第一人称头部视角，blend 0.3s 平滑过渡 */
@@ -8649,7 +9401,9 @@ function animate(){
       else if(st) msg=I18N[lang].busRiding.replace('{stop}',stopName(st.nextStopIndex));
     }
     else if(P.riding) msg=I18N[lang].bikeOff+' · '+I18N[lang].speed+' '+Math.abs(B.speed*3.6).toFixed(0)+' km/h';
-    else if(fishing) msg=fishing.phase==='bite'?I18N[lang].bite:I18N[lang].waitBite;
+    else if(fishing) msg=fishing.phase==='bite'?I18N[lang].bite
+      :fishing.phase==='struggle'?(fishing.surge?fishT('struggleSurge')
+        :fishT('struggleHold')):I18N[lang].waitBite;
     else if(typeof nearestWish==='function'&&nearestWish(3.6)&&
         nearestWish(3.6).visible)
       msg=wt('wishTalk').replace('{name}',
