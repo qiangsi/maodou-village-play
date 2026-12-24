@@ -196,7 +196,7 @@
 
 <script>
 'use strict';
-const ADMIN_VERSION = 'admin-2026-12-24.4';
+const ADMIN_VERSION = 'admin-2026-12-24.7';
 document.getElementById('ver').textContent = ADMIN_VERSION;
 const $ = id => document.getElementById(id);
 const esc = v => String(v ?? '').replace(/[&<>"']/g,
@@ -204,8 +204,14 @@ const esc = v => String(v ?? '').replace(/[&<>"']/g,
 const fmtT = ts => ts ? new Date(ts).toLocaleString('zh-CN',
   {month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit'}) : '—';
 const ITEMS = { wood:'木头', stone:'石头', iron:'铁矿', copper:'铜矿',
-  crucian:'鲫鱼', carp:'鲤鱼', grass:'草鱼', silver:'鲢鱼', catfish:'鲶鱼',
-  yellowhead:'黄颡鱼', mandarin:'鳜鱼', stone_axe:'石斧', stone_pick:'石镐' };
+  crucian:'鲫鱼', carp:'鲤鱼', grass:'草鱼', silver:'鲢鱼', whitebait:'白条',
+  gudgeon:'麦穗鱼', loach:'泥鳅', catfish:'鲶鱼', bream:'鳊鱼', perch:'鲈鱼',
+  yellowhead:'黄颡鱼', mandarin:'鳜鱼', snakehead:'黑鱼', turtle:'甲鱼',
+  stone_axe:'石斧', stone_pick:'石镐',
+  platform_rod:'简易台钓竿', platform_rod_fine:'精良台钓竿',
+  lure_rod:'简易路亚竿', lure_rod_fine:'精良路亚竿',
+  long_rod:'简易长竿', long_rod_fine:'精良长竿',
+  cast_net:'简易撒网', cast_net_fine:'精良撒网' };
 const WEATHER = { sunny:'晴', cloudy:'多云', rain:'小雨', heavy_rain:'大雨', fog:'雾' };
 const REPORT_TYPES = { abuse:'辱骂', hack:'开挂', cheat:'作弊', other:'其他' };
 const REASONS = { bad_credentials:'用户名或密码错误', bad_username:'用户名格式不对',
@@ -474,7 +480,11 @@ function renderListings() {
   $('listCount').textContent = '（' + state.listings.length + ' 单）';
   $('tbList').innerHTML = rows.map(l => '<tr><td>' + esc(l.id) +
     '</td><td>' + esc(l.sellerName) + ' <span class="mut">' + esc(l.seller) +
-    '</span></td><td>' + esc(ITEMS[l.item] || l.item) + '</td><td>' + l.qty +
+    '</span></td><td>' + (l.side === 'buy' ? '求购 ' : '挂卖 ') +
+    esc(ITEMS[l.item] || l.item) +
+    (Array.isArray(l.gearDurs) && l.gearDurs.length
+      ? '（耐久' + Math.min(...l.gearDurs) + '）' : '') +
+    '</td><td>' + l.qty +
     '</td><td>' + l.price + ' 豆币</td><td>' + fmtT(l.expiresAt) +
     '</td><td class="acts"><button class="warn" data-act="delist" data-id="' +
     esc(l.id) + '" data-desc="' + esc((ITEMS[l.item] || l.item) + '×' + l.qty) +

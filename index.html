@@ -361,6 +361,15 @@
     background:#2e7d4f;color:#fff;font-size:16px;cursor:pointer}
   #dexList{overflow-y:auto;font-size:14px;line-height:1.55;min-height:80px}
   #dexList .dexGrid{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+  #fishMethodPanel{position:fixed;left:50%;bottom:110px;transform:translateX(-50%);z-index:13;
+    width:min(440px,94vw);display:none;box-sizing:border-box}
+  #fishMethodPanel h3{margin:0 0 8px;font-size:17px}
+  #fishMethodPanel .fmBtn{display:block;width:100%;text-align:left;margin:7px 0;padding:10px 12px;
+    border:1px solid rgba(255,255,255,.35);border-radius:10px;background:rgba(255,255,255,.08);
+    color:inherit;cursor:pointer;font-size:15px;line-height:1.45}
+  #fishMethodPanel .fmBtn:disabled{opacity:.45;cursor:not-allowed}
+  #fishMethodPanel .fmDesc{font-size:13px;opacity:.88}
+  #fishMethodClose{float:right;background:transparent;border:none;color:#fff;font-size:18px;cursor:pointer}
   @media (max-width:640px){ #dexList .dexGrid{grid-template-columns:1fr} #fishHud{bottom:150px} }
   #dexList .dexCard{border:1px solid rgba(255,255,255,.25);border-radius:10px;padding:8px 10px}
   #dexList .dexCard.locked{opacity:.55;filter:grayscale(1)}
@@ -425,6 +434,8 @@
   <div class="fhLabel" id="fishTensionLabel"></div>
   <div class="bar" id="fishTensionBar"><i id="fishTensionFill"></i></div>
 </div>
+<div id="fishMethodPanel" class="panel"><button id="fishMethodClose">✕</button>
+  <h3 id="fishMethodTitle">🎣 选择钓法</h3><div id="fishMethodList"></div></div>
 <div id="catchCard" class="panel"><div class="ccFish" id="ccIcon">🐟</div>
   <div class="ccName" id="ccName"></div><div class="ccLine" id="ccLine"></div>
   <div class="ccLine ccBadge" id="ccBadge"></div>
@@ -1312,9 +1323,107 @@ const FISH_I18N={
   "best_turtle": "深く静かな淵 · 夕方 · 雨上がり"
  }
 };
+
+/* 钓鱼四法文案（四语，合并进 FISH_I18N） */
+const FISH_METHOD_I18N={
+ "zh-CN":{chooseMethod:"🎣 选择钓法（数字键 1-4）",method_platform:"台钓",method_lure:"路亚",
+  method_long:"长钓",method_net:"撒网",
+  methodDesc_platform:"手竿浮漂守钓，鱼种均衡，新手友好",
+  methodDesc_lure:"拟饵节奏收线，专攻鲈/黑鱼/鳜等掠食鱼",
+  methodDesc_long:"长竿钓远钓深，咬钩慢，大鱼多，挣扎强",
+  methodDesc_net:"一网多条小鱼，冷却 20 秒，传说鱼不上网",
+  tool_platform_rod:"简易台钓竿",tool_platform_rod_fine:"精良台钓竿",
+  tool_lure_rod:"简易路亚竿",tool_lure_rod_fine:"精良路亚竿",
+  tool_long_rod:"简易长竿",tool_long_rod_fine:"精良长竿",
+  tool_cast_net:"简易撒网",tool_cast_net_fine:"精良撒网",
+  gearInfo:"{tool} · 耐久 {n}/100 · ×{count}",gearNone:"无渔具",
+  methodNoGear:"没有{method}渔具：去工作台合成，或到交易行购买/求购",
+  lureHint:"节奏收线！拍点亮起瞬间按 F，命中 3 拍鱼就咬钩",
+  lureHit:"命中 {hits}/{need}",lureMiss:"节奏乱了…",lureNoBite:"鱼没追饵，换个位置再抛",
+  netAimHint:"撒网时机：光圈收拢到中心瞬间按 F 撒网！",
+  netGradePerfect:"完美撒网！",netGradeGood:"撒得不错",netGradePoor:"撒偏了…",
+  netCatch:"一网 {n} 条！",netEmpty:"空网…鱼群散了",netMissed:"犹豫太久，鱼群散了",
+  netCooldown:"撒网冷却中，还剩 {s} 秒",gearBroke:"{tool} 耐久耗尽，损坏了",
+  repair:"修理",repairDone:"修理完成：{tool}（耐久100）",
+  dexMethod:"推荐钓法",marketBuyOrder:"求购",marketSellOrder:"挂卖",
+  marketSellTo:"卖给求购者",marketFulfilled:"你的求购成交了",marketSoldTo:"出售成功",
+  shopNoGear:"收购站不收渔具（可在交易行买卖/求购）",
+  gearDurability:"耐久 {n}",castChooseHint:"按 F 选择钓法"},
+ "zh-TW":{chooseMethod:"🎣 選擇釣法（數字鍵 1-4）",method_platform:"台釣",method_lure:"路亞",
+  method_long:"長釣",method_net:"撒網",
+  methodDesc_platform:"手竿浮漂守釣，魚種均衡，新手友好",
+  methodDesc_lure:"擬餌節奏收線，專攻鱸/黑魚/鱖等掠食魚",
+  methodDesc_long:"長竿釣遠釣深，咬鉤慢，大魚多，掙扎強",
+  methodDesc_net:"一網多條小魚，冷卻 20 秒，傳說魚不上網",
+  tool_platform_rod:"簡易台釣竿",tool_platform_rod_fine:"精良台釣竿",
+  tool_lure_rod:"簡易路亞竿",tool_lure_rod_fine:"精良路亞竿",
+  tool_long_rod:"簡易長竿",tool_long_rod_fine:"精良長竿",
+  tool_cast_net:"簡易撒網",tool_cast_net_fine:"精良撒網",
+  gearInfo:"{tool} · 耐久 {n}/100 · ×{count}",gearNone:"無漁具",
+  methodNoGear:"沒有{method}漁具：去工作台合成，或到交易行購買/求購",
+  lureHint:"節奏收線！拍點亮起瞬間按 F，命中 3 拍魚就咬鉤",
+  lureHit:"命中 {hits}/{need}",lureMiss:"節奏亂了…",lureNoBite:"魚沒追餌，換個位置再拋",
+  netAimHint:"撒網時機：光圈收攏到中心瞬間按 F 撒網！",
+  netGradePerfect:"完美撒網！",netGradeGood:"撒得不錯",netGradePoor:"撒偏了…",
+  netCatch:"一網 {n} 條！",netEmpty:"空網…魚群散了",netMissed:"猶豫太久，魚群散了",
+  netCooldown:"撒網冷卻中，還剩 {s} 秒",gearBroke:"{tool} 耐久耗盡，損壞了",
+  repair:"修理",repairDone:"修理完成：{tool}（耐久100）",
+  dexMethod:"推薦釣法",marketBuyOrder:"求購",marketSellOrder:"掛賣",
+  marketSellTo:"賣給求購者",marketFulfilled:"你的求購成交了",marketSoldTo:"出售成功",
+  shopNoGear:"收購站不收漁具（可在交易行買賣/求購）",
+  gearDurability:"耐久 {n}",castChooseHint:"按 F 選擇釣法"},
+ "en":{chooseMethod:"🎣 Choose method (keys 1-4)",method_platform:"Float fishing",method_lure:"Lure",
+  method_long:"Long rod",method_net:"Cast net",
+  methodDesc_platform:"Hand rod and float; balanced species, beginner friendly",
+  methodDesc_lure:"Rhythmic retrieve; targets perch, snakehead, mandarin",
+  methodDesc_long:"Far and deep; slow bites, bigger fish, harder fight",
+  methodDesc_net:"Several small fish at once; 20s cooldown; no legendary",
+  tool_platform_rod:"Simple float rod",tool_platform_rod_fine:"Fine float rod",
+  tool_lure_rod:"Simple lure rod",tool_lure_rod_fine:"Fine lure rod",
+  tool_long_rod:"Simple long rod",tool_long_rod_fine:"Fine long rod",
+  tool_cast_net:"Simple cast net",tool_cast_net_fine:"Fine cast net",
+  gearInfo:"{tool} · durability {n}/100 · ×{count}",gearNone:"No gear",
+  methodNoGear:"No {method} gear: craft at the workbench or buy / post a buy order on the market",
+  lureHint:"Retrieve on the beat! Press F as each beat lights; 3 hits and it bites",
+  lureHit:"Hit {hits}/{need}",lureMiss:"Off rhythm…",lureNoBite:"No chase — cast somewhere else",
+  netAimHint:"Cast the net the instant the ring closes to the centre (F)!",
+  netGradePerfect:"Perfect cast!",netGradeGood:"Good cast",netGradePoor:"Off target…",
+  netCatch:"{n} fish in one net!",netEmpty:"Empty net… the school scattered",
+  netMissed:"Too slow — the school scattered",
+  netCooldown:"Net cooling down, {s}s left",gearBroke:"{tool} wore out and broke",
+  repair:"Repair",repairDone:"Repaired: {tool} (durability 100)",
+  dexMethod:"Best method",marketBuyOrder:"Buy order",marketSellOrder:"For sale",
+  marketSellTo:"Sell to buyer",marketFulfilled:"Your buy order was filled",marketSoldTo:"Sold",
+  shopNoGear:"The stall does not buy gear (use the market)",
+  gearDurability:"durability {n}",castChooseHint:"Press F to choose a method"},
+ "ja":{chooseMethod:"🎣 釣り方を選ぶ（数字キー1-4）",method_platform:"浮き釣り",method_lure:"ルアー",
+  method_long:"長竿",method_net:"投網",
+  methodDesc_platform:"手竿と浮きで待つ。魚種バランス型、初心者向け",
+  methodDesc_lure:"リズム巻きでバス・ライギョ・ケツギョなど肉食魚狙い",
+  methodDesc_long:"遠く深く。アタリは遅いが大物が多く、引きが強い",
+  methodDesc_net:"小魚を一度に複数。クールダウン20秒、伝説は入らない",
+  tool_platform_rod:"簡易浮き竿",tool_platform_rod_fine:"上等な浮き竿",
+  tool_lure_rod:"簡易ルアー竿",tool_lure_rod_fine:"上等なルアー竿",
+  tool_long_rod:"簡易長竿",tool_long_rod_fine:"上等な長竿",
+  tool_cast_net:"簡易投網",tool_cast_net_fine:"上等な投網",
+  gearInfo:"{tool} · 耐久 {n}/100 · ×{count}",gearNone:"道具なし",
+  methodNoGear:"{method}の道具がありません。作業台で作るか、取引所で購入/買取募集を",
+  lureHint:"ビートに合わせて巻く！光った瞬間にF、3回成功でアタリ",
+  lureHit:"成功 {hits}/{need}",lureMiss:"リズムがずれた…",lureNoBite:"追ってこない。場所を変えよう",
+  netAimHint:"輪が中心に閉じた瞬間にFで投網！",
+  netGradePerfect:"完璧な投網！",netGradeGood:"良い投網",netGradePoor:"ずれた…",
+  netCatch:"一網で{n}匹！",netEmpty:"空網…群れが散った",netMissed:"遅すぎて群れが散った",
+  netCooldown:"投網クールダウン中、あと{s}秒",gearBroke:"{tool} が壊れました",
+  repair:"修理",repairDone:"修理完了：{tool}（耐久100）",
+  dexMethod:"おすすめ釣法",marketBuyOrder:"買取募集",marketSellOrder:"出品",
+  marketSellTo:"募集者に売る",marketFulfilled:"買取募集が成立しました",marketSoldTo:"売却成功",
+  shopNoGear:"買取所は道具を買いません（取引所をご利用ください）",
+  gearDurability:"耐久 {n}",castChooseHint:"Fキーで釣り方を選ぶ"}};
+for(const k of Object.keys(FISH_METHOD_I18N))
+  Object.assign(FISH_I18N[k]||(FISH_I18N[k]={}),FISH_METHOD_I18N[k]);
 function fishT(key){ const d=FISH_I18N[lang]||FISH_I18N['zh-CN'];
   return d[key]||FISH_I18N['zh-CN'][key]||key; }
-const BUILD_VERSION='2026-12-24.6'; // 版本标识：登录页/HUD 显示，排查缓存旧版
+const BUILD_VERSION='2026-12-24.7'; // 版本标识：登录页/HUD 显示，排查缓存旧版
 const DEFAULT_SERVER='wss://1-94-255-126.sslip.io';
 // 默认联机：无 ?server= 也连默认服务器（旧版无参数=单机，互相看不见的根因）；
 // ?server= 覆盖，?solo=1 才单机
@@ -1537,6 +1646,43 @@ const FISH_SPECIES=[
   {id:'turtle',rarity:'legendary',weight:0.15,price:120,kg:[0.50,5.00],cm:[15,40],icon:'🐢'}];
 const FISH_BY_ID=new Map(FISH_SPECIES.map(f=>[f.id,f]));
 const FISH_WINDOW_MS=1800,FISH_PERFECT_MS=550; // 与服务端一致
+/* 钓鱼四法（与服务端 FISH_METHODS/FISH_GEAR 一致） */
+const FISH_METHODS={platform:{windowMs:1800,perfectMs:550,wear:1,junk:[0.08,0.03],sizeExp:2.1,icon:'🎣'},
+  lure:{windowMs:1600,perfectMs:450,wear:1,junk:[0.05,0.02],sizeExp:1.9,icon:'🪝'},
+  long:{windowMs:1500,perfectMs:450,wear:2,junk:[0.05,0.02],sizeExp:1.5,icon:'🎋'},
+  net:{windowMs:0,perfectMs:0,wear:3,junk:[0,0],sizeExp:3.2,icon:'🕸'}};
+const FISH_METHOD_IDS=['platform','lure','long','net'];
+const FISH_GEAR={platform_rod:{method:'platform',tier:'simple'},
+  platform_rod_fine:{method:'platform',tier:'fine'},
+  lure_rod:{method:'lure',tier:'simple'},lure_rod_fine:{method:'lure',tier:'fine'},
+  long_rod:{method:'long',tier:'simple'},long_rod_fine:{method:'long',tier:'fine'},
+  cast_net:{method:'net',tier:'simple'},cast_net_fine:{method:'net',tier:'fine'}};
+const GEAR_IDS=Object.keys(FISH_GEAR);
+const FISH_METHOD_WEIGHTS={platform:{},
+  lure:{perch:6,snakehead:6,mandarin:5,catfish:3,yellowhead:1.5,bream:0.5,
+    crucian:0.05,carp:0.05,grass:0.05,silver:0.05,whitebait:0.05,gudgeon:0.05,loach:0.05,turtle:0.02},
+  long:{carp:2.2,grass:2.4,silver:2,catfish:1.8,turtle:2.5,mandarin:1.5,snakehead:1.5,
+    bream:1.2,crucian:0.7,yellowhead:0.8,perch:0.6,whitebait:0.2,gudgeon:0.2,loach:0.2},
+  net:{whitebait:5,gudgeon:5,loach:4,crucian:3,bream:1,silver:0.8,grass:0.3,carp:0.3,
+    catfish:0.05,yellowhead:0.05,perch:0.05,mandarin:0.05,snakehead:0.05,turtle:0}};
+const FISH_REC_METHOD={crucian:'platform',carp:'long',grass:'long',silver:'long',
+  whitebait:'net',gudgeon:'net',loach:'net',catfish:'lure',bream:'platform',
+  perch:'lure',yellowhead:'platform',mandarin:'lure',snakehead:'lure',turtle:'long'};
+const REPAIR_COSTS={simple:{wood:1},fine:{wood:2,iron:1}};
+function sanitizeGearLocal(obj){ const out={};
+  for(const k of GEAR_IDS) out[k]=(obj&&Array.isArray(obj[k])?obj[k]:[])
+    .filter(v=>Number.isInteger(v)&&v>0).map(v=>Math.min(v,100)).slice(0,999);
+  return out; }
+function starterGearLocal(){ const g=sanitizeGearLocal(null); g.platform_rod=[100]; return g; }
+function bestGearLocal(method){ let best=null;
+  for(const [id,def] of Object.entries(FISH_GEAR)){
+    if(def.method!==method) continue;
+    const arr=(inventory.gear&&inventory.gear[id])||[];
+    if(!arr.length) continue;
+    const cand={toolId:id,tier:def.tier,durability:Math.max(...arr),count:arr.length};
+    if(!best||(cand.tier==='fine'&&best.tier!=='fine')||
+      (cand.tier===best.tier&&cand.durability>best.durability)) best=cand; }
+  return best; }
 const FISH_STRUGGLE={common:{needMs:1400,tensionRate:0.55},
   uncommon:{needMs:2200,tensionRate:0.70},rare:{needMs:3200,tensionRate:0.85},
   legendary:{needMs:4500,tensionRate:1.00},junk:{needMs:700,tensionRate:0}};
@@ -1544,10 +1690,15 @@ function fmtKg(kg){ return kg<0.1?Math.round(kg*1000)+' g'
   :(Math.round(kg*100)/100)+' kg'; }
 const ORE_KINDS=['stone','iron','copper'];
 const inventory = { items:{ wood:{item_id:'wood',name:'木材',count:0} },
-  fish:{}, ores:{}, coins:100, tools:{stone_axe:0,stone_pick:0} }; // 豆币：单机本地钱包（初始100），联机账号以服务端为准；tools=耐久0~100
+  fish:{}, ores:{}, coins:100, tools:{stone_axe:0,stone_pick:0},
+  gear:starterGearLocal() }; // 豆币：单机本地钱包（初始100），联机以服务端为准；gear=渔具实例耐久数组
 /* 工作台配方（与服务端一致）：石斧=木3+石2，石镐=木3+石3，耐久100，伤害翻倍 */
 const WORKBENCH={x:6,z:-8,range:5};
-const RECIPES={stone_axe:{wood:3,stone:2},stone_pick:{wood:3,stone:3}};
+const RECIPES={stone_axe:{wood:3,stone:2},stone_pick:{wood:3,stone:3},
+  platform_rod:{wood:4,stone:1},platform_rod_fine:{wood:6,iron:2,copper:1},
+  lure_rod:{wood:3,iron:2},lure_rod_fine:{wood:4,iron:3,copper:2},
+  long_rod:{wood:8,stone:2},long_rod_fine:{wood:10,iron:2,copper:2},
+  cast_net:{wood:6,stone:2},cast_net_fine:{wood:8,iron:2,copper:3}};
 /* 五期宅基地：24 块 16×16 米环绕出生点，与服务端 PLOTS 完全一致（确定性常量）；
    选址避开道路/真实建筑/浍河/出生点/公交站/工作台/收购站，民房与树木生成时避让 */
 const PLOT_SIZE=16,PLOT_CELL=2,PLOT_GRID=8;
@@ -1590,13 +1741,30 @@ function uidTagText(uid,guestLabel){ return (uid===null||uid===undefined)?guestL
 function nameplateText(name,uid,guestLabel,teammate){
   return (teammate?'★ ':'')+name+' '+uidTagText(uid,guestLabel);
 }
-function craftLocalState(state,recipe){ // state={wood,stone,tools:{}} 单机合成扣料
-  const r=RECIPES[recipe]; if(!r) return {ok:false,reason:'bad_recipe'};
-  if(state.wood<r.wood||state.stone<r.stone) return {ok:false,reason:'not_enough_materials'};
-  state.wood-=r.wood; state.stone-=r.stone;
+function craftLocalState(state,recipe){ // 单机合成/修理扣料（state 含 wood/ores/tools/gear）
+  const have=k=>k==='wood'?state.wood:((state.ores&&state.ores[k])|0);
+  const pay=cost=>{ for(const [k,v] of Object.entries(cost))
+      if(have(k)<v) return false;
+    for(const [k,v] of Object.entries(cost)){
+      if(k==='wood') state.wood-=v; else state.ores[k]-=v; } return true; };
   if(!state.tools) state.tools={stone_axe:0,stone_pick:0};
-  state.tools[recipe]=100;
-  return {ok:true,recipe,tools:{...state.tools}};
+  if(!state.gear) state.gear=sanitizeGearLocal(null);
+  if(typeof recipe==='string'&&recipe.startsWith('repair_')){
+    const gearId=recipe.slice(7), def=FISH_GEAR[gearId];
+    if(!def) return {ok:false,reason:'bad_recipe'};
+    const arr=state.gear[gearId]||[];
+    if(!arr.length) return {ok:false,reason:'no_tool'};
+    if(Math.min(...arr)>=100) return {ok:false,reason:'already_full'};
+    if(!pay(REPAIR_COSTS[def.tier])) return {ok:false,reason:'not_enough_materials'};
+    let idx=0; for(let i=1;i<arr.length;i++) if(arr[i]<arr[idx]) idx=i;
+    arr[idx]=100;
+    return {ok:true,recipe,repaired:gearId,tools:{...state.tools},gear:state.gear};
+  }
+  const r=RECIPES[recipe]; if(!r) return {ok:false,reason:'bad_recipe'};
+  if(!pay(r)) return {ok:false,reason:'not_enough_materials'};
+  if(GEAR_IDS.includes(recipe)) state.gear[recipe].push(100);
+  else state.tools[recipe]=100;
+  return {ok:true,recipe,tools:{...state.tools},gear:state.gear};
 }
 function wearToolState(tools,kind){ // 扣1耐久，返回是否刚损坏
   if(!tools||!(tools[kind]>0)) return false;
@@ -1658,15 +1826,20 @@ function updateHudCounts(){
   try{ updateOwnToolMeshes(); }catch(e){ /* 玩家模型未建时跳过 */ }
 }
 function addItem(id,n){ inventory.items[id].count+=n; updateHudCounts(); }
-function rollFishLocal(perfect){ // 单机判定，规则同服务端 rollFishCatch
-  if(Math.random()<(perfect?0.03:0.08))
+function rollFishLocal(perfect,method='platform',tier='simple'){ // 单机判定，同服务端
+  const mp=FISH_METHODS[method]||FISH_METHODS.platform;
+  let jr=perfect?mp.junk[1]:mp.junk[0]; if(tier==='fine') jr/=2;
+  if(Math.random()<jr)
     return {kind:'junk',junk:Math.random()<0.5?'weed':'shoe',rarity:'junk',kg:0,cm:0};
   const boost={common:0.75,uncommon:1.6,rare:2.4,legendary:3};
-  const w=f=>f.weight*(perfect?boost[f.rarity]:1);
+  const fineBoost={common:1,uncommon:1.3,rare:1.6,legendary:1.8};
+  const mw=FISH_METHOD_WEIGHTS[method]||{};
+  const w=f=>f.weight*(mw[f.id]??1)*(perfect?boost[f.rarity]:1)*
+    (tier==='fine'?fineBoost[f.rarity]:1);
   const total=FISH_SPECIES.reduce((a,f)=>a+w(f),0);
   let r=Math.random()*total,sp=FISH_SPECIES[0];
   for(const f of FISH_SPECIES){ r-=w(f); if(r<=0){ sp=f; break; } }
-  let t=Math.pow(Math.random(),2.1);
+  let t=Math.pow(Math.random(),mp.sizeExp);
   if(perfect) t=Math.min(1,t*1.15+0.05);
   const kg=Math.round((sp.kg[0]+(sp.kg[1]-sp.kg[0])*t)*100)/100;
   const cm=Math.round((sp.cm[0]+(sp.cm[1]-sp.cm[0])*(0.25+0.75*Math.sqrt(t)))
@@ -4428,6 +4601,7 @@ function updateNetHud(){
     if(inv.tools) for(const k of ['stone_axe','stone_pick'])
       if(Number.isInteger(inv.tools[k]))
         inventory.tools[k]=clamp(inv.tools[k],0,100);
+    if(inv.gear) inventory.gear=sanitizeGearLocal(inv.gear);
     updateHudCounts(); renderBackpack(); try{ renderEconomy(); }catch(e){}
     try{ renderCraft(); }catch(e){} saveGame();
   }
@@ -4537,12 +4711,35 @@ function updateNetHud(){
       case 'mine_rejected': if(msg.id) applyNodeState(msg,true);
         if(msg.reason==='ore_gone') toast(I18N[lang].oreGone); break;
       case 'fish_cast_ok':
-        if(fishing&&fishing.spot.id===msg.resource_id){ fishing.phase='waiting';
-          clearTimeout(fishing.ackTimer); }
+        if(fishing&&fishing.spot.id===msg.resource_id){
+          clearTimeout(fishing.ackTimer);
+          fishing.method=msg.method||fishing.method;
+          fishing.toolId=msg.toolId; fishing.tier=msg.tier;
+          fishing.windowMs=msg.window_ms||FISH_WINDOW_MS;
+          fishing.perfectMs=msg.perfect_ms||FISH_PERFECT_MS;
+          if(msg.gearBroke) toast(fishT('gearBroke')
+            .replace('{tool}',fishT('tool_'+msg.toolId)));
+          if(fishing.method==='lure'){ fishing.phase='lure'; fishing.hits=0;
+            fishing.beats=(msg.beatsInMs||[]).map(v=>Date.now()+v);
+            fishing.beatIdx=0; toast(fishT('lureHint')); }
+          else if(fishing.method==='net'){ fishing.phase='net_aim';
+            fishing.idealAt=Date.now()+(msg.idealInMs||1400);
+            toast(fishT('netAimHint')); }
+          else fishing.phase='waiting';
+          updateFishHud(); }
+        break;
+      case 'fish_lure':
+        if(fishing){ fishing.hits=msg.hits||0;
+          toast(msg.hit?fishT('lureHit').replace('{hits}',msg.hits)
+            .replace('{need}',msg.hitsNeeded||3):fishT('lureMiss'));
+          if(msg.hit) Sound.bite();
+          updateFishHud(); }
         break;
       case 'fish_bite':
         if(fishing){ fishing.phase='bite'; fishing.biteAt=Date.now();
-          fishing.windowEnd=Date.now()+(msg.window_ms||FISH_WINDOW_MS);
+          fishing.windowMs=msg.window_ms||fishing.windowMs||FISH_WINDOW_MS;
+          fishing.perfectMs=msg.perfect_ms||fishing.perfectMs||FISH_PERFECT_MS;
+          fishing.windowEnd=Date.now()+fishing.windowMs;
           toast(I18N[lang].bite); Sound.bite();
           if(navigator.vibrate) navigator.vibrate([70,40,70]);
           spawnRipple(fishing.spot.x,fishing.spot.z,true); updateFishHud(); }
@@ -4570,6 +4767,16 @@ function updateNetHud(){
         const wasFishing=!!fishing; const spot=fishing?fishing.spot:null;
         endFishing();
         if(msg.fishDex) FishDex.server=msg.fishDex;
+        else if(msg.caught&&Array.isArray(msg.catches)&&
+            !(Net.connected&&Social.account)){ // 访客撒网：逐条本地记账
+          let anyNew=false,anyRecord=false,titleNew=false;
+          for(const c of msg.catches){ const d=fishDexRecordLocal(c);
+            anyNew=anyNew||d.newSpecies; anyRecord=anyRecord||d.record;
+            titleNew=titleNew||d.titleNew; }
+          msg.newSpecies=anyNew; msg.record=anyRecord; msg.titleNew=titleNew;
+          msg.dexCount=fishDexCount(); msg.dexTotal=FISH_SPECIES.length;
+          saveGame();
+        }
         else if(msg.caught&&msg.species&&!(Net.connected&&Social.account)){
           // 访客联机：图鉴本地记账（服务端回传 entry 仅作参考，本地累计）
           const dexRes=fishDexRecordLocal(
@@ -4589,6 +4796,9 @@ function updateNetHud(){
           toast(msg.reason==='too_early'?I18N[lang].fishEarly
             :msg.reason==='struggle_escape'?fishT('struggleEscape')
             :msg.reason==='struggle_timeout'?fishT('struggleTimeout')
+            :msg.reason==='lure_no_bite'?fishT('lureNoBite')
+            :msg.reason==='net_missed'?fishT('netMissed')
+            :msg.reason==='net_empty'?fishT('netEmpty')
             :I18N[lang].fishEscaped); }
         refreshFishDexUi();
         break;
@@ -4597,6 +4807,10 @@ function updateNetHud(){
         if(fishing) endFishing();
         if(msg.id) applyNodeState(msg,true);
         if(msg.reason==='spot_empty') toast(I18N[lang].spotEmpty);
+        else if(msg.reason==='no_gear') toast(fishT('methodNoGear')
+          .replace('{method}',fishT('method_'+(msg.method||'platform'))));
+        else if(msg.reason==='net_cooldown') toast(fishT('netCooldown')
+          .replace('{s}',Math.ceil((msg.retryAfterMs||0)/1000)));
         break;
       case 'fish_state':{ // 别人抛竿/咬住/跑鱼：涟漪+鱼竿视觉
         const n=nodeIndex.get(msg.id);
@@ -4832,6 +5046,11 @@ addEventListener('keydown',e=>{
     renderSettings(); return;
   }
   if(e.target&&(e.target.tagName==='INPUT'||e.target.tagName==='SELECT'||e.target.tagName==='TEXTAREA')) return;
+  if(fishMethodSpot){ // 钓法选择面板：1-4 选法，Esc 关闭
+    if(e.code==='Escape'){ closeFishMethod(); return; }
+    const idx=['Digit1','Digit2','Digit3','Digit4'].indexOf(e.code);
+    if(idx>=0){ chooseFishMethod(FISH_METHOD_IDS[idx]); return; }
+  }
   const act=actionForCode(e.code,typeof Land!=='undefined'&&Land.buildOpen);
   if(act) keys[act]=true;
   if(act==='run'&&e.code==='ShiftRight') keys.run=true;
@@ -5101,25 +5320,40 @@ function setRodVisible(mesh,on){
 }
 function updateFishHud(){
   const hud=$('fishHud'); if(!hud) return;
-  if(!fishing||(fishing.phase!=='bite'&&fishing.phase!=='struggle')){
+  if(!fishing||!['bite','struggle','lure','net_aim'].includes(fishing.phase)){
     hud.style.display='none'; return; }
   hud.style.display='block';
   const now=Date.now();
-  $('fishHudTitle').textContent=fishing.phase==='bite'
-    ?'🎣 '+I18N[lang].bite:'🎣 '+fishT('hooked');
-  const timing=fishing.phase==='bite';
+  const timing=fishing.phase!=='struggle';
   $('fishTimingBar').style.display=timing?'':'none';
   $('fishTimingLabel').style.display=timing?'':'none';
   $('fishProgressBar').style.display=timing?'none':'';
   $('fishProgressLabel').style.display=timing?'none':'';
   $('fishTensionBar').style.display=timing?'none':'';
   $('fishTensionLabel').style.display=timing?'none':'';
-  if(timing){
-    const left=clamp((fishing.windowEnd-now)/FISH_WINDOW_MS,0,1);
+  if(fishing.phase==='bite'){
+    $('fishHudTitle').textContent='🎣 '+I18N[lang].bite;
+    const win=fishing.windowMs||FISH_WINDOW_MS;
+    const left=clamp((fishing.windowEnd-now)/win,0,1);
     $('fishTimingFill').style.width=(left*100)+'%';
-    const inPerfect=now-(fishing.biteAt||now)<=FISH_PERFECT_MS;
+    const inPerfect=now-(fishing.biteAt||now)<=(fishing.perfectMs||FISH_PERFECT_MS);
     $('fishTimingLabel').textContent=(inPerfect?'★ ':'')+fishT('castHint2');
+  }else if(fishing.phase==='lure'){
+    $('fishHudTitle').textContent='🪝 '+fishT('method_lure')+' · '+
+      fishT('lureHit').replace('{hits}',fishing.hits||0).replace('{need}',3);
+    const beat=(fishing.beats||[])[fishing.beatIdx||0];
+    const span=1100;
+    const k=beat?clamp(1-Math.max(0,beat-now)/span,0,1):0;
+    $('fishTimingFill').style.width=(k*100)+'%';
+    $('fishTimingLabel').textContent=fishT('lureHint');
+  }else if(fishing.phase==='net_aim'){
+    $('fishHudTitle').textContent='🕸 '+fishT('method_net');
+    const total=1400, left=(fishing.idealAt||now)-now;
+    const k=clamp(1-Math.abs(left)/total,0,1);
+    $('fishTimingFill').style.width=(k*100)+'%';
+    $('fishTimingLabel').textContent=(Math.abs(left)<=250?'★ ':'')+fishT('netAimHint');
   }else{
+    $('fishHudTitle').textContent='🎣 '+fishT('hooked');
     $('fishProgressFill').style.width=(clamp(fishing.progress||0,0,1)*100)+'%';
     $('fishTensionFill').style.width=(clamp(fishing.tension||0,0,1)*100)+'%';
     $('fishProgressLabel').textContent=fishT('struggleProgress');
@@ -5136,6 +5370,21 @@ function showCatchCard(msg){
     $('ccIcon').textContent=msg.junk==='shoe'?'👞':'🌿';
     $('ccName').textContent=fishT(msg.junk==='shoe'?'junkShoe':'junkWeed');
     $('ccLine').textContent=''; $('ccBadge').textContent='';
+  }else if(Array.isArray(msg.catches)){ // 撒网一网多鱼
+    $('ccIcon').textContent='🕸';
+    $('ccName').textContent=(msg.grade==='perfect'?'★ ':'')+
+      fishT(msg.grade==='perfect'?'netGradePerfect':
+        msg.grade==='good'?'netGradeGood':'netGradePoor')+' '+
+      fishT('netCatch').replace('{n}',msg.catches.length);
+    const counts={};
+    for(const c of msg.catches) counts[c.species]=(counts[c.species]||0)+1;
+    $('ccLine').textContent=Object.entries(counts).map(([sp,n])=>
+      (t['sp_'+sp]||sp)+'×'+n).join(' · ')
+      +(msg.dexCount?' · '+fishT('dexProgress')
+        .replace('{n}',msg.dexCount).replace('{total}',msg.dexTotal||14):'');
+    $('ccBadge').textContent=[msg.newSpecies?fishT('catchNew'):'',
+      msg.record?fishT('catchRecord'):'',
+      msg.titleNew?fishT('fishkingGot'):''].filter(Boolean).join(' ');
   }else{
     const sp=FISH_BY_ID.get(msg.species);
     $('ccIcon').textContent=sp?sp.icon:'🐟';
@@ -5157,28 +5406,97 @@ function showCatchCard(msg){
 try{ $('ccClose').onclick=()=>{ $('catchCard').style.display='none'; Sound.ui(); };
   $('catchCard').addEventListener('pointerdown',e=>e.stopPropagation());
 }catch(e){}
-function tryCast(spot){
+let fishMethodSpot=null, lastNetCastLocalAt=0;
+function tryCast(spot){ // F 靠近钓点：先选钓法（无渔具灰显提示）
+  if(chopCooldown>0||fishing) return;
+  fishMethodSpot=spot;
+  renderFishMethod();
+  $('fishMethodPanel').style.display='block';
+  if(document.pointerLockElement) document.exitPointerLock();
+  Sound.ui();
+}
+function closeFishMethod(){ fishMethodSpot=null;
+  $('fishMethodPanel').style.display='none'; }
+try{ $('fishMethodClose').onclick=()=>closeFishMethod();
+  $('fishMethodPanel').addEventListener('pointerdown',e=>e.stopPropagation());
+}catch(e){}
+function renderFishMethod(){
+  $('fishMethodTitle').textContent=fishT('chooseMethod');
+  const list=$('fishMethodList'); list.innerHTML='';
+  FISH_METHOD_IDS.forEach((method,i)=>{
+    const gear=bestGearLocal(method);
+    const btn=document.createElement('button'); btn.className='fmBtn';
+    const head=document.createElement('div');
+    head.textContent=(i+1)+'. '+FISH_METHODS[method].icon+' '+fishT('method_'+method)
+      +' · '+(gear?fishT('gearInfo').replace('{tool}',fishT('tool_'+gear.toolId))
+          .replace('{n}',gear.durability).replace('{count}',gear.count)
+        :fishT('gearNone'));
+    const desc=document.createElement('div'); desc.className='fmDesc';
+    desc.textContent=fishT('methodDesc_'+method)
+      +(gear?'':' · '+fishT('methodNoGear').replace('{method}',fishT('method_'+method)));
+    btn.append(head,desc);
+    btn.disabled=!gear;
+    btn.onclick=()=>chooseFishMethod(method);
+    list.appendChild(btn);
+  });
+}
+function chooseFishMethod(method){
+  const spot=fishMethodSpot; if(!spot) return;
+  const gear=bestGearLocal(method);
+  if(!gear){ toast(fishT('methodNoGear')
+    .replace('{method}',fishT('method_'+method))); return; }
+  if(method==='net'&&Date.now()-lastNetCastLocalAt<20000){
+    toast(fishT('netCooldown').replace('{s}',
+      Math.ceil((20000-(Date.now()-lastNetCastLocalAt))/1000))); return; }
+  closeFishMethod();
+  startCast(spot,method,gear);
+}
+function wearGearLocal(toolId,amount){ // 单机扣耐久，返回是否损坏
+  const arr=inventory.gear[toolId]||[];
+  if(!arr.length) return false;
+  let idx=0; for(let i=1;i<arr.length;i++) if(arr[i]>arr[idx]) idx=i;
+  arr[idx]-=amount;
+  if(arr[idx]<=0){ arr.splice(idx,1); return true; }
+  return false;
+}
+function startCast(spot,method,gear){
   if(chopCooldown>0||fishing) return;
   chopCooldown=0.45;
   P.heading=Math.atan2(spot.x-P.x,spot.z-P.z);
   triggerAvatarAction(player,'fish_cast',0.5);
   ensureFishFx(); setRodVisible(player,true);
-  fishing={spot,phase:'casting',biteAt:0,windowEnd:0,ackTimer:null,
-    holding:false,progress:0,tension:0,surge:false,perfect:false};
+  const mp=FISH_METHODS[method];
+  fishing={spot,method,toolId:gear.toolId,tier:gear.tier,phase:'casting',
+    biteAt:0,windowEnd:0,windowMs:mp.windowMs,
+    perfectMs:mp.perfectMs+(gear.tier==='fine'?100:0),ackTimer:null,
+    holding:false,progress:0,tension:0,surge:false,perfect:false,hits:0,beatIdx:0};
   FishFx.castT=0;
   FishFx.castFrom={x:P.x+Math.sin(P.heading)*0.6,z:P.z+Math.cos(P.heading)*0.6};
   FishFx.bobber.visible=true; FishFx.line.visible=true;
   Sound.cast();
   setTimeout(()=>{ if(fishing&&fishing.spot===spot){
     spawnRipple(spot.x,spot.z,false); Sound.splash(); } },450);
+  if(method==='net') lastNetCastLocalAt=Date.now();
   if(Net.connected){
-    Net.send({type:'fish_cast',resource_id:spot.id});
+    Net.send({type:'fish_cast',resource_id:spot.id,method});
     fishing.ackTimer=setTimeout(()=>{ if(fishing&&fishing.phase==='casting'){
       endFishing(); toast(I18N[lang].netFail); } },2500);
-  }else{
-    fishing.phase='waiting';
-    fishing.biteAt=Date.now()+(1500+Math.random()*4500)
-      *weatherFishFactorClient(Env.weather); // 单机同服务端，雨天更快
+  }else{ // 单机同规则：扣耐久+各法阶段
+    if(wearGearLocal(gear.toolId,mp.wear))
+      toast(fishT('gearBroke').replace('{tool}',fishT('tool_'+gear.toolId)));
+    updateHudCounts(); renderBackpack();
+    const now=Date.now();
+    if(method==='lure'){ fishing.phase='lure';
+      fishing.beats=[1,2,3,4,5].map(i=>now+1100*i);
+      fishing.deadline=fishing.beats[4]+780; toast(fishT('lureHint')); }
+    else if(method==='net'){ fishing.phase='net_aim';
+      fishing.idealAt=now+1400; fishing.deadline=now+3200;
+      toast(fishT('netAimHint')); }
+    else{ fishing.phase='waiting';
+      const factor=method==='long'?2.2:1;
+      fishing.biteAt=now+(1500+Math.random()*4500)*factor
+        *weatherFishFactorClient(Env.weather); }
+    updateFishHud(); saveGame();
   }
 }
 function endFishing(){
@@ -5188,21 +5506,83 @@ function endFishing(){
   if(FishFx.line) FishFx.line.visible=false;
   updateFishHud();
 }
-function hookFish(){ // 提竿：咬钩窗口内按 F/点击；太早脱钩、太晚跑鱼
+function hookFish(){ // F：路亚=节奏收线，撒网=撒网，咬钩=提竿
   if(!fishing||fishing.phase==='struggle') return;
   triggerAvatarAction(player,'fish_reel',0.55);
-  if(Net.connected){ Net.send({type:'fish_hook'}); return; }
+  if(Net.connected){
+    Net.send({type:fishing.phase==='lure'?'fish_retrieve'
+      :fishing.phase==='net_aim'?'fish_net_throw':'fish_hook'});
+    return;
+  }
   const now=Date.now();
+  if(fishing.phase==='lure'){ // 单机节奏判定（同服务端拍点）
+    const beat=fishing.beats[fishing.beatIdx];
+    let hit=false;
+    if(beat!==undefined&&Math.abs(now-beat)<=380){
+      hit=true; fishing.hits+=1; fishing.beatIdx+=1;
+    }else{ fishing.hits=Math.max(0,fishing.hits-1);
+      if(beat!==undefined&&now>beat+380) fishing.beatIdx+=1; }
+    if(fishing.hits>=3){ fishing.phase='bite'; fishing.biteAt=now;
+      fishing.windowEnd=now+fishing.windowMs;
+      toast(I18N[lang].bite); Sound.bite();
+      if(navigator.vibrate) navigator.vibrate([70,40,70]);
+      spawnRipple(fishing.spot.x,fishing.spot.z,true);
+    }else toast(hit?fishT('lureHit').replace('{hits}',fishing.hits)
+      .replace('{need}',3):fishT('lureMiss'));
+    updateFishHud(); return;
+  }
+  if(fishing.phase==='net_aim'){ // 单机撒网时机判定
+    const off=Math.abs(now-fishing.idealAt);
+    finishNetLocal(off<=250?'perfect':off<=650?'good':'poor');
+    return;
+  }
   if(fishing.phase!=='bite'||now<fishing.biteAt-200){
     endFishing(); toast(I18N[lang].fishEarly); Sound.escape(); return; }
   if(now>fishing.windowEnd+650){
     endFishing(); toast(I18N[lang].fishEscaped); Sound.escape(); return; }
-  fishing.perfect=now-fishing.biteAt<=FISH_PERFECT_MS;
-  fishing.catch=rollFishLocal(fishing.perfect);
+  fishing.perfect=now-fishing.biteAt<=fishing.perfectMs;
+  fishing.catch=rollFishLocal(fishing.perfect,fishing.method,fishing.tier);
   startStruggleLocal();
 }
+function finishNetLocal(grade){ // 单机撒网：一网多鱼（同服务端数量/权重）
+  const spot=fishing.spot,tier=fishing.tier;
+  let n=grade==='perfect'?4+Math.floor(Math.random()*3)
+    :grade==='good'?2+Math.floor(Math.random()*3)
+    :Math.floor(Math.random()*3);
+  if(tier==='fine'&&n>0) n=Math.min(7,n+1);
+  n=Math.min(n,spot.remaining+2);
+  const catches=[]; let anyNew=false,anyRecord=false,titleNew=false;
+  for(let i=0;i<n;i++){
+    const c=rollFishLocal(false,'net',tier);
+    if(c.kind!=='fish') continue;
+    catches.push({species:c.species,rarity:c.rarity,kg:c.kg,cm:c.cm});
+    inventory.fish[c.species]=(inventory.fish[c.species]|0)+1;
+    const d=fishDexRecordLocal(c);
+    anyNew=anyNew||d.newSpecies; anyRecord=anyRecord||d.record;
+    titleNew=titleNew||d.titleNew;
+  }
+  endFishing();
+  if(catches.length){
+    spot.remaining=Math.max(0,spot.remaining-
+      Math.max(1,Math.ceil(catches.length/2)));
+    if(spot.remaining<=0){ spot.remaining=0; spot.state='gone';
+      spot.respawn_at=Date.now()+FISH_RESPAWN_MS; }
+    updateNodeVisual(spot);
+    Sound.reel(); Sound.splash(); spawnRipple(spot.x,spot.z,true);
+    showCatchCard({catches,grade,newSpecies:anyNew,record:anyRecord,titleNew,
+      dexCount:fishDexCount(),dexTotal:FISH_SPECIES.length});
+    if(titleNew){ toast(fishT('fishkingGot'));
+      renderMyId(); refreshSelfNameplate(); }
+  }else{ Sound.escape(); toast(fishT('netEmpty')); }
+  updateHudCounts(); renderBackpack(); refreshFishDexUi(); saveGame();
+}
 function startStruggleLocal(){
-  const par=FISH_STRUGGLE[fishing.catch.rarity]||FISH_STRUGGLE.common;
+  const par0=FISH_STRUGGLE[fishing.catch.rarity]||FISH_STRUGGLE.common;
+  const needMul=(fishing.method==='long'?1.35:fishing.method==='lure'?0.9:1)*
+    (fishing.tier==='fine'?0.9:1);
+  const tenMul=fishing.method==='long'?1.15:fishing.method==='lure'?1.1:1;
+  const par={needMs:Math.round(par0.needMs*needMul),
+    tensionRate:par0.tensionRate*tenMul};
   const now=Date.now(), surges=[];
   let t=now+500+Math.random()*600;
   const every={common:[900,1600],uncommon:[750,1300],rare:[600,1050],
@@ -5301,8 +5681,12 @@ function updateFishing(dt,nowMs){
   pos.needsUpdate=true; FishFx.line.visible=true;
   // 单机咬钩/窗口/挣扎模拟（联机以服务端消息为准）
   if(!Net.connected){
-    if(fishing.phase==='waiting'&&nowMs>=fishing.biteAt){
-      fishing.phase='bite'; fishing.windowEnd=nowMs+FISH_WINDOW_MS;
+    if(fishing.phase==='lure'&&nowMs>fishing.deadline){
+      endFishing(); toast(fishT('lureNoBite')); Sound.escape();
+    }else if(fishing.phase==='net_aim'&&nowMs>fishing.deadline){
+      endFishing(); toast(fishT('netMissed')); Sound.escape();
+    }else if(fishing.phase==='waiting'&&nowMs>=fishing.biteAt){
+      fishing.phase='bite'; fishing.windowEnd=nowMs+(fishing.windowMs||FISH_WINDOW_MS);
       toast(I18N[lang].bite); Sound.bite();
       if(navigator.vibrate) navigator.vibrate([70,40,70]);
       spawnRipple(spot.x,spot.z,true);
@@ -5362,13 +5746,15 @@ function renderFishDex(){
     const meta=document.createElement('div'); meta.className='dexMeta';
     meta.textContent=e
       ? fishT('hab_'+sp.id)+'\n'+fishT('dexBest')+'：'+fishT('best_'+sp.id)
+        +'\n'+fishT('dexMethod')+'：'+fishT('method_'+FISH_REC_METHOD[sp.id])
         +'\n'+fishT('dexPrice').replace('{n}',sp.price)
         +' · '+fishT('dexRecord').replace('{kg}',fmtKg(e.bestKg||0))
           .replace('{cm}',e.bestCm||0)
         +'\n'+fishT('dexCount').replace('{n}',e.count||0)
         +(e.firstAt?' · '+fishT('dexFirst').replace('{date}',
           new Date(e.firstAt).toLocaleDateString()):'')
-      : fishT('dexNotYet')+'\n'+fishT('dexBest')+'：'+fishT('best_'+sp.id);
+      : fishT('dexNotYet')+'\n'+fishT('dexBest')+'：'+fishT('best_'+sp.id)
+        +'\n'+fishT('dexMethod')+'：'+fishT('method_'+FISH_REC_METHOD[sp.id]);
     meta.style.whiteSpace='pre-line'; card.appendChild(meta);
     grid.appendChild(card);
   }
@@ -5496,33 +5882,31 @@ function toggleCraft(force){
   if(craftOpen){ if(document.pointerLockElement) document.exitPointerLock();
     Sound.ui(); renderCraft(); }
 }
+function matLabel(k){ const t=I18N[lang];
+  return k==='wood'?'🪵 '+t.wood:k==='stone'?'🪨 '+t.ore_stone:
+    k==='iron'?'⛏ '+t.ore_iron:'🟢 '+t.ore_copper; }
+function matHave(k){ return k==='wood'?inventory.items.wood.count:
+  (inventory.ores[k]|0); }
 function renderCraft(){
   const el=$('craftList'); if(!el) return;
   const t=I18N[lang]; el.innerHTML='';
   const near=typeof P!=='undefined'&&nearWorkbench();
-  for(const kind of ['stone_axe','stone_pick']){
+  const recipeRow=(kind,icon,name,desc,ownedText)=>{
     const r=RECIPES[kind];
-    const wood=inventory.items.wood.count, stone=inventory.ores.stone|0;
-    const enough=wood>=r.wood&&stone>=r.stone;
-    const dur=(inventory.tools&&inventory.tools[kind])|0;
+    const enough=Object.entries(r).every(([k,v])=>matHave(k)>=v);
     const div=document.createElement('div'); div.className='recipe';
-    const title=document.createElement('div');
-    title.innerHTML='';
     const b=document.createElement('b');
-    b.textContent=(kind==='stone_axe'?'🪓 ':'⛏ ')+t['tool_'+kind]+
-      (dur>0?' · '+t.durability.replace('{n}',dur):' · '+t.toolNone);
-    title.appendChild(b); div.appendChild(title);
-    const desc=document.createElement('div'); desc.className='desc';
-    desc.textContent=(kind==='stone_axe'?t.craftDescAxe:t.craftDescPick)+' · '+
-      t.craftRecipe.replace('{wood}',r.wood).replace('{stone}',r.stone);
-    div.appendChild(desc);
+    b.textContent=icon+' '+name+(ownedText?' · '+ownedText:'');
+    div.appendChild(b);
+    const d=document.createElement('div'); d.className='desc';
+    d.textContent=desc; div.appendChild(d);
     const mats=document.createElement('div'); mats.className='mats';
-    const mk=(label,have,need)=>{
+    for(const [k,v] of Object.entries(r)){
       const sp=document.createElement('span');
-      sp.className=have>=need?'ok':'lack';
-      sp.textContent=label+' '+have+'/'+need+'  ';
-      return sp; };
-    mats.append(mk('🪵 '+t.wood,wood,r.wood),mk('🪨 '+t.ore_stone,stone,r.stone));
+      sp.className=matHave(k)>=v?'ok':'lack';
+      sp.textContent=matLabel(k)+' '+matHave(k)+'/'+v+'  ';
+      mats.appendChild(sp);
+    }
     if(!enough){ const sp=document.createElement('span');
       sp.className='lack'; sp.textContent=t.craftNeed; mats.appendChild(sp); }
     div.appendChild(mats);
@@ -5530,7 +5914,37 @@ function renderCraft(){
     btn.textContent=t.craftBtn; btn.disabled=!enough||!near;
     btn.onclick=()=>tryCraft(kind);
     div.appendChild(btn);
+    // 渔具修理：有耐久不满的实例时显示
+    if(GEAR_IDS.includes(kind)){
+      const arr=(inventory.gear&&inventory.gear[kind])||[];
+      if(arr.length&&Math.min(...arr)<100){
+        const cost=REPAIR_COSTS[FISH_GEAR[kind].tier];
+        const canRepair=Object.entries(cost).every(([k,v])=>matHave(k)>=v);
+        const rb=document.createElement('button'); rb.className='craftGo';
+        rb.style.marginLeft='8px'; rb.style.background='#3a7bd5';
+        rb.textContent=fishT('repair')+' ('+Object.entries(cost)
+          .map(([k,v])=>matLabel(k)+'×'+v).join(' ')+')';
+        rb.disabled=!canRepair||!near;
+        rb.onclick=()=>tryCraft('repair_'+kind);
+        div.appendChild(rb);
+      }
+    }
     el.appendChild(div);
+  };
+  for(const kind of ['stone_axe','stone_pick']){
+    const dur=(inventory.tools&&inventory.tools[kind])|0;
+    recipeRow(kind,kind==='stone_axe'?'🪓':'⛏',t['tool_'+kind],
+      kind==='stone_axe'?t.craftDescAxe:t.craftDescPick,
+      dur>0?t.durability.replace('{n}',dur):t.toolNone);
+  }
+  for(const kind of GEAR_IDS){ // 钓鱼四法渔具
+    const def=FISH_GEAR[kind];
+    const arr=(inventory.gear&&inventory.gear[kind])||[];
+    recipeRow(kind,FISH_METHODS[def.method].icon,fishT('tool_'+kind),
+      fishT('method_'+def.method)+' · '+fishT('methodDesc_'+def.method),
+      arr.length?fishT('gearInfo').replace('{tool}','')
+        .replace('{n}',Math.max(...arr)).replace('{count}',arr.length)
+        .replace(/^ · /,''):t.toolNone);
   }
   if(!near){ const d=document.createElement('div'); d.className='desc';
     d.textContent=t.craftFar; el.appendChild(d); }
@@ -5539,14 +5953,18 @@ function tryCraft(recipe){
   const t=I18N[lang];
   if(!nearWorkbench()){ toast(t.craftFar); renderCraft(); return; }
   if(Net.connected){ Net.send({type:'craft',recipe}); return; } // 等 craft_result
-  const state={wood:inventory.items.wood.count,stone:inventory.ores.stone|0,
-    tools:{...inventory.tools}};
+  const state={wood:inventory.items.wood.count,ores:{...inventory.ores},
+    tools:{...inventory.tools},gear:sanitizeGearLocal(inventory.gear)};
   const res=craftLocalState(state,recipe);
   if(!res.ok){ toast(t.craftFail.replace('{r}',t.craftNeed)); return; }
   inventory.items.wood.count=state.wood;
-  inventory.ores.stone=state.stone;
+  inventory.ores={...state.ores};
   inventory.tools={...state.tools};
-  Sound.coin(); toast(t.craftDone.replace('{tool}',t['tool_'+recipe]));
+  inventory.gear=state.gear;
+  Sound.coin();
+  toast(res.repaired?fishT('repairDone')
+      .replace('{tool}',fishT('tool_'+res.repaired))
+    :t.craftDone.replace('{tool}',t['tool_'+recipe]||fishT('tool_'+recipe)));
   updateHudCounts(); renderBackpack(); renderCraft(); saveGame();
 }
 function handleCraftMessage(msg){
@@ -5556,8 +5974,12 @@ function handleCraftMessage(msg){
       if(msg.tools) for(const k of ['stone_axe','stone_pick'])
         if(Number.isInteger(msg.tools[k]))
           inventory.tools[k]=clamp(msg.tools[k],0,100);
+      if(msg.gear) inventory.gear=sanitizeGearLocal(msg.gear);
       Sound.coin();
-      toast(t.craftDone.replace('{tool}',t['tool_'+msg.recipe]||msg.recipe));
+      toast(msg.repaired?fishT('repairDone')
+          .replace('{tool}',fishT('tool_'+msg.repaired))
+        :t.craftDone.replace('{tool}',
+          t['tool_'+msg.recipe]||fishT('tool_'+msg.recipe)));
       updateHudCounts(); renderBackpack(); renderCraft(); saveGame();
       return true; }
     case 'craft_rejected':
@@ -5595,6 +6017,14 @@ function renderBackpack(){
     html+='<div class="item"><span>'+(k==='stone_axe'?'🪓':'⛏')+' '+t['tool_'+k]+
       ' <span class="rar">'+(k==='stone_axe'?t.craftDescAxe:t.craftDescPick)+'</span></span><b>'+
       (dur>0?t.durability.replace('{n}',dur):t.toolNone)+'</b></div>';
+  }
+  for(const kind of GEAR_IDS){ // 渔具实例（数量+最高耐久）
+    const arr=(inventory.gear&&inventory.gear[kind])||[];
+    if(arr.length) html+='<div class="item"><span>'+
+      FISH_METHODS[FISH_GEAR[kind].method].icon+' '+fishT('tool_'+kind)+
+      ' <span class="rar">'+fishT('method_'+FISH_GEAR[kind].method)+'</span></span><b>× '+
+      arr.length+' · '+fishT('gearDurability')
+        .replace('{n}',Math.max(...arr))+'/100</b></div>';
   }
   for(const f of FISH_SPECIES)
     row(f.icon,t['sp_'+f.id],inventory.fish[f.id]|0,t['rar_'+f.rarity]);
@@ -6630,12 +7060,20 @@ const Economy={open:false,pane:'shop',prices:{wood:3,stone:2,iron:8,copper:10,
   listings:[],marketTotal:0,marketPage:0,marketFilter:'',marketMine:false,
   applySnapshot(e){ if(e.prices) this.prices=e.prices; if(e.shop) this.shop=e.shop;
     if(isFinite(e.feeRate)) this.feeRate=e.feeRate; }};
-const ECON_ITEMS=['wood',...FISH_SPECIES.map(f=>f.id),'stone','iron','copper'];
+const ECON_ITEMS=['wood',...FISH_SPECIES.map(f=>f.id),'stone','iron','copper',
+  ...GEAR_IDS]; // 交易行/面对面含渔具
+const SHOP_ITEMS=['wood',...FISH_SPECIES.map(f=>f.id),'stone','iron','copper'];
 function itemName(item){ const t=I18N[lang];
+  if(GEAR_IDS.includes(item)) return fishT('tool_'+item);
   return item==='wood'?t.wood:(t['sp_'+item]||t['ore_'+item]||item); }
-function itemOwned(item){ return item==='wood'?inventory.items.wood.count
+function itemOwned(item){ if(GEAR_IDS.includes(item))
+    return ((inventory.gear&&inventory.gear[item])||[]).length;
+  return item==='wood'?inventory.items.wood.count
   :(inventory.fish[item]!==undefined?inventory.fish[item]:inventory.ores[item])|0; }
 function addOwned(item,delta){ if(item==='wood') inventory.items.wood.count+=delta;
+  else if(GEAR_IDS.includes(item)){ const arr=inventory.gear[item];
+    if(delta>0) for(let i=0;i<delta;i++) arr.push(100);
+    else arr.splice(0,Math.min(arr.length,-delta)); }
   else if(inventory.fish[item]!==undefined) inventory.fish[item]+=delta;
   else inventory.ores[item]+=delta; }
 function econEl(tag,text,cls){ const el=document.createElement(tag);
@@ -6688,7 +7126,8 @@ function renderEconomy(){
   const shop=$('shopList'); shop.innerHTML='';
   shop.appendChild(econEl('div','🏪 '+t.shop+'（'+t.place+'）· '+
     (Math.hypot(P.x-Economy.shop.x,P.z-Economy.shop.z)<=Economy.shop.range+4?'✓':t.shopFar)));
-  for(const item of ECON_ITEMS){
+  shop.appendChild(econEl('div',fishT('shopNoGear')));
+  for(const item of SHOP_ITEMS){
     const owned=itemOwned(item), price=Economy.prices[item];
     const row=econEl('div',`${itemName(item)} · ${price}🫘 · ×${owned}`);
     if(owned>0){ row.appendChild(econBtn(t.sell,'',()=>sellAtShop(item,1)));
@@ -6777,9 +7216,14 @@ function renderEconomy(){
     const o=document.createElement('option'); o.value=String(ms); o.textContent=label;
     durSel.appendChild(o); }
   durSel.value='86400000';
-  form.append(itemSel,qtyInp,priceInp,durSel);
+  const sideSel=document.createElement('select');
+  for(const [v,label] of [['sell',fishT('marketSellOrder')],
+      ['buy',fishT('marketBuyOrder')]]){
+    const o=document.createElement('option'); o.value=v; o.textContent=label;
+    sideSel.appendChild(o); }
+  form.append(sideSel,itemSel,qtyInp,priceInp,durSel);
   form.appendChild(econBtn(t.marketCreate,'',()=>Net.send({type:'market_create',
-    item:itemSel.value,qty:parseInt(qtyInp.value,10)||0,
+    side:sideSel.value,item:itemSel.value,qty:parseInt(qtyInp.value,10)||0,
     price:parseInt(priceInp.value,10)||0,durationMs:parseInt(durSel.value,10)})));
   mb.appendChild(form);
   const filterRow=econEl('div'); filterRow.className='row2';
@@ -6802,9 +7246,16 @@ function renderEconomy(){
   if(!Economy.listings.length) mb.appendChild(econEl('div','—'));
   for(const l of Economy.listings){
     const mine=Social.account&&l.seller===Social.account.username;
-    const row=econEl('div',`${itemName(l.item)} ×${l.qty} · ${l.price}🫘 · ${l.sellerName}`);
+    const isBuy=l.side==='buy';
+    const durText=Array.isArray(l.gearDurs)&&l.gearDurs.length
+      ?' · '+fishT('gearDurability').replace('{n}',Math.min(...l.gearDurs)):'';
+    const row=econEl('div',`${isBuy?'🛒 '+fishT('marketBuyOrder'):
+      fishT('marketSellOrder')} ${itemName(l.item)} ×${l.qty} · ${l.price}🫘`+
+      durText+` · ${l.sellerName}`);
     if(mine) row.appendChild(econBtn(t.cancel,'danger',()=>
       Net.send({type:'market_cancel',listingId:l.id})));
+    else if(isBuy) row.appendChild(econBtn(fishT('marketSellTo'),'',()=>
+      Net.send({type:'market_sell_to',listingId:l.id,qty:l.qty})));
     else row.appendChild(econBtn(t.buy,'',()=>
       Net.send({type:'market_buy',listingId:l.id,qty:l.qty})));
     mb.appendChild(row);
@@ -6838,10 +7289,13 @@ function handleEconomyMessage(msg){
       renderEconomy(); return true;
     case 'market_result':
       if(msg.action==='buy'){ Sound.coin(); toast(t.marketBought); }
+      if(msg.action==='sell_to'){ Sound.coin(); toast(fishT('marketSoldTo')); }
       if(econAccountOk()) requestMarketList(); renderEconomy(); return true;
     case 'market_notice':
       if(msg.action==='sold'){ Sound.coin();
         toast(t.marketSold.replace('{n}',msg.gain)); }
+      if(msg.action==='fulfilled'){ Sound.coin();
+        toast(fishT('marketFulfilled')); }
       if(econAccountOk()&&Economy.open) requestMarketList();
       return true;
   }
@@ -9109,7 +9563,8 @@ function saveGame(){
     localStorage.setItem(SAVE_KEY,JSON.stringify({v:1,name:playerName,lang,
       x:savePos.x,z:savePos.z,heading:P.heading,yaw:P.yaw,wood:inventory.items.wood.count,
       fish:{...inventory.fish},ores:{...inventory.ores},coins:roundCoins(inventory.coins),
-      tools:{...inventory.tools},showMyName,camDist:P.camDist,nodes:nodeSave,
+      tools:{...inventory.tools},gear:sanitizeGearLocal(inventory.gear),
+      showMyName,camDist:P.camDist,nodes:nodeSave,
       bikes:bikes.map(b=>({id:b.id,x:b.x,z:b.z,heading:b.heading})),trees,markers,audio:{...audioSettings},
       land:{plotId:Land.local.plotId,expiresAt:Land.local.expiresAt,
         buildings:Land.local.buildings,name:Land.local.name||null,
@@ -9185,6 +9640,8 @@ function start(skipConnect){
     if(SAVE.tools) for(const k of ['stone_axe','stone_pick']) // 旧存档无 tools 时保持 0
       if(Number.isInteger(SAVE.tools[k]))
         inventory.tools[k]=clamp(SAVE.tools[k],0,100);
+    // 旧存档无 gear：发简易台钓竿兼容；有 gear 以存档为准（可为空）
+    inventory.gear=SAVE.gear?sanitizeGearLocal(SAVE.gear):starterGearLocal();
     if(isFinite(SAVE.camDist)) P.camDist=clamp(SAVE.camDist,CAM_MIN,CAM_MAX);
     showMyName=!!SAVE.showMyName;
     if(SAVE.land){
@@ -9403,7 +9860,9 @@ function animate(){
     else if(P.riding) msg=I18N[lang].bikeOff+' · '+I18N[lang].speed+' '+Math.abs(B.speed*3.6).toFixed(0)+' km/h';
     else if(fishing) msg=fishing.phase==='bite'?I18N[lang].bite
       :fishing.phase==='struggle'?(fishing.surge?fishT('struggleSurge')
-        :fishT('struggleHold')):I18N[lang].waitBite;
+        :fishT('struggleHold'))
+      :fishing.phase==='lure'?fishT('lureHint')
+      :fishing.phase==='net_aim'?fishT('netAimHint'):I18N[lang].waitBite;
     else if(typeof nearestWish==='function'&&nearestWish(3.6)&&
         nearestWish(3.6).visible)
       msg=wt('wishTalk').replace('{name}',
@@ -9419,7 +9878,7 @@ function animate(){
     else if(boardable) msg=I18N[lang].busBoard;
     else if(nearWorkbench()) msg=I18N[lang].craftHint;
     else if(nearestTree()!==null) msg=I18N[lang].chop;
-    else if(nearestNode('fish',6)) msg=I18N[lang].cast;
+    else if(nearestNode('fish',6)) msg=fishT('castChooseHint');
     else if(nearestNode('ore',3.4)) msg=I18N[lang].mine;
     else if(nearestBike()) msg=I18N[lang].bikeOn;
     else if(landHint()) msg=landHint();

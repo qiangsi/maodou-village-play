@@ -19,7 +19,7 @@ import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
 const WS_GUID = '258EAFA5-E914-47DA-95CA-C5AB0DC85B11';
-const SERVER_VERSION = '2026-12-24.6'; // 与游戏 BUILD_VERSION 对齐（GM 总览展示）
+const SERVER_VERSION = '2026-12-24.7'; // 与游戏 BUILD_VERSION 对齐（GM 总览展示）
 const BOUND = 990;                 // 核心区坐标钳制（米）；扩图时放宽并同步资源清单坐标校验
 /* ---- 扩图分片（2026-12-24）：500m chunk + AOI 兴趣区域 ----
    chunk 网格以出生点为中心 chunk 中心：(0,0) 覆盖 [-250,250)^2。
@@ -96,22 +96,114 @@ const FISH_STRUGGLE = { // 挣扎小游戏参数（稀有越难：收线更久�
   legendary: { needMs:4500, surgeEvery:[500,900],  surgeMs:[650,1000], tensionRate:1.00 },
   junk:      { needMs:700,  surgeEvery:[99999,99999], surgeMs:[0,0], tensionRate:0 },
 };
+/* 钓鱼四法（2026-12-24）：台钓/路亚/长钓/撒网。渔具是带耐久的实例物品
+   （inventory.gear={toolId:[耐久,...]}），工作台合成/修理，交易行与面对面
+   交易按实例转移（耐久随物品走）；收购站不收渔具。
+   老玩家兼容：账号迁移与新注册、访客会话、单机旧存档均发简易台钓竿×1。
+   精良档：稀有权重加成、杂物率减半、完美窗口+100ms、挣扎收线快10%。 */
+export const FISH_GEAR = {
+  platform_rod:      { method:'platform', tier:'simple' },
+  platform_rod_fine: { method:'platform', tier:'fine' },
+  lure_rod:          { method:'lure',     tier:'simple' },
+  lure_rod_fine:     { method:'lure',     tier:'fine' },
+  long_rod:          { method:'long',     tier:'simple' },
+  long_rod_fine:     { method:'long',     tier:'fine' },
+  cast_net:          { method:'net',      tier:'simple' },
+  cast_net_fine:     { method:'net',      tier:'fine' },
+};
+export const GEAR_IDS = Object.keys(FISH_GEAR);
+export const FISH_METHODS = {
+  // biteFactor 乘基础咬钩等待；window/perfect 提竿窗口；wear 每竿耐久消耗；
+  // junk 杂物率[普通,完美]；sizeExp 重量偏态指数（越小大鱼越多）；
+  // struggleNeed/struggleTension 挣扎倍率
+  platform: { biteFactor:1.0, windowMs:1800, perfectMs:550, wear:1,
+    junk:[0.08,0.03], sizeExp:2.1, struggleNeed:1.0, struggleTension:1.0 },
+  lure:     { biteFactor:0,   windowMs:1600, perfectMs:450, wear:1,
+    junk:[0.05,0.02], sizeExp:1.9, struggleNeed:0.9, struggleTension:1.1 },
+  long:     { biteFactor:2.2, windowMs:1500, perfectMs:450, wear:2,
+    junk:[0.05,0.02], sizeExp:1.5, struggleNeed:1.35, struggleTension:1.15 },
+  net:      { biteFactor:0,   windowMs:0,    perfectMs:0,   wear:3,
+    junk:[0,0],       sizeExp:3.2, struggleNeed:0,   struggleTension:0 },
+};
+/* 各法鱼种权重倍率（乘基础 weight）：路亚专攻掠食鱼、长钓偏大鱼、
+   撒网小鱼群且传说不上网、台钓均衡。未列=1。 */
+export const FISH_METHOD_WEIGHTS = {
+  platform: {},
+  lure: { perch:6, snakehead:6, mandarin:5, catfish:3, yellowhead:1.5,
+    bream:0.5, crucian:0.05, carp:0.05, grass:0.05, silver:0.05,
+    whitebait:0.05, gudgeon:0.05, loach:0.05, turtle:0.02 },
+  long: { carp:2.2, grass:2.4, silver:2.0, catfish:1.8, turtle:2.5,
+    mandarin:1.5, snakehead:1.5, bream:1.2, crucian:0.7, yellowhead:0.8,
+    perch:0.6, whitebait:0.2, gudgeon:0.2, loach:0.2 },
+  net: { whitebait:5, gudgeon:5, loach:4, crucian:3, bream:1, silver:0.8,
+    grass:0.3, carp:0.3, catfish:0.05, yellowhead:0.05, perch:0.05,
+    mandarin:0.05, snakehead:0.05, turtle:0 },
+};
+export const NET_COOLDOWN_MS = 20000;   // 撒网冷却（防刷小鱼）
+export const LURE_BEATS = 5;            // 路亚节奏拍数，命中 3 拍咬钩
+export const LURE_HITS_NEEDED = 3;
+export const LURE_BEAT_WINDOW_MS = 380; // 节奏命中容忍 ±ms
+export const NET_IDEAL_MS = 1400;       // 撒网最佳时机（开网后 ms）
+function sanitizeGear(obj) {
+  const out = {};
+  for (const k of GEAR_IDS) {
+    const arr = obj && Array.isArray(obj[k]) ? obj[k] : [];
+    out[k] = arr.filter(v => Number.isInteger(v) && v > 0)
+      .map(v => Math.min(v, TOOL_DURABILITY)).slice(0, 999);
+  }
+  return out;
+}
+function starterGear() { const g = sanitizeGear(null);
+  g.platform_rod = [TOOL_DURABILITY]; return g; }
+// 选该法最好的渔具：精良优先，其次耐久最高。无则 null。
+function bestGear(inv, method) {
+  if (!inv || !inv.gear) return null;
+  let best = null;
+  for (const [id, def] of Object.entries(FISH_GEAR)) {
+    if (def.method !== method) continue;
+    const arr = inv.gear[id] || [];
+    if (!arr.length) continue;
+    const dur = Math.max(...arr);
+    const cand = { toolId:id, tier:def.tier, durability:dur };
+    if (!best || (cand.tier === 'fine' && best.tier !== 'fine') ||
+        (cand.tier === best.tier && cand.durability > best.durability))
+      best = cand;
+  }
+  return best;
+}
+// 扣耐久：扣耐久最高的那件；耗尽移除。返回 {left,broke}
+function wearGear(inv, toolId, amount) {
+  const arr = inv && inv.gear ? inv.gear[toolId] : null;
+  if (!arr || !arr.length) return { left:0, broke:false };
+  let idx = 0;
+  for (let i = 1; i < arr.length; i++) if (arr[i] > arr[idx]) idx = i;
+  arr[idx] -= amount;
+  if (arr[idx] <= 0) { arr.splice(idx, 1); return { left:0, broke:true }; }
+  return { left:arr[idx], broke:false };
+}
 export function rollFishCatch({ perfect = false, junkRate = null,
-    forceSpecies = null, rand = Math.random } = {}) {
-  const jr = junkRate === null ? (perfect ? 0.03 : 0.08) : junkRate;
+    forceSpecies = null, rand = Math.random, method = 'platform',
+    tier = 'simple' } = {}) {
+  const mp = FISH_METHODS[method] || FISH_METHODS.platform;
+  let jr = junkRate === null ? (perfect ? mp.junk[1] : mp.junk[0]) : junkRate;
+  if (junkRate === null && tier === 'fine') jr /= 2;
   if (!forceSpecies && rand() < jr)
     return { kind:'junk', junk:FISH_JUNK[Math.floor(rand() * FISH_JUNK.length)],
              rarity:'junk', kg:0, cm:0 };
   let sp = forceSpecies ? FISH_BY_ID.get(forceSpecies) : null;
-  if (!sp) { // 完美提竿加成：压低常见、抬高少见/稀有/传说权重
+  if (!sp) { // 完美提竿+精良渔具加成：压低常见、抬高少见/稀有/传说权重
     const boost = { common:0.75, uncommon:1.6, rare:2.4, legendary:3 };
-    const w = f => f.weight * (perfect ? boost[f.rarity] : 1);
+    const fineBoost = { common:1, uncommon:1.3, rare:1.6, legendary:1.8 };
+    const mw = FISH_METHOD_WEIGHTS[method] || {};
+    const w = f => f.weight * (mw[f.id] ?? 1) *
+      (perfect ? boost[f.rarity] : 1) *
+      (tier === 'fine' ? fineBoost[f.rarity] : 1);
     const total = FISH_SPECIES.reduce((a, f) => a + w(f), 0);
     let r = rand() * total; sp = FISH_SPECIES[0];
     for (const f of FISH_SPECIES) { r -= w(f); if (r <= 0) { sp = f; break; } }
   }
-  // 重量偏态分布（大鱼少见）；完美提竿整体偏大
-  let t = Math.pow(rand(), 2.1);
+  // 重量偏态分布（大鱼少见；长钓偏大、撒网偏小）；完美提竿整体偏大
+  let t = Math.pow(rand(), mp.sizeExp);
   if (perfect) t = Math.min(1, t * 1.15 + 0.05);
   const kg = Math.round((sp.kg[0] + (sp.kg[1] - sp.kg[0]) * t) * 100) / 100;
   const cm = Math.round((sp.cm[0] + (sp.cm[1] - sp.cm[0]) *
@@ -135,7 +227,8 @@ const ITEM_MAX = 100000;             // 单种物资上限
 const SHOP = { x: -8, z: -6, range: 12 }; // 村里收购站（乔村出生点旁）
 const SELL_PRICES = { wood: 3, stone: 2, iron: 8, copper: 10,
   ...Object.fromEntries(FISH_SPECIES.map(f => [f.id, f.price])) };
-const ITEM_IDS = Object.keys(SELL_PRICES);
+const ITEM_IDS = Object.keys(SELL_PRICES); // 收购站只收这些（渔具不收）
+const TRADE_ITEM_IDS = [...ITEM_IDS, ...GEAR_IDS]; // 交易行/面对面可交易（含渔具）
 const TRADE_RANGE = 12;              // 面对面交易距离（米）
 const TRADE_REQUEST_TTL_MS = 30000;
 const MARKET_FEE_RATE = 0.05;        // 交易行手续费 5%（向上取整，豆币回收销毁）
@@ -149,13 +242,31 @@ const validCoinBalance = v => Number.isFinite(v) && v >= 0 && v <= COIN_MAX;
 function itemCount(inv, item) {
   if (!inv) return 0;
   if (item === 'wood') return inv.wood | 0;
+  if (GEAR_IDS.includes(item)) return (inv.gear && inv.gear[item] || []).length;
   if (FISH_SPECIES.some(f => f.id === item)) return (inv.fish && inv.fish[item]) | 0;
   return (inv.ores && inv.ores[item]) | 0;
 }
-function addItemTo(inv, item, delta) {
-  if (item === 'wood') inv.wood += delta;
-  else if (FISH_SPECIES.some(f => f.id === item)) inv.fish[item] += delta;
-  else inv.ores[item] += delta;
+// 渔具按实例转移：加时 durs 给耐久数组（缺省满耐久）；减时先出耐久最低的，
+// 返回被移走的耐久数组（交易/挂单托管据此保留耐久）。
+function addItemTo(inv, item, delta, durs = null) {
+  if (item === 'wood') { inv.wood += delta; return null; }
+  if (GEAR_IDS.includes(item)) {
+    if (!inv.gear) inv.gear = sanitizeGear(null);
+    if (!Array.isArray(inv.gear[item])) inv.gear[item] = [];
+    const arr = inv.gear[item];
+    if (delta > 0) {
+      for (let i = 0; i < delta; i++)
+        arr.push(durs && Number.isInteger(durs[i])
+          ? Math.max(1, Math.min(durs[i], TOOL_DURABILITY)) : TOOL_DURABILITY);
+      return null;
+    }
+    const removed = [];
+    arr.sort((a, b) => a - b);
+    for (let i = 0; i < -delta && arr.length; i++) removed.push(arr.shift());
+    return removed;
+  }
+  if (FISH_SPECIES.some(f => f.id === item)) { inv.fish[item] += delta; return null; }
+  inv.ores[item] += delta; return null;
 }
 
 /* ================= 工作台合成与工具 =================
@@ -166,9 +277,20 @@ const WORKBENCH = { x: 6, z: -8, range: 12 };
 const RECIPES = {
   stone_axe: { wood: 3, stone: 2 },
   stone_pick: { wood: 3, stone: 3 },
+  // 钓鱼四法渔具（简易/精良；精良材料更贵、捕获加成见 FISH_METHODS）
+  platform_rod:      { wood: 4, stone: 1 },
+  platform_rod_fine: { wood: 6, iron: 2, copper: 1 },
+  lure_rod:          { wood: 3, iron: 2 },
+  lure_rod_fine:     { wood: 4, iron: 3, copper: 2 },
+  long_rod:          { wood: 8, stone: 2 },
+  long_rod_fine:     { wood: 10, iron: 2, copper: 2 },
+  cast_net:          { wood: 6, stone: 2 },
+  cast_net_fine:     { wood: 8, iron: 2, copper: 3 },
 };
+// 渔具修理（工作台）：恢复耐久最低的一件至满
+const REPAIR_COSTS = { simple: { wood: 1 }, fine: { wood: 2, iron: 1 } };
 const TOOL_DURABILITY = 100;
-const TOOL_IDS = Object.keys(RECIPES);
+const TOOL_IDS = ['stone_axe', 'stone_pick']; // 耐久型工具（渔具走 gear 实例）
 function sanitizeTools(obj) {
   const out = {};
   for (const k of TOOL_IDS)
@@ -678,7 +800,7 @@ function publicResource(r) {
 const publicTree = publicResource; // 一期字段兼容
 function publicInventory(p) {
   return { wood: p.wood, fish: { ...p.fish }, ores: { ...p.ores }, coins: roundCoins(p.coins),
-           tools: sanitizeTools(p.tools) };
+           tools: sanitizeTools(p.tools), gear: sanitizeGear(p.gear) };
 }
 function publicBike(b) {
   return { id: b.id, x: b.x, z: b.z, heading: b.heading, riderId: b.riderId };
@@ -704,6 +826,10 @@ export function createGameServer({ log = console.log, busSpeed = 13, busDwellMs 
   fishJunkRate = process.env.MAODOU_FISH_JUNK_RATE !== undefined
     ? Number(process.env.MAODOU_FISH_JUNK_RATE) : null,
   fishForceSpecies = process.env.MAODOU_FISH_FORCE_SPECIES || null,
+  lureBeatMs = Number(process.env.MAODOU_LURE_BEAT_MS) || 1100,
+  netIdealMs = Number(process.env.MAODOU_NET_IDEAL_MS) || NET_IDEAL_MS,
+  netCooldownMs = process.env.MAODOU_NET_COOLDOWN_MS !== undefined
+    ? Number(process.env.MAODOU_NET_COOLDOWN_MS) : NET_COOLDOWN_MS,
   tokenTtlMs = TOKEN_TTL_MS } = {}) {
   // GM 名单只来自环境变量 MAODOU_GM_USERS（逗号分隔用户名），代码不写死任何账号
   const gmUserSet = new Set(
@@ -884,6 +1010,15 @@ export function createGameServer({ log = console.log, busSpeed = 13, busDwellMs 
         const tools = sanitizeTools(a.inventory.tools);
         if (JSON.stringify(a.inventory.tools) !== JSON.stringify(tools)) {
           a.inventory.tools = tools; migrated = true;
+        }
+        // 钓鱼四法：老账号补 gear 结构 + 发简易台钓竿一次（兼容旧钓鱼）
+        const gear = sanitizeGear(a.inventory.gear);
+        if (!a.gearGranted) {
+          if (!gear.platform_rod.length) gear.platform_rod = [TOOL_DURABILITY];
+          a.gearGranted = true; migrated = true;
+        }
+        if (JSON.stringify(a.inventory.gear) !== JSON.stringify(gear)) {
+          a.inventory.gear = gear; migrated = true;
         }
       }
       let maxUid = 10000;
@@ -1112,6 +1247,7 @@ export function createGameServer({ log = console.log, busSpeed = 13, busDwellMs 
         displayName: a.displayName, renameUsed: !!a.renameUsed, isGM,
         email: a.email ?? null, phone: a.phone ?? null, // 绑定信息仅本人可见
         inventory: { ...a.inventory, tools: sanitizeTools(a.inventory && a.inventory.tools),
+          gear: sanitizeGear(a.inventory && a.inventory.gear),
           coins: roundCoins(a.coins) }, coins: roundCoins(a.coins),
         position: a.position }, ...extra });
   }
@@ -1143,7 +1279,9 @@ export function createGameServer({ log = console.log, busSpeed = 13, busDwellMs 
         displayName: String(msg.displayName || username).slice(0, 12) || username,
         salt, hash, createdAt: Date.now(), lastSeenAt: Date.now(),
         inventory: { wood: 0, fish: sanitizeCounts(null, FISH_SPECIES.map(f => f.id)),
-                     ores: sanitizeCounts(null, Object.keys(ORE_HP)), tools: {} },
+                     ores: sanitizeCounts(null, Object.keys(ORE_HP)), tools: {},
+                     gear: starterGear() }, // 新手简易台钓竿
+        gearGranted: true,
         position: { x: 0, z: 0, heading: Math.PI },
         friends: [], friendRequestsIn: [], teamId: null, sessions: [], bannedUntil: 0,
         renameUsed: false, // 每账号一次免费改名（新老账号一致）
@@ -1244,6 +1382,8 @@ export function createGameServer({ log = console.log, busSpeed = 13, busDwellMs 
       id: account ? account.id : 'p' + (world.nextPlayerSeq++), // 账号 player_id 稳定
       uid: account ? (account.uid ?? null) : null, // 访客 uid=null
       tools: sanitizeTools(inv0 ? inv0.tools : null), // 访客工具只记账不云存
+      gear: account ? sanitizeGear(inv0 && inv0.gear) : starterGear(), // 访客发简易台钓竿（会话内）
+      lastNetCastAt: 0,
       name,
       username: account ? account.username : null,
       usernameLower: account ? account.username.toLowerCase() : null,
@@ -1399,39 +1539,181 @@ export function createGameServer({ log = console.log, busSpeed = 13, busDwellMs 
      →服务端随机鱼种/重量/长度→图鉴记账。提竿时机服务端校验带延迟宽容；
      挣扎进度/张力服务端模拟，客户端只上报按住/松开（fish_pull）。 ---- */
   function handleFishCast(player, msg) {
-    const reject = (reason, r) => player.conn.send({
+    const reject = (reason, r, extra = {}) => player.conn.send({
       ...(r ? publicResource(r) : {}),
-      type: 'fish_rejected', resource_id: msg.resource_id, reason,
+      type: 'fish_rejected', resource_id: msg.resource_id, reason, ...extra,
     });
     if (!resourcesFor(player)) return reject('no_spots');
     const spot = resourcesFor(player).get(msg.resource_id);
     if (!spot || spot.type !== 'fish') return reject('unknown_spot');
     if (player.busId) return reject('on_bus', spot);
+    const method = msg.method === undefined ? 'platform' : String(msg.method);
+    const mp = FISH_METHODS[method];
+    if (!mp) return reject('bad_method', spot);
+    const gear = bestGear(player, method); // 服务端校验渔具持有（精良优先）
+    if (!gear) return reject('no_gear', spot, { method });
     const now = Date.now();
     if (player.fishing) return reject('already_fishing', spot);
     if (now - player.lastCastAt < CAST_COOLDOWN_MS) return reject('cooldown', spot);
+    if (method === 'net' && now - (player.lastNetCastAt || 0) < netCooldownMs)
+      return reject('net_cooldown', spot,
+        { method, retryAfterMs: netCooldownMs - (now - player.lastNetCastAt) });
     if (spot.respawn_at || spot.remaining <= 0) return reject('spot_empty', spot);
     if (Math.hypot(player.x - spot.x, player.z - spot.z) > FISH_RANGE) return reject('too_far', spot);
     player.lastCastAt = now;
-    const biteIn = (fishBiteMinMs + Math.random() * Math.max(0, fishBiteMaxMs - fishBiteMinMs))
-      * weatherFishFactor(world.env.weather); // 雨天咬钩更快
-    player.fishing = { spotId: spot.id, phase: 'waiting',
-      biteAt: now + biteIn, windowEnd: now + biteIn + FISH_WINDOW_MS, biteSent: false };
-    player.conn.send({ type: 'fish_cast_ok', resource_id: spot.id });
-    broadcastAoi({ type: 'fish_state', id: spot.id, by: player.id, state: 'cast' }, spot.x, spot.z, player.id);
+    if (method === 'net') player.lastNetCastAt = now;
+    const worn = wearGear(player, gear.toolId, mp.wear); // 每竿扣耐久，耗尽损坏
+    const windowMs = mp.windowMs;
+    const perfectMs = mp.perfectMs + (gear.tier === 'fine' ? 100 : 0);
+    const base = { spotId: spot.id, method, toolId: gear.toolId, tier: gear.tier,
+      windowMs, perfectMs, biteSent: false, perfect: false };
+    const extra = {};
+    if (method === 'lure') { // 路亚：节奏收线，命中 3 拍才咬钩
+      const beats = [];
+      for (let i = 1; i <= LURE_BEATS; i++) beats.push(now + lureBeatMs * i);
+      player.fishing = { ...base, phase: 'lure', beats, beatIdx: 0, hits: 0,
+        deadline: beats[beats.length - 1] + LURE_BEAT_WINDOW_MS + 400 };
+      extra.beatsInMs = beats.map(t => t - now);
+      extra.beatWindowMs = LURE_BEAT_WINDOW_MS;
+      extra.hitsNeeded = LURE_HITS_NEEDED;
+    } else if (method === 'net') { // 撒网：最佳时机判定（无挣扎，一网多鱼）
+      player.fishing = { ...base, phase: 'net_aim', idealAt: now + netIdealMs,
+        deadline: now + netIdealMs + 1800 };
+      extra.idealInMs = netIdealMs;
+    } else { // 台钓/长钓：等咬钩（长钓咬钩慢、雨天更快）
+      const biteIn = (fishBiteMinMs + Math.random() * Math.max(0, fishBiteMaxMs - fishBiteMinMs))
+        * mp.biteFactor * weatherFishFactor(world.env.weather);
+      player.fishing = { ...base, phase: 'waiting',
+        biteAt: now + biteIn, windowEnd: now + biteIn + windowMs };
+    }
+    player.conn.send({ type: 'fish_cast_ok', resource_id: spot.id, method,
+      toolId: gear.toolId, tier: gear.tier, window_ms: windowMs,
+      perfect_ms: perfectMs, gearDurability: worn.left, gearBroke: worn.broke,
+      ...extra });
+    player.conn.send({ type: 'inventory', ...publicInventory(player) });
+    persistPlayer(player);
+    broadcastAoi({ type: 'fish_state', id: spot.id, by: player.id, state: 'cast',
+      method }, spot.x, spot.z, player.id);
   }
   function fishEscape(player, reason, extra = {}) {
     const f = player.fishing; if (!f) return;
     player.fishing = null;
     const spot = resourcesFor(player) ? resourcesFor(player).get(f.spotId) : null;
     player.conn.send({ type: 'fish_result', caught: false, reason,
-      resource_id: f.spotId, perfect: !!f.perfect, ...extra });
+      method: f.method, resource_id: f.spotId, perfect: !!f.perfect, ...extra });
     broadcastAoi({ type: 'fish_state', id: f.spotId, by: player.id, state: 'escaped' },
       (spot || player).x, (spot || player).z, player.id);
+  }
+  // 路亚节奏收线：服务端按拍点时间判定命中（客户端只发按下时刻）
+  function handleFishRetrieve(player) {
+    const f = player.fishing;
+    if (!f || f.phase !== 'lure') return;
+    const now = Date.now();
+    const beat = f.beats[f.beatIdx];
+    let hit = false;
+    if (beat !== undefined && Math.abs(now - beat) <= LURE_BEAT_WINDOW_MS) {
+      hit = true; f.hits += 1; f.beatIdx += 1;
+    } else {
+      f.hits = Math.max(0, f.hits - 1); // 乱按扣连击
+      if (beat !== undefined && now > beat + LURE_BEAT_WINDOW_MS) f.beatIdx += 1;
+    }
+    if (f.hits >= LURE_HITS_NEEDED) { // 鱼追饵咬钩，进提竿窗口
+      f.phase = 'bite'; f.biteSent = true; f.biteAt = now;
+      f.windowEnd = now + f.windowMs;
+      player.conn.send({ type: 'fish_lure', resource_id: f.spotId, hit,
+        hits: f.hits, hitsNeeded: LURE_HITS_NEEDED });
+      player.conn.send({ type: 'fish_bite', resource_id: f.spotId, method: f.method,
+        window_ms: f.windowMs, perfect_ms: f.perfectMs });
+      return;
+    }
+    player.conn.send({ type: 'fish_lure', resource_id: f.spotId, hit,
+      hits: f.hits, hitsNeeded: LURE_HITS_NEEDED,
+      nextBeatInMs: f.beats[f.beatIdx] ? Math.max(0, f.beats[f.beatIdx] - now) : null });
+  }
+  // 撒网：时机判定 perfect/good/poor → 一网多鱼（小鱼群，传说不上网）
+  function handleFishNetThrow(player) {
+    const f = player.fishing;
+    if (!f || f.phase !== 'net_aim') return;
+    const now = Date.now();
+    const off = Math.abs(now - f.idealAt);
+    const grade = off <= 250 ? 'perfect' : off <= 650 ? 'good' : 'poor';
+    finishNetCatch(player, grade);
+  }
+  function recordCatchDex(player, c, now) { // 图鉴记账（单鱼/撒网共用）
+    const a = accountOf(player);
+    if (!a) return { entry: { count: 1, bestKg: c.kg, bestCm: c.cm,
+      firstAt: now, lastAt: now }, record: true, newSpecies: false,
+      titleNew: false, dexCount: null };
+    const dex = ensureFishDex(a);
+    const hadTitle = dex.title === 'fishking';
+    let entry = dex.entries[c.species];
+    const newSpecies = !entry;
+    if (!entry) entry = dex.entries[c.species] =
+      { count: 0, bestKg: 0, bestCm: 0, firstAt: now, lastAt: now };
+    const record = c.kg > entry.bestKg;
+    entry.count += 1; entry.lastAt = now;
+    if (c.kg > entry.bestKg) entry.bestKg = c.kg;
+    if (c.cm > entry.bestCm) entry.bestCm = c.cm;
+    ensureFishDex(a);
+    const titleNew = !hadTitle && dex.title === 'fishking';
+    if (titleNew) refreshPlayerTitles(player, true);
+    return { entry, record, newSpecies, titleNew,
+      dexCount: Object.keys(dex.entries).length };
+  }
+  function announceFishking(player, now) {
+    broadcast({ type: 'chat_msg', channel: 'world', system: true,
+      event: 'fishking_title', text: '', ts: now,
+      from: { id: player.id, uid: player.uid ?? null, name: player.name,
+        username: player.username || null, title: player.title || null,
+        titles: [...(player.titles || [])] } });
+  }
+  function finishNetCatch(player, grade) {
+    const f = player.fishing; if (!f) return;
+    player.fishing = null;
+    const now = Date.now();
+    const spot = resourcesFor(player) ? resourcesFor(player).get(f.spotId) : null;
+    let n = grade === 'perfect' ? 4 + Math.floor(Math.random() * 3)
+      : grade === 'good' ? 2 + Math.floor(Math.random() * 3)
+      : Math.floor(Math.random() * 3); // poor 0~2
+    if (f.tier === 'fine' && n > 0) n = Math.min(7, n + 1); // 精良网多捞一条
+    if (spot) n = Math.min(n, spot.remaining + 2); // 余量约束（下限宽容）
+    const catches = [];
+    let anyNew = false, anyRecord = false, titleNew = false, dexCount = null;
+    for (let i = 0; i < n; i++) {
+      const c = rollFishCatch({ method: 'net', tier: f.tier, junkRate: 0,
+        forceSpecies: fishForceSpecies && FISH_METHOD_WEIGHTS.net[fishForceSpecies] > 0
+          ? fishForceSpecies : null });
+      if (c.kind !== 'fish') continue;
+      catches.push({ species: c.species, rarity: c.rarity, kg: c.kg, cm: c.cm });
+      player.fish[c.species] = (player.fish[c.species] | 0) + 1;
+      const d = recordCatchDex(player, c, now);
+      anyNew = anyNew || d.newSpecies; anyRecord = anyRecord || d.record;
+      titleNew = titleNew || d.titleNew; dexCount = d.dexCount;
+    }
+    if (spot && catches.length) { // 耗鱼点余量（约半数，防一网捞空）
+      spot.remaining = Math.max(0,
+        spot.remaining - Math.max(1, Math.ceil(catches.length / 2)));
+      if (spot.remaining <= 0) { spot.remaining = 0; spot.respawn_at = now + FISH_RESPAWN_MS; }
+    }
+    const a = accountOf(player);
+    if (a) { persistPlayer(player); saveDataNow(); }
+    player.conn.send({ type: 'fish_result', caught: catches.length > 0,
+      reason: catches.length ? null : 'net_empty', method: 'net', grade,
+      catches, count: catches.length, perfect: grade === 'perfect',
+      newSpecies: anyNew, record: anyRecord, titleNew, dexCount,
+      dexTotal: FISH_SPECIES.length,
+      fishDex: a ? ensureFishDex(a) : null,
+      title: a ? ensureFishDex(a).title : null, resource_id: f.spotId });
+    player.conn.send({ type: 'inventory', ...publicInventory(player) });
+    if (spot) broadcastAoi({ ...publicResource(spot), type: 'resource', by: player.id,
+      chunk: chunkCodeAt(spot.x, spot.z) }, spot.x, spot.z);
+    if (titleNew) announceFishking(player, now);
   }
   function handleFishHook(player, legacy = false) {
     const f = player.fishing;
     if (!f) return player.conn.send({ type: 'fish_rejected', reason: 'not_fishing' });
+    if (f.phase === 'lure') return handleFishRetrieve(player); // F 键统一入口
+    if (f.phase === 'net_aim') return handleFishNetThrow(player);
     if (f.phase === 'struggle') { // 挣扎中重复提竿=按住收线
       f.struggle.holding = true; return;
     }
@@ -1440,10 +1722,15 @@ export function createGameServer({ log = console.log, busSpeed = 13, busDwellMs 
     if (now < f.biteAt - FISH_EARLY_TOL_MS) return fishEscape(player, 'too_early');
     if (now > f.windowEnd + FISH_LATE_TOL_MS || !spot || spot.remaining <= 0)
       return fishEscape(player, 'too_late');
-    f.perfect = now - f.biteAt <= FISH_PERFECT_MS;
-    f.catch = rollFishCatch({ perfect: f.perfect,
+    f.perfect = now - f.biteAt <= f.perfectMs;
+    f.catch = rollFishCatch({ perfect: f.perfect, method: f.method, tier: f.tier,
       junkRate: fishJunkRate, forceSpecies: fishForceSpecies });
-    const par = FISH_STRUGGLE[f.catch.rarity] || FISH_STRUGGLE.common;
+    const mp = FISH_METHODS[f.method] || FISH_METHODS.platform;
+    const par0 = FISH_STRUGGLE[f.catch.rarity] || FISH_STRUGGLE.common;
+    const par = { ...par0,
+      needMs: Math.round(par0.needMs * mp.struggleNeed *
+        (f.tier === 'fine' ? 0.9 : 1)),
+      tensionRate: par0.tensionRate * mp.struggleTension };
     const surges = [];
     let t = now + 500 + Math.random() * 600;
     while (t < now + par.needMs * 2.2) {
@@ -1456,7 +1743,7 @@ export function createGameServer({ log = console.log, busSpeed = 13, busDwellMs 
     f.struggle = { startedAt: now, lastAt: now, progress: 0, tension: 0,
       holding: legacy, legacy, needMs: par.needMs, tensionRate: par.tensionRate,
       surges, timeoutAt: now + par.needMs * 2.6 + 2500 };
-    player.conn.send({ type: 'fish_hooked', resource_id: f.spotId,
+    player.conn.send({ type: 'fish_hooked', resource_id: f.spotId, method: f.method,
       perfect: f.perfect, rarity: f.catch.rarity,
       strength: f.catch.rarity === 'legendary' ? 4 : f.catch.rarity === 'rare' ? 3
         : f.catch.rarity === 'uncommon' ? 2 : 1,
@@ -1478,7 +1765,7 @@ export function createGameServer({ log = console.log, busSpeed = 13, busDwellMs 
     const c = f.catch;
     if (c.kind === 'junk') { // 杂物不耗鱼点余量、不进背包
       player.conn.send({ type: 'fish_result', caught: false, reason: 'junk',
-        junk: c.junk, resource_id: f.spotId, perfect: !!f.perfect });
+        junk: c.junk, method: f.method, resource_id: f.spotId, perfect: !!f.perfect });
       if (spot) broadcastAoi({ type: 'fish_state', id: spot.id, by: player.id,
         state: 'junk' }, spot.x, spot.z, player.id);
       return;
@@ -1488,33 +1775,15 @@ export function createGameServer({ log = console.log, busSpeed = 13, busDwellMs 
       if (spot.remaining <= 0) { spot.remaining = 0; spot.respawn_at = now + FISH_RESPAWN_MS; }
     }
     player.fish[c.species] = (player.fish[c.species] | 0) + 1;
-    // 图鉴记账：账号持久化；访客回传 entry 由客户端本地存
     const a = accountOf(player);
-    let entry, record = false, newSpecies = false, titleNew = false;
-    if (a) {
-      const dex = ensureFishDex(a);
-      const hadTitle = dex.title === 'fishking';
-      entry = dex.entries[c.species];
-      if (!entry) { entry = dex.entries[c.species] =
-        { count: 0, bestKg: 0, bestCm: 0, firstAt: now, lastAt: now };
-        newSpecies = true; }
-      record = c.kg > entry.bestKg;
-      entry.count += 1; entry.lastAt = now;
-      if (c.kg > entry.bestKg) entry.bestKg = c.kg;
-      if (c.cm > entry.bestCm) entry.bestCm = c.cm;
-      ensureFishDex(a); // 集齐判定/称号
-      titleNew = !hadTitle && dex.title === 'fishking';
-      if (titleNew) refreshPlayerTitles(player, true);
-      persistPlayer(player); saveDataNow();
-    } else {
-      entry = { count: 1, bestKg: c.kg, bestCm: c.cm, firstAt: now, lastAt: now };
-    }
-    const dexCount = a ? Object.keys(ensureFishDex(a).entries).length : null;
+    const d = recordCatchDex(player, c, now);
+    if (a) { persistPlayer(player); saveDataNow(); }
     player.conn.send({ type: 'fish_result', caught: true, species: c.species,
-      rarity: c.rarity, kg: c.kg, cm: c.cm, perfect: !!f.perfect,
-      record, newSpecies, entry, dexCount, dexTotal: FISH_SPECIES.length,
+      rarity: c.rarity, kg: c.kg, cm: c.cm, perfect: !!f.perfect, method: f.method,
+      record: d.record, newSpecies: d.newSpecies, entry: d.entry,
+      dexCount: d.dexCount, dexTotal: FISH_SPECIES.length,
       fishDex: a ? ensureFishDex(a) : null,
-      title: a ? ensureFishDex(a).title : null, titleNew,
+      title: a ? ensureFishDex(a).title : null, titleNew: d.titleNew,
       resource_id: f.spotId });
     player.conn.send({ type: 'inventory', ...publicInventory(player) });
     if (spot) broadcastAoi({ ...publicResource(spot), type: 'resource', by: player.id,
@@ -1526,15 +1795,18 @@ export function createGameServer({ log = console.log, busSpeed = 13, busDwellMs 
         from: { id: player.id, uid: player.uid ?? null, name: player.name,
           username: player.username || null, title: player.title || null,
           titles: [...(player.titles || [])] } });
-    if (titleNew)
-      broadcast({ type: 'chat_msg', channel: 'world', system: true,
-        event: 'fishking_title', text: '', ts: now,
-        from: { id: player.id, uid: player.uid ?? null, name: player.name,
-          username: player.username || null, title: player.title || null,
-          titles: [...(player.titles || [])] } });
+    if (d.titleNew) announceFishking(player, now);
   }
   function tickFishing(player, now) { // 咬钩通知/窗口过期/挣扎模拟（100ms tick）
     const f = player.fishing; if (!f) return;
+    if (f.phase === 'lure') {
+      if (now > f.deadline) fishEscape(player, 'lure_no_bite');
+      return;
+    }
+    if (f.phase === 'net_aim') {
+      if (now > f.deadline) fishEscape(player, 'net_missed');
+      return;
+    }
     if (f.phase === 'struggle') {
       const st = f.struggle;
       const dt = Math.min(0.25, Math.max(0, (now - st.lastAt) / 1000));
@@ -1560,8 +1832,8 @@ export function createGameServer({ log = console.log, busSpeed = 13, busDwellMs 
     }
     if (!f.biteSent && now >= f.biteAt) {
       f.biteSent = true; f.phase = 'bite';
-      player.conn.send({ type: 'fish_bite', resource_id: f.spotId,
-        window_ms: FISH_WINDOW_MS, perfect_ms: FISH_PERFECT_MS });
+      player.conn.send({ type: 'fish_bite', resource_id: f.spotId, method: f.method,
+        window_ms: f.windowMs, perfect_ms: f.perfectMs });
     } else if (now > f.windowEnd + FISH_LATE_TOL_MS) {
       fishEscape(player, 'too_late'); // 一直不提竿，鱼跑掉（不扣鱼点余量）
     }
@@ -1970,7 +2242,8 @@ export function createGameServer({ log = console.log, busSpeed = 13, busDwellMs 
     if (on) return { inv: on, coinsObj: on, online: on };
     const a = world.accounts.get(usernameLower);
     if (!a) return null;
-    if (!a.inventory) a.inventory = { wood: 0, fish: {}, ores: {} };
+    if (!a.inventory) a.inventory = { wood: 0, fish: {}, ores: {}, gear: sanitizeGear(null) };
+    if (!a.inventory.gear) a.inventory.gear = sanitizeGear(null);
     return { inv: a.inventory, coinsObj: a, online: null };
   }
   function syncAccountCoins(usernameLower) {
@@ -2028,7 +2301,7 @@ export function createGameServer({ log = console.log, busSpeed = 13, busDwellMs 
     if (!offer || typeof offer !== 'object') return null;
     const items = {};
     for (const [item, qty] of Object.entries(offer.items || {})) {
-      if (!ITEM_IDS.includes(item)) return null;
+      if (!TRADE_ITEM_IDS.includes(item)) return null;
       if (qty === 0) continue;
       if (!validQty(qty)) return null;
       if (itemCount(player, item) < qty) return null;
@@ -2121,7 +2394,8 @@ export function createGameServer({ log = console.log, busSpeed = 13, busDwellMs 
         const off = trade.offers[un];
         from.coins = roundCoins(from.coins - off.coins); to.coins = roundCoins(to.coins + off.coins);
         for (const [item, qty] of Object.entries(off.items)) {
-          addItemTo(from, item, -qty); addItemTo(to, item, qty);
+          const durs = addItemTo(from, item, -qty); // 渔具耐久随实例转移
+          addItemTo(to, item, qty, durs);
         }
       }
       logEconomy({ kind: 'trade', a: trade.a, b: trade.b,
@@ -2143,17 +2417,28 @@ export function createGameServer({ log = console.log, busSpeed = 13, busDwellMs 
     const seller = world.accounts.get(l.seller);
     return { id: l.id, seller: seller ? seller.username : l.seller,
       sellerName: seller ? seller.displayName : l.seller,
+      side: l.side === 'buy' ? 'buy' : 'sell', // sell=挂卖 buy=求购
       item: l.item, qty: l.qty, price: l.price,
+      gearDurs: Array.isArray(l.gearDurs) ? [...l.gearDurs] : null,
       createdAt: l.createdAt, expiresAt: l.expiresAt };
+  }
+  // 挂单退回：挂卖退物资（渔具带耐久），求购退托管豆币
+  function refundListing(l) {
+    const view = accountInvView(l.seller);
+    if (!view) return null;
+    if (l.side === 'buy') {
+      view.coinsObj.coins = roundCoins(
+        Math.min(COIN_MAX, roundCoins(view.coinsObj.coins) + l.price * l.qty));
+    } else addItemTo(view.inv, l.item, l.qty, l.gearDurs);
+    return view;
   }
   function expireListings() {
     const now = Date.now();
     for (const l of [...world.listings.values()]) {
       if (l.status !== 'active' || l.expiresAt > now) continue;
       world.listings.delete(l.id);
-      const view = accountInvView(l.seller);
+      const view = refundListing(l);
       if (view) {
-        addItemTo(view.inv, l.item, l.qty);
         if (view.online) pushInventory(view.online); else saveData();
         if (view.online) view.online.conn.send({ type: 'market_notice',
           action: 'expired', listing: publicListing(l) });
@@ -2171,7 +2456,7 @@ export function createGameServer({ log = console.log, busSpeed = 13, busDwellMs 
       const page = Math.max(msg.page | 0 || 0, 0);
       let all = [...world.listings.values()].filter(l => l.status === 'active');
       if (msg.mine) all = all.filter(l => l.seller === me);
-      if (msg.item && ITEM_IDS.includes(msg.item)) all = all.filter(l => l.item === msg.item);
+      if (msg.item && TRADE_ITEM_IDS.includes(msg.item)) all = all.filter(l => l.item === msg.item);
       all.sort((x, y) => x.price - y.price || x.createdAt - y.createdAt);
       const total = all.length;
       return player.conn.send({ type: 'market_list_result', total, page, pageSize,
@@ -2180,7 +2465,8 @@ export function createGameServer({ log = console.log, busSpeed = 13, busDwellMs 
     }
     if (msg.type === 'market_create') {
       const item = String(msg.item || '');
-      if (!ITEM_IDS.includes(item)) return econReject(player, 'unknown_item');
+      const side = msg.side === 'buy' ? 'buy' : 'sell'; // buy=求购（托管豆币）
+      if (!TRADE_ITEM_IDS.includes(item)) return econReject(player, 'unknown_item');
       if (!validQty(msg.qty)) return econReject(player, 'bad_qty');
       if (!Number.isInteger(msg.price) || msg.price < 1 || msg.price > COIN_MAX)
         return econReject(player, 'bad_price');
@@ -2188,13 +2474,22 @@ export function createGameServer({ log = console.log, busSpeed = 13, busDwellMs 
       const mine = [...world.listings.values()]
         .filter(l => l.seller === me && l.status === 'active').length;
       if (mine >= MARKET_MAX_LISTINGS_PER_USER) return econReject(player, 'too_many_listings');
-      if (itemCount(player, item) < msg.qty) return econReject(player, 'not_enough_item');
-      addItemTo(player, item, -msg.qty); // 托管扣除
-      const listing = { id: 'm' + (world.nextListingSeq++), seller: me, item,
-        qty: msg.qty, price: msg.price, createdAt: Date.now(),
+      let gearDurs = null;
+      if (side === 'buy') {
+        const escrow = msg.price * msg.qty;
+        if (!Number.isSafeInteger(escrow) || escrow > COIN_MAX)
+          return econReject(player, 'bad_price');
+        if (player.coins < escrow) return econReject(player, 'not_enough_coins');
+        player.coins = roundCoins(player.coins - escrow); // 求购托管豆币
+      } else {
+        if (itemCount(player, item) < msg.qty) return econReject(player, 'not_enough_item');
+        gearDurs = addItemTo(player, item, -msg.qty); // 托管扣除（渔具记耐久）
+      }
+      const listing = { id: 'm' + (world.nextListingSeq++), seller: me, item, side,
+        qty: msg.qty, price: msg.price, gearDurs, createdAt: Date.now(),
         expiresAt: Date.now() + dur, status: 'active' };
       world.listings.set(listing.id, listing);
-      logEconomy({ kind: 'market_create', seller: me, item, qty: msg.qty, price: msg.price });
+      logEconomy({ kind: 'market_create', seller: me, item, side, qty: msg.qty, price: msg.price });
       player.conn.send({ type: 'market_result', action: 'create', listing: publicListing(listing) });
       pushInventory(player); saveDataNow();
       return;
@@ -2204,7 +2499,7 @@ export function createGameServer({ log = console.log, busSpeed = 13, busDwellMs 
       if (!l || l.status !== 'active') return econReject(player, 'listing_gone');
       if (l.seller !== me) return econReject(player, 'not_seller');
       world.listings.delete(l.id);
-      addItemTo(player, l.item, l.qty);
+      refundListing(l);
       logEconomy({ kind: 'market_cancel', seller: me, item: l.item, qty: l.qty });
       player.conn.send({ type: 'market_result', action: 'cancel', listing: publicListing(l) });
       pushInventory(player); saveDataNow();
@@ -2214,6 +2509,7 @@ export function createGameServer({ log = console.log, busSpeed = 13, busDwellMs 
       const l = world.listings.get(String(msg.listingId || ''));
       if (!l || l.status !== 'active') return econReject(player, 'listing_gone');
       if (l.seller === me) return econReject(player, 'own_listing');
+      if (l.side === 'buy') return econReject(player, 'is_buy_order');
       const qty = msg.qty === undefined ? l.qty : msg.qty;
       if (!validQty(qty) || qty > l.qty) return econReject(player, 'bad_qty');
       const total = l.price * qty;
@@ -2228,7 +2524,9 @@ export function createGameServer({ log = console.log, busSpeed = 13, busDwellMs 
       if (roundCoins(sellerView.coinsObj.coins) + sellerGain > COIN_MAX)
         return econReject(player, 'coin_overflow');
       player.coins = roundCoins(player.coins - total);
-      addItemTo(player, l.item, qty);
+      const boughtDurs = Array.isArray(l.gearDurs)
+        ? l.gearDurs.splice(0, qty) : null; // 渔具耐久随挂单转移
+      addItemTo(player, l.item, qty, boughtDurs);
       sellerView.coinsObj.coins = roundCoins(sellerView.coinsObj.coins + sellerGain);
       l.qty -= qty;
       const soldOut = l.qty <= 0;
@@ -2247,6 +2545,43 @@ export function createGameServer({ log = console.log, busSpeed = 13, busDwellMs 
       syncAccountCoins(me); syncAccountCoins(l.seller);
       saveDataNow();
       log(`[maodou] 交易行成交 ${l.item}×${qty} ${total}豆币（手续费${fee}）${l.seller} -> ${me}`);
+      return;
+    }
+    if (msg.type === 'market_sell_to') { // 向求购单出售（托管豆币结算）
+      const l = world.listings.get(String(msg.listingId || ''));
+      if (!l || l.status !== 'active') return econReject(player, 'listing_gone');
+      if (l.side !== 'buy') return econReject(player, 'not_buy_order');
+      if (l.seller === me) return econReject(player, 'own_listing');
+      const qty = msg.qty === undefined ? l.qty : msg.qty;
+      if (!validQty(qty) || qty > l.qty) return econReject(player, 'bad_qty');
+      if (itemCount(player, l.item) < qty) return econReject(player, 'not_enough_item');
+      const buyerView = accountInvView(l.seller);
+      if (!buyerView) return econReject(player, 'listing_gone');
+      if (itemCount(buyerView.inv, l.item) + qty > ITEM_MAX)
+        return econReject(player, 'item_overflow');
+      const total = l.price * qty;
+      const fee = Math.ceil(total * MARKET_FEE_RATE);
+      const gain = total - fee;
+      if (roundCoins(player.coins) + gain > COIN_MAX)
+        return econReject(player, 'coin_overflow');
+      const durs = addItemTo(player, l.item, -qty);
+      addItemTo(buyerView.inv, l.item, qty, durs);
+      player.coins = roundCoins(player.coins + gain);
+      l.qty -= qty;
+      if (l.qty <= 0) world.listings.delete(l.id);
+      logEconomy({ kind: 'market_sell_to', seller: me, buyer: l.seller,
+        item: l.item, qty, price: l.price, total, fee });
+      player.conn.send({ type: 'market_result', action: 'sell_to',
+        listing: publicListing(l), qty, total, fee, gain });
+      pushInventory(player);
+      if (buyerView.online) {
+        buyerView.online.conn.send({ type: 'market_notice', action: 'fulfilled',
+          listing: publicListing(l), qty, total, fee, seller: player.username });
+        pushInventory(buyerView.online);
+      }
+      syncAccountCoins(me); syncAccountCoins(l.seller);
+      saveDataNow();
+      log(`[maodou] 求购成交 ${l.item}×${qty} ${total}豆币（手续费${fee}）${me} -> ${l.seller}`);
     }
   }
 
@@ -2254,17 +2589,47 @@ export function createGameServer({ log = console.log, busSpeed = 13, busDwellMs 
   function handleCraft(player, msg) {
     const reject = reason => player.conn.send(
       { type: 'craft_rejected', recipe: msg.recipe ?? null, reason });
-    const recipe = RECIPES[msg.recipe];
-    if (!recipe) return reject('unknown_recipe');
     if (Math.hypot(player.x - WORKBENCH.x, player.z - WORKBENCH.z) > WORKBENCH.range)
       return reject('too_far');
-    if (player.wood < recipe.wood || (player.ores.stone | 0) < recipe.stone)
-      return reject('not_enough_materials');
-    player.wood -= recipe.wood;
-    player.ores.stone -= recipe.stone;
-    player.tools[msg.recipe] = TOOL_DURABILITY; // 已有同工具：重新合成覆盖耐久，材料照扣
+    const haveMat = k => k === 'wood' ? player.wood : (player.ores[k] | 0);
+    const payMat = cost => {
+      for (const [k, v] of Object.entries(cost))
+        if (haveMat(k) < v) return false;
+      for (const [k, v] of Object.entries(cost)) {
+        if (k === 'wood') player.wood -= v; else player.ores[k] -= v;
+      }
+      return true;
+    };
+    // 渔具修理：recipe = repair_<gearId>，恢复耐久最低的一件至满
+    if (typeof msg.recipe === 'string' && msg.recipe.startsWith('repair_')) {
+      const gearId = msg.recipe.slice(7);
+      const def = FISH_GEAR[gearId];
+      if (!def) return reject('unknown_recipe');
+      const arr = player.gear && player.gear[gearId] || [];
+      if (!arr.length) return reject('no_tool');
+      if (Math.min(...arr) >= TOOL_DURABILITY) return reject('already_full');
+      if (!payMat(REPAIR_COSTS[def.tier])) return reject('not_enough_materials');
+      let idx = 0;
+      for (let i = 1; i < arr.length; i++) if (arr[i] < arr[idx]) idx = i;
+      arr[idx] = TOOL_DURABILITY;
+      player.conn.send({ type: 'craft_result', recipe: msg.recipe, repaired: gearId,
+        tools: sanitizeTools(player.tools), gear: sanitizeGear(player.gear) });
+      player.conn.send({ type: 'inventory', ...publicInventory(player) });
+      persistPlayer(player);
+      questOnEvent(player, 'craft');
+      return;
+    }
+    const recipe = RECIPES[msg.recipe];
+    if (!recipe) return reject('unknown_recipe');
+    if (!payMat(recipe)) return reject('not_enough_materials');
+    if (GEAR_IDS.includes(msg.recipe)) { // 渔具：新增一件满耐久实例
+      if (!player.gear) player.gear = sanitizeGear(null);
+      player.gear[msg.recipe].push(TOOL_DURABILITY);
+    } else {
+      player.tools[msg.recipe] = TOOL_DURABILITY; // 石斧/石镐覆盖耐久，材料照扣
+    }
     player.conn.send({ type: 'craft_result', recipe: msg.recipe,
-      tools: sanitizeTools(player.tools) });
+      tools: sanitizeTools(player.tools), gear: sanitizeGear(player.gear) });
     player.conn.send({ type: 'inventory', ...publicInventory(player) });
     persistPlayer(player); // 账号落盘；访客无账号只记账
     broadcast({ type: 'player_tools', id: player.id, tools: toolsSummary(player) });
@@ -2955,10 +3320,9 @@ export function createGameServer({ log = console.log, busSpeed = 13, busDwellMs 
       const l = world.listings.get(String(msg.listingId || ''));
       if (!l || l.status !== 'active')
         return result('market_delist', false, 'listing_gone');
-      const view = accountInvView(l.seller);
-      if (!view) return result('market_delist', false, 'no_such_user');
       world.listings.delete(l.id);
-      addItemTo(view.inv, l.item, l.qty); // 托管物资退回卖家（离线也退）
+      const view = refundListing(l); // 挂卖退物资/求购退豆币（离线也退）
+      if (!view) return result('market_delist', false, 'no_such_user');
       logEconomy({ kind: 'market_gm_delist', seller: l.seller,
         item: l.item, qty: l.qty, by: player.usernameLower });
       auditGM(player, 'market_delist', l.seller,
@@ -3051,13 +3415,14 @@ export function createGameServer({ log = console.log, busSpeed = 13, busDwellMs 
         return result('grant', false, 'bad_coins');
       const item = hasItem ? String(msg.item) : null;
       const isTool = hasItem && TOOL_IDS.includes(item); // GM 也可直接发工具（耐久 100）
-      if (hasItem && !ITEM_IDS.includes(item) && !isTool)
+      if (hasItem && !TRADE_ITEM_IDS.includes(item) && !isTool)
         return result('grant', false, 'unknown_item');
       const qty = msg.qty === undefined ? 1 : msg.qty;
       if (hasItem && !validQty(qty)) return result('grant', false, 'bad_qty');
       const view = accountInvView(toUn); // 在线改 player，离线改账号背包
       if (!view.inv.fish) view.inv.fish = {};
       if (!view.inv.ores) view.inv.ores = {};
+      if (!view.inv.gear) view.inv.gear = sanitizeGear(null);
       for (const f of FISH_SPECIES) if (!Number.isInteger(view.inv.fish[f.id])) view.inv.fish[f.id] = 0;
       for (const k of Object.keys(ORE_HP)) if (!Number.isInteger(view.inv.ores[k])) view.inv.ores[k] = 0;
       const parts = [];
@@ -3242,6 +3607,8 @@ export function createGameServer({ log = console.log, busSpeed = 13, busDwellMs 
       case 'chop': handleChop(player, msg); break;
       case 'fish_cast': handleFishCast(player, msg); break;
       case 'fish_hook': handleFishHook(player, false); break;
+      case 'fish_retrieve': handleFishRetrieve(player); break;
+      case 'fish_net_throw': handleFishNetThrow(player); break;
       case 'fish_reel': handleFishHook(player, true); break; // 旧客户端兼容
       case 'fish_pull': handleFishPull(player, msg); break;
       case 'fish_dex_list': player.conn.send(fishDexMsg(player)); break;
@@ -3268,7 +3635,7 @@ export function createGameServer({ log = console.log, busSpeed = 13, busDwellMs 
       case 'trade_request': case 'trade_respond': case 'trade_offer':
       case 'trade_confirm': case 'trade_cancel': handleTrade(player, msg); break;
       case 'market_list': case 'market_create': case 'market_buy':
-      case 'market_cancel': handleMarket(player, msg); break;
+      case 'market_cancel': case 'market_sell_to': handleMarket(player, msg); break;
       case 'quest_list': case 'quest_accept': case 'quest_turnin':
       case 'quest_abandon': handleQuest(player, msg); break;
       case 'wish_list': case 'wish_accept': case 'wish_advance':
