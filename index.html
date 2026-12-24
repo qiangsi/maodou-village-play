@@ -402,7 +402,14 @@
       <div class="partCard" id="partTown"><b id="ptName">毛豆镇</b><span>Godot</span><br><span class="tag test" id="ptTag">测试服</span></div>
     </div>
     <input id="nick" maxlength="12" placeholder="昵称">
-    <button id="enter">进入村子</button>
+    <div id="acctConfirm" style="display:none">
+      <p id="acctConfirmText" style="margin:8px 0"></p>
+      <button id="acctEnter">进入毛豆村</button>
+      <div class="acctBtns">
+        <button id="acctSwitch" class="alt">切换账号</button>
+      </div>
+    </div>
+    <button id="enter">游客进入</button>
     <div id="acctBox">
       <input id="acctUser" maxlength="16" autocomplete="username" placeholder="账号">
       <input id="acctPass" type="password" maxlength="64" autocomplete="current-password" placeholder="密码">
@@ -1437,7 +1444,7 @@ for(const k of Object.keys(FISH_METHOD_I18N))
   Object.assign(FISH_I18N[k]||(FISH_I18N[k]={}),FISH_METHOD_I18N[k]);
 function fishT(key){ const d=FISH_I18N[lang]||FISH_I18N['zh-CN'];
   return d[key]||FISH_I18N['zh-CN'][key]||key; }
-const BUILD_VERSION='2026-12-24.11'; // 版本标识：登录页/HUD 显示，排查缓存旧版
+const BUILD_VERSION='2026-12-25.1'; // 版本标识：登录页/HUD 显示，排查缓存旧版
 const DEFAULT_SERVER='wss://1-94-255-126.sslip.io';
 // 默认联机：无 ?server= 也连默认服务器（旧版无参数=单机，互相看不见的根因）；
 // ?server= 覆盖，?solo=1 才单机
@@ -1751,10 +1758,10 @@ function pinchCamDist(startDist,curDist,startCam,exp){ // 双指张开=拉近，
   if(!(startDist>0)||!(curDist>0)) return clamp(startCam,CAM_MIN,CAM_MAX);
   return clamp(startCam*Math.pow(startDist/curDist,exp||1),CAM_MIN,CAM_MAX);
 }
-function nameplateOpacity(dist){ // 近清晰、远渐隐、>80米隐藏
-  if(dist>80) return 0;
-  if(dist<=35) return 1;
-  return clamp(1-(dist-35)/45,0,1);
+function nameplateOpacity(dist){ // 走近才显示：<=8米全显、8-12米渐隐、>12米隐藏（头顶不顶名字）
+  if(dist>12) return 0;
+  if(dist<=8) return 1;
+  return clamp((12-dist)/4,0,1);
 }
 function uidTagText(uid,guestLabel){ return (uid===null||uid===undefined)?guestLabel:'#'+uid; }
 function nameplateText(name,uid,guestLabel,teammate){
@@ -5522,7 +5529,7 @@ function updateNetHud(){
       ]});
   };
   Net.tick=function(dt){
-    // 远程玩家插值 + 名字牌距离渐隐（>80米隐藏）+ 步态动画
+    // 远程玩家插值 + 名字牌近距显示（12米内）+ 步态动画
     for(const r of Net.remotes.values()){
       const distP=Math.hypot(r.x-P.x,r.z-P.z);
       if(r.mesh.userData.nameplate){
@@ -6933,9 +6940,20 @@ function renderMarkerList(){
 /* ============ 三期社交：账号/聊天/好友/组队（联机才有，单机访客可玩） ============ */
 const ACCT_KEY='maodou-village-account-v1';
 const Account={token:null,username:null,pending:null,sentToken:false,guest:false,uid:null,isGM:false};
+const LAST_USER_KEY='maodou-last-username';
 try{ const savedAcct=JSON.parse(localStorage.getItem(ACCT_KEY)||'null');
-  if(savedAcct&&savedAcct.token){ Account.token=savedAcct.token; Account.username=savedAcct.username;
-    $('acctUser').value=savedAcct.username||''; } }catch(e){}
+  if(savedAcct&&savedAcct.token){ Account.token=savedAcct.token; Account.username=savedAcct.username; }
+  const lastUser=(savedAcct&&savedAcct.username)||localStorage.getItem(LAST_USER_KEY)||'';
+  if(lastUser) $('acctUser').value=lastUser; }catch(e){}
+function rememberUsername(u){ try{ if(u) localStorage.setItem(LAST_USER_KEY,u); }catch(e){} }
+function refreshLoginConfirm(){ // 有 token 显示确认页，不再每次输密码；游客须点明确按钮
+  const has=!!Account.token;
+  $('acctConfirm').style.display=has?'block':'none';
+  $('acctBox').style.display=has?'none':'block';
+  $('nick').style.display=has?'none':'';
+  if(has) $('acctConfirmText').textContent='已登录账号：'+(Account.username||'账号')+'，确认后进入毛豆村（正式服）';
+  const eb=$('acctEnter'); if(eb) eb.textContent='以 '+(Account.username||'账号')+' 进入毛豆村';
+}
 const Social={account:null,friends:[],requestsIn:[],team:null,channel:'world',
   dmTo:null,searchResults:[],pendingInvite:null,open:false,isGM:false};
 function myUid(){
@@ -6981,6 +6999,7 @@ $('showMyNameChk').onchange=e=>setShowMyName(e.target.checked);
 $('showMyNameChk2').onchange=e=>setShowMyName(e.target.checked);
 function uidSuffix(uid){ return (uid===null||uid===undefined)?'':' #'+uid; }
 function saveAccountToken(){
+  rememberUsername(Account.username);
   try{ if(Account.token) localStorage.setItem(ACCT_KEY,
       JSON.stringify({token:Account.token,username:Account.username}));
     else localStorage.removeItem(ACCT_KEY); }catch(e){}
@@ -7284,6 +7303,11 @@ function handleSocialMessage(msg){
       // 安全门禁：认证失败绝不进村、不回退访客、不伪装登录成功，停登录页明确报错
       netLog('auth_error',msg.reason);
       Account.pending=null;
+      if(Account.confirming){ // 确认进入失败（过期/别处在线）：回登录页明确报错，不静默变游客/单机
+        Account.confirming=false;
+        if(msg.reason==='bad_token'){ Account.token=null; saveAccountToken(); }
+        try{ sessionStorage.setItem('maodou-login-error',msg.reason); }catch(e){}
+        location.reload(); return true; }
       const authText=FB_I18N[lang]['auth_'+msg.reason]
         ||FB_I18N['zh-CN']['auth_'+msg.reason]
         ||t.acctErr.replace('{r}',msg.reason);
@@ -10366,7 +10390,15 @@ $('resetSave').onclick=e=>{ e.preventDefault();
   if(resolveServerUrl(location.search)) return; // 联机模式不允许重置
   if(confirm(I18N[lang].resetConfirm1)&&confirm(I18N[lang].resetConfirm2)){
     localStorage.removeItem(SAVE_KEY); location.reload(); } };
-document.getElementById('partTown').onclick=()=>{location.href='/town/';};
+document.getElementById('partTown').onclick=()=>{location.href='/town/';}; // 镇登录页确认身份后再进
+refreshLoginConfirm();
+try{ const le=sessionStorage.getItem('maodou-login-error');
+  if(le){ sessionStorage.removeItem('maodou-login-error');
+    setTimeout(()=>loginError(FB_I18N[lang]['auth_'+le]||le),50); } }catch(e){}
+$('acctEnter').onclick=()=>{ Account.guest=false; Account.pending=null; Account.confirming=true; setAuthBusy(true); start(); };
+$('acctSwitch').onclick=()=>{ Account.token=null; Account.username=null; saveAccountToken();
+  try{ $('acctUser').value=localStorage.getItem(LAST_USER_KEY)||''; }catch(e){}
+  refreshLoginConfirm(); $('acctPass').focus(); };
 $('enter').onclick=()=>{ Account.guest=true; Account.pending=null; start(); };
 $('nick').addEventListener('keydown',e=>{ if(e.key==='Enter'){ Account.guest=true; start(); } });
 function loginError(text){
@@ -10374,7 +10406,7 @@ function loginError(text){
   toast(text); setAuthBusy(false);
 }
 function setAuthBusy(b){
-  for(const id of ['enter','acctLogin','acctRegister']){ const el=$(id); if(el) el.disabled=!!b; }
+  for(const id of ['enter','acctLogin','acctRegister','acctEnter','acctSwitch']){ const el=$(id); if(el) el.disabled=!!b; }
   if(b){ const el=$('netModeHint'); if(el){ el.textContent=I18N[lang].netConnecting; el.style.color=''; } }
 }
 const USERNAME_RE=/^[\w\u4e00-\u9fff\u3040-\u309f\u30a0-\u30ff\uff66-\uff9f-]{3,16}$/u; // 与服务端一致：中英文/日文假名/数字/_/-
@@ -10384,6 +10416,7 @@ function startWithAccount(type){
   if(type==='auth_register'&&!USERNAME_RE.test(username)){ toast(ft('auth_bad_username')); return; }
   if(!resolveServerUrl(location.search)){
     toast(I18N[lang].acctSoloHint); return; }
+  rememberUsername(username);
   Account.guest=false;
   Account.pending={type,username,password,
     displayName:$('nick').value.trim()||username};
