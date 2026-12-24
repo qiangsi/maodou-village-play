@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
-# 毛豆镇 pck-only 更新（town-2026-12-24.6）：只换 index.pck(+gz)，wasm/js/html 不动
+# 毛豆镇 pck-only 更新（town-2026-12-24.7）：只换 index.pck(+gz)，wasm/js/html 不动
 set -euo pipefail
 DEST="/opt/maodou-village/www/town"
-EXPECTED_SIZE=316020
-EXPECTED_SHA256=7f4a623315eaad35f0f1b689490d5f022befd835d1c263b30ea2681c80cc5ef7
+EXPECTED_SIZE=333044
+EXPECTED_SHA256=f227dee338daf0a2fade3a440044b49710a0b98a38305b82d168ea90e8be1729
 TMP="$(mktemp)"
 curl -fsSL --connect-timeout 15 --max-time 180 \
   "https://raw.githubusercontent.com/qiangsi/maodou-village-play/main/town-update/index.pck.b64" \
@@ -19,4 +19,4 @@ rm -f "$TMP"
 for p in town/index.html town/index.pck town/index.wasm; do
   echo "$p $(curl -s -o /dev/null -w '%{http_code}' "http://127.0.0.1/$p")"
 done
-echo "Done http://1.94.255.126/town/ (town-2026-12-24.6)"
+echo "Done http://1.94.255.126/town/ (town-2026-12-24.7)"
