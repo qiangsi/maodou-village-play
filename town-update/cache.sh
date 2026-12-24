@@ -354,6 +354,4 @@ main() {
   log "Done: /town/ 缓存+gzip 已生效（备份 $BACKUP）"
 }
 
-if [ "${BASH_SOURCE[0]:-}" = "$0" ]; then
-  main "$@"
-fi
+main "$@"
