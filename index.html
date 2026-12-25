@@ -1036,6 +1036,61 @@
     #social,#economy,#landPanel,#questPanel,#settingsPanel,#gm{
       max-height:min(82dvh,680px)}
   }
+
+  /* ============================================================
+     手机端按键适配层（2026-12-26.1）：上下文互动按钮 + 固定钮补
+     租地/设置 + 提示条下移实底。提示不再压视野中心：横屏时
+     hint 贴底边、toast 在上下文按钮上方，均实底不透明。
+     ============================================================ */
+  #hint,#toast{background:#12261a!important;backdrop-filter:none;
+    -webkit-backdrop-filter:none;border:1px solid rgba(255,248,231,.35)}
+  #touchBtns{grid-template-columns:repeat(4,54px);gap:8px;
+    grid-template-areas:"map bag social market" "quest land settings view"
+      "bike gather gather gather"}
+  #btnMap{grid-area:map}#btnBag{grid-area:bag}#btnSocial{grid-area:social}
+  #btnMarket{grid-area:market}#btnQuest{grid-area:quest}#btnLand{grid-area:land}
+  #btnSettings{grid-area:settings}#btnView{grid-area:view}#btnBike{grid-area:bike}
+  #touchBtns button{width:54px;height:54px;font-size:22px;display:flex;
+    flex-direction:column;align-items:center;justify-content:center;gap:0;
+    line-height:1.1;padding:0}
+  #touchBtns .tbLabel{font-size:9px;font-weight:700;letter-spacing:.02em}
+  #btnGather{grid-area:gather;width:auto!important;height:54px!important;
+    font-size:24px!important;border-radius:27px;flex-direction:row;gap:6px}
+  #btnGather .tbLabel{font-size:14px}
+  #ctxBtn{position:fixed;left:50%;transform:translateX(-50%);
+    bottom:calc(58px + var(--mv-safe-b));z-index:8;display:none;
+    min-height:56px;padding:12px 30px;border-radius:28px;cursor:pointer;
+    border:2px solid rgba(255,248,231,.9);touch-action:none;
+    background:linear-gradient(180deg,#f6bc5c,#e8a33d 58%,#d98f2b);
+    color:#2a1a05;font-size:18px;font-weight:800;letter-spacing:.03em;
+    box-shadow:0 10px 26px rgba(4,14,8,.5);white-space:nowrap;
+    max-width:min(92vw,520px);overflow:hidden;text-overflow:ellipsis}
+  body.touch.started #ctxBtn.show{display:block}
+  #ctxBtn:active,#ctxBtn.held{filter:brightness(1.12)}
+  body.mv-blocking-open #ctxBtn{pointer-events:none;opacity:.35}
+  body.touch #craftBtn{display:none!important} /* 工作台走上下文按钮 */
+  body.touch #hint{bottom:calc(10px + var(--mv-safe-b));
+    max-width:min(460px,38vw);font-size:13px;padding:7px 14px}
+  body.touch #toast{top:auto;bottom:calc(126px + var(--mv-safe-b))}
+  body.touch #fishHud{bottom:calc(126px + var(--mv-safe-b))}
+  #settingsPanel .prioBtn{min-width:44px;min-height:44px;padding:6px 8px;
+    border:1px solid rgba(255,255,255,.45);border-radius:8px;
+    background:transparent;color:inherit;cursor:pointer;font-size:15px}
+  #settingsPanel .prioBtn:disabled{opacity:.3;cursor:default}
+  #settingsPanel .prioNum{flex:0 0 30px;text-align:center;font-weight:800;
+    color:#ffd76a}
+  @media (max-width:480px){
+    #touchBtns{grid-template-columns:repeat(4,50px);gap:7px}
+    #touchBtns button{width:50px;height:50px;font-size:20px}
+    #btnGather{height:50px!important}
+  }
+  @media (orientation:portrait){
+    body.touch.started #ctxBtn.show{bottom:calc(208px + var(--mv-safe-b))}
+    body.touch #hint{bottom:calc(274px + var(--mv-safe-b));
+      max-width:min(88vw,520px)}
+    body.touch #toast{bottom:calc(336px + var(--mv-safe-b))}
+    body.touch #fishHud{bottom:calc(274px + var(--mv-safe-b))}
+  }
 </style>
 <script type="importmap">
 {"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js"}}
@@ -1329,9 +1384,11 @@
   </div></div></div>
 <div id="touchUI">
   <div id="joyBase"><div id="joyKnob"></div></div>
+  <button id="ctxBtn" aria-label="interact"></button>
   <div id="touchBtns">
-    <button id="btnMap">🗺</button><button id="btnBag">🎒</button><button id="btnSocial">💬</button><button id="btnMarket">🛒</button>
-    <button id="btnBike">🚲</button><button id="btnQuest">📜</button><button id="btnView">👁</button><button id="btnGather">✋</button>
+    <button id="btnMap"><span>🗺</span><span class="tbLabel" data-tb="map"></span></button><button id="btnBag"><span>🎒</span><span class="tbLabel" data-tb="bag"></span></button><button id="btnSocial"><span>💬</span><span class="tbLabel" data-tb="social"></span></button><button id="btnMarket"><span>🛒</span><span class="tbLabel" data-tb="market"></span></button>
+    <button id="btnQuest"><span>📜</span><span class="tbLabel" data-tb="quest"></span></button><button id="btnLand"><span>🏡</span><span class="tbLabel" data-tb="land"></span></button><button id="btnSettings"><span>⚙</span><span class="tbLabel" data-tb="settings"></span></button><button id="btnView"><span>👁</span><span class="tbLabel" data-tb="view"></span></button>
+    <button id="btnBike"><span id="btnBikeIcon">🚲</span><span class="tbLabel" data-tb="bike"></span></button><button id="btnGather"><span>✋</span><span class="tbLabel" data-tb="gather"></span></button>
   </div>
 </div>
 <div id="rotate"><div>
@@ -1363,7 +1420,7 @@ const I18N = {
     oreGone:'矿点已挖空，过会儿再来',emptyBag:'背包还空着，去砍树、钓鱼、挖矿吧',
     rar_common:'普通',rar_uncommon:'少见',rar_rare:'稀有',rar_epic:'珍稀',rar_legendary:'传说',rar_junk:'杂物',
     sp_crucian:'鲫鱼',sp_carp:'鲤鱼',sp_grass:'草鱼',sp_silver:'鲢鱼',sp_whitebait:'白条',sp_gudgeon:'麦穗鱼',sp_loach:'泥鳅',sp_catfish:'鲶鱼',sp_bream:'鳊鱼',sp_perch:'鲈鱼',sp_yellowhead:'黄颡鱼',sp_mandarin:'鳜鱼',sp_snakehead:'黑鱼',sp_turtle:'甲鱼',
-    ore_stone:'石头',ore_iron:'铁矿',ore_copper:'铜矿',rotateTitle:'请横屏游玩',rotateHint:'把手机横过来，视野更宽，操作更顺手',rotateGo:'尝试自动横屏',rotateSkip:'继续竖屏',keysTouch:'左摇杆移动 · 滑动屏幕转视角 · ✋采集 · 🚲骑车 · 👁视角',gather:'采集',sound:'声音',busBoard:'按 E 上公交（0.5 豆币 · 全程票）',busAlight:'按 E 下车',
+    ore_stone:'石头',ore_iron:'铁矿',ore_copper:'铜矿',rotateTitle:'请横屏游玩',rotateHint:'把手机横过来，视野更宽，操作更顺手',rotateGo:'尝试自动横屏',rotateSkip:'继续竖屏',keysTouch:'左摇杆移动 · 滑动屏幕转视角 · 点中间大按钮互动（砍树/上车/租地等）· 🏡租地盖房',gather:'采集',sound:'声音',busBoard:'按 E 上公交（0.5 豆币 · 全程票）',busAlight:'按 E 下车',
     busNoCoins:'豆币不够，车票要 0.5 豆币（去收购站卖点物资吧）',busTicket:'已买全程票 -0.5 豆币',busGuestFree:'访客免费乘车，注册账号后正常购票（0.5 豆币）',
     busArrive:'🚌 {stop}站到了',busDepartNext:'🚌 开往下一站：{stop}',
     busRiding:'🚌 公交上 · 下一站 {stop} · 到站按 E 下车',busWaitNext:'行驶中，下一站 {stop} 才能下车',
@@ -1377,7 +1434,7 @@ const I18N = {
     workbench:'工作台',craftHint:'按 F 打开工作台合成工具',craftOpen:'🛠 工作台',craftBtn:'合成',craftNeed:'材料不足',craftDone:'合成成功：{tool}（耐久100）',craftFail:'合成失败：{r}',craftRecipe:'{wood} 木材 + {stone} 石头',tool_stone_axe:'石斧',tool_stone_pick:'石镐',durability:'耐久 {n}/100',toolNone:'未持有',toolBroke:'{tool} 耐久耗尽，已损坏',toolsHud:'工具',craftFar:'走近乔村工作台才能合成',craftDescAxe:'砍树伤害翻倍（2斧倒树）',craftDescPick:'挖矿伤害翻倍（敲击减半）',
     land:'租地盖房',landTitle:'🏡 宅基地（16×16米）',plotN:'{n}号地',plotFree:'空地可租',plotMine:'我的地',plotOwner:'主人 {name}',plotExpires:'到期 {date}',plotLeft:'剩 {d} 天 {h} 小时',plotRent:'租地 {n} 豆币/{d}天',plotRenew:'续租 +{d}天（{n} 豆币）',plotRelease:'退租',plotRule:'规则：{n} 豆币租 {d} 天 · 一人限租 1 块 · 续租每次 +{d} 天 · 到期/退租时房子打包收进房屋模型包、可在新地块一键摆出或拆解回收一半材料 · 提前退租不退租金 · 队友可帮忙建造 · 拆除返还一半材料给主人。租的是游戏内地块，与现实土地无关。',plotDist:'距你 {d} 米',plotNearHint:'走到地块边才能租/续/退/建造',plotBuildings:'建筑 {n} 件',build:'建造',buildTitle:'🔨 建造（2米网格）',buildOpen:'打开建造',rotate:'↻ 旋转 (R)',level:'层',buildPlaceLabel:'放置 (V)',demolish:'拆除 (X)',buildHint:'走到自己的地里，面朝要放的格子（半透明预览），点放置。墙/门/窗/栅栏贴格子边，R 旋转方向；二层墙和屋顶切到 2 层。拆除拆离你最近的建筑，返还一半材料给主人。',piece_foundation:'地基',piece_floor:'地板',piece_wall:'墙',piece_door_wall:'门墙',piece_window_wall:'窗墙',piece_fence:'栅栏',piece_roof:'屋顶',piece_campfire:'篝火',piece_chest:'储物箱',piece_table:'桌子',landNeedAccount:'租地盖房需注册账号（访客只能看）',landOkRent:'租地成功！打开建造盖房子吧',landOkRenew:'续租成功',landOkRelease:'已退租，房子已打包收进房屋模型包',landExpired:'你的地块到期了，房子已打包收进房屋模型包',buildOk:'建好了',demolishOk:'已拆除，返还一半材料给主人',landFail:'操作失败：{r}',plotHint:'🏡 {n}号地 · {state} · 按 G 打开宅基地',gmPlots:'地块',gmClearPlot:'清建筑',gmPlotFree:'空地',lr_need_account:'需注册账号',lr_not_enough_coins:'豆币不足',lr_already_have_plot:'一人限租一块，先退掉现在的',lr_plot_taken:'这块地已被租走',lr_not_owner:'不是你的地（队友才能帮忙建造）',lr_too_far:'离地块太远，走近点',lr_not_enough_materials:'木头/石头不足',lr_cell_occupied:'这个格子已有同类建筑，调整位置/朝向再试',lr_too_many_buildings:'建筑数量已达上限',lr_plot_free:'这块地还没人租',lr_renew_too_far_ahead:'续租已到上限（最多提前28天）',lr_unknown_piece:'未知建造件',lr_bad_grid:'格子不在地块内，调整位置/朝向再试',lr_bad_name:'地块名不合法（1-16字）',lr_same_name:'与现在的地块名相同',lr_name_taken:'这个地块名已被占用，换一个试试',lr_house_not_found:'房屋模型不存在或已用掉',lr_occupied:'地块上已有建筑，先清空再摆出房屋',lr_out_of_plot:'超出地块范围，调整位置/朝向再试',lr_bad_orientation:'朝向不合法，调整位置/朝向再试',
     settings:'设置',sensTitle:'灵敏度',sensMouse:'鼠标视角',sensTouch:'触屏滑动',sensZoom:'缩放（滚轮/捏合）',
-    keybindTitle:'自定义按键',keybindHint:'点按键按钮后按任意键绑定；方向键始终可移动；Esc 取消绑定。',
+    keybindTitle:'自定义按键',keybindHint:'点按键按钮后按任意键绑定；列表顺序即优先级（↑↓调整），同键可重复绑定，按下时优先级高（序号小）的动作先触发；方向键始终可移动；Esc 取消绑定。',
     keybindTouch:'触屏设备用摇杆和按钮操作，自定义按键不适用。',pressKey:'请按键…',keyConflict:'按键「{key}」已绑定「{act}」，已交换',
     resetDefaults:'恢复默认',settingsResetDone:'设置已恢复默认',
     act_forward:'前进',act_back:'后退',act_left:'左移',act_right:'右移',act_run:'奔跑',act_interact:'采集/交互',
@@ -1398,7 +1455,7 @@ const I18N = {
     oreGone:'礦點已挖空，過會兒再來',emptyBag:'背包還空著，去砍樹、釣魚、挖礦吧',
     rar_common:'普通',rar_uncommon:'少見',rar_rare:'稀有',rar_epic:'珍稀',rar_legendary:'傳說',rar_junk:'雜物',
     sp_crucian:'鯽魚',sp_carp:'鯉魚',sp_grass:'草魚',sp_silver:'鰱魚',sp_whitebait:'白條',sp_gudgeon:'麥穗魚',sp_loach:'泥鰍',sp_catfish:'鯰魚',sp_bream:'鯿魚',sp_perch:'鱸魚',sp_yellowhead:'黃顙魚',sp_mandarin:'鱖魚',sp_snakehead:'黑魚',sp_turtle:'甲魚',
-    ore_stone:'石頭',ore_iron:'鐵礦',ore_copper:'銅礦',rotateTitle:'請橫屏遊玩',rotateHint:'把手機橫過來，視野更寬，操作更順手',rotateGo:'嘗試自動橫屏',rotateSkip:'繼續豎屏',keysTouch:'左搖桿移動 · 滑動螢幕轉視角 · ✋採集 · 🚲騎車',gather:'採集',sound:'聲音',busBoard:'按 E 上公車（0.5 豆幣 · 全程票）',busAlight:'按 E 下車',
+    ore_stone:'石頭',ore_iron:'鐵礦',ore_copper:'銅礦',rotateTitle:'請橫屏遊玩',rotateHint:'把手機橫過來，視野更寬，操作更順手',rotateGo:'嘗試自動橫屏',rotateSkip:'繼續豎屏',keysTouch:'左搖桿移動 · 滑動螢幕轉視角 · 點中間大按鈕互動（砍樹/上車/租地等）· 🏡租地蓋房',gather:'採集',sound:'聲音',busBoard:'按 E 上公車（0.5 豆幣 · 全程票）',busAlight:'按 E 下車',
     busNoCoins:'豆幣不夠，車票要 0.5 豆幣（去收購站賣點物資吧）',busTicket:'已買全程票 -0.5 豆幣',busGuestFree:'訪客免費乘車，註冊帳號後正常購票（0.5 豆幣）',
     busArrive:'🚌 {stop}站到了',busDepartNext:'🚌 開往下一站：{stop}',
     busRiding:'🚌 公車上 · 下一站 {stop} · 到站按 E 下車',busWaitNext:'行駛中，下一站 {stop} 才能下車',
@@ -1412,7 +1469,7 @@ const I18N = {
     workbench:'工作台',craftHint:'按 F 打開工作台合成工具',craftOpen:'🛠 工作台',craftBtn:'合成',craftNeed:'材料不足',craftDone:'合成成功：{tool}（耐久100）',craftFail:'合成失敗：{r}',craftRecipe:'{wood} 木材 + {stone} 石頭',tool_stone_axe:'石斧',tool_stone_pick:'石鎬',durability:'耐久 {n}/100',toolNone:'未持有',toolBroke:'{tool} 耐久耗盡，已損壞',toolsHud:'工具',craftFar:'走近喬村工作台才能合成',craftDescAxe:'砍樹傷害翻倍（2斧倒樹）',craftDescPick:'挖礦傷害翻倍（敲擊減半）',
     land:'租地蓋房',landTitle:'🏡 宅基地（16×16米）',plotN:'{n}號地',plotFree:'空地可租',plotMine:'我的地',plotOwner:'主人 {name}',plotExpires:'到期 {date}',plotLeft:'剩 {d} 天 {h} 小時',plotRent:'租地 {n} 豆幣/{d}天',plotRenew:'續租 +{d}天（{n} 豆幣）',plotRelease:'退租',plotRule:'規則：{n} 豆幣租 {d} 天 · 一人限租 1 塊 · 續租每次 +{d} 天 · 到期/退租時房子打包收進房屋模型包、可在新地塊一鍵擺出或拆解回收一半材料 · 提前退租不退租金 · 隊友可幫忙建造 · 拆除返還一半材料給主人。租的是遊戲內地塊，與現實土地無關。',plotDist:'距你 {d} 米',plotNearHint:'走到地塊邊才能租/續/退/建造',plotBuildings:'建築 {n} 件',build:'建造',buildTitle:'🔨 建造（2米網格）',buildOpen:'開啟建造',rotate:'↻ 旋轉 (R)',level:'層',buildPlaceLabel:'放置 (V)',demolish:'拆除 (X)',buildHint:'走到自己的地裡，面朝要放的格子（半透明預覽），點放置。牆/門/窗/柵欄貼格子邊，R 旋轉方向；二層牆和屋頂切到 2 層。拆除拆離你最近的建築，返還一半材料給主人。',piece_foundation:'地基',piece_floor:'地板',piece_wall:'牆',piece_door_wall:'門牆',piece_window_wall:'窗牆',piece_fence:'柵欄',piece_roof:'屋頂',piece_campfire:'篝火',piece_chest:'儲物箱',piece_table:'桌子',landNeedAccount:'租地蓋房需註冊帳號（訪客只能看）',landOkRent:'租地成功！開啟建造蓋房子吧',landOkRenew:'續租成功',landOkRelease:'已退租，房子已打包收進房屋模型包',landExpired:'你的地塊到期了，房子已打包收進房屋模型包',buildOk:'建好了',demolishOk:'已拆除，返還一半材料給主人',landFail:'操作失敗：{r}',plotHint:'🏡 {n}號地 · {state} · 按 G 開啟宅基地',gmPlots:'地塊',gmClearPlot:'清建築',gmPlotFree:'空地',lr_need_account:'需註冊帳號',lr_not_enough_coins:'豆幣不足',lr_already_have_plot:'一人限租一塊，先退掉現在的',lr_plot_taken:'這塊地已被租走',lr_not_owner:'不是你的地（隊友才能幫忙建造）',lr_too_far:'離地塊太遠，走近點',lr_not_enough_materials:'木頭/石頭不足',lr_cell_occupied:'這個格子已有同類建築，調整位置/朝向再試',lr_too_many_buildings:'建築數量已達上限',lr_plot_free:'這塊地還沒人租',lr_renew_too_far_ahead:'續租已到上限（最多提前28天）',lr_unknown_piece:'未知建造件',lr_bad_grid:'格子不在地塊內，調整位置/朝向再試',lr_bad_name:'地塊名不合法（1-16字）',lr_same_name:'與現在的地塊名相同',lr_name_taken:'這個地塊名已被佔用，換一個試試',lr_house_not_found:'房屋模型不存在或已用掉',lr_occupied:'地塊上已有建築，先清空再擺出房屋',lr_out_of_plot:'超出地塊範圍，調整位置/朝向再試',lr_bad_orientation:'朝向不合法，調整位置/朝向再試',
     settings:'設定',sensTitle:'靈敏度',sensMouse:'滑鼠視角',sensTouch:'觸控滑動',sensZoom:'縮放（滾輪/捏合）',
-    keybindTitle:'自訂按鍵',keybindHint:'點按鍵按鈕後按任意鍵綁定；方向鍵始終可移動；Esc 取消綁定。',
+    keybindTitle:'自訂按鍵',keybindHint:'點按鍵按鈕後按任意鍵綁定；列表順序即優先級（↑↓調整），同鍵可重複綁定，按下時優先級高（序號小）的動作先觸發；方向鍵始終可移動；Esc 取消綁定。',
     keybindTouch:'觸控裝置用搖桿和按鈕操作，自訂按鍵不適用。',pressKey:'請按鍵…',keyConflict:'按鍵「{key}」已綁定「{act}」，已交換',
     resetDefaults:'恢復預設',settingsResetDone:'設定已恢復預設',
     act_forward:'前進',act_back:'後退',act_left:'左移',act_right:'右移',act_run:'奔跑',act_interact:'採集/互動',
@@ -1433,7 +1490,7 @@ const I18N = {
     oreGone:'Vein mined out, come back later',emptyBag:'Empty pack — chop, fish or mine something',
     rar_common:'Common',rar_uncommon:'Uncommon',rar_rare:'Rare',rar_epic:'Epic',rar_legendary:'Legendary',rar_junk:'Junk',
     sp_crucian:'Crucian carp',sp_carp:'Carp',sp_grass:'Grass carp',sp_silver:'Silver carp',sp_whitebait:'Whitebait',sp_gudgeon:'Topmouth gudgeon',sp_loach:'Loach',sp_catfish:'Catfish',sp_bream:'Bream',sp_perch:'Perch',sp_yellowhead:'Yellowhead catfish',sp_mandarin:'Mandarin fish',sp_snakehead:'Snakehead',sp_turtle:'Softshell turtle',
-    ore_stone:'Stone',ore_iron:'Iron ore',ore_copper:'Copper ore',rotateTitle:'Please rotate to landscape',rotateHint:'Turn your phone sideways for a wider view and easier controls',rotateGo:'Try auto-rotate',rotateSkip:'Stay in portrait',keysTouch:'Left stick to move · swipe to look · ✋ gather · 🚲 bike',gather:'Gather',sound:'Sound',busBoard:'Press E to board the bus (0.5 coins · flat fare)',busAlight:'Press E to get off',
+    ore_stone:'Stone',ore_iron:'Iron ore',ore_copper:'Copper ore',rotateTitle:'Please rotate to landscape',rotateHint:'Turn your phone sideways for a wider view and easier controls',rotateGo:'Try auto-rotate',rotateSkip:'Stay in portrait',keysTouch:'Left stick to move · swipe to look · tap the big center button to interact (chop / ride / rent land) · 🏡 land',gather:'Gather',sound:'Sound',busBoard:'Press E to board the bus (0.5 coins · flat fare)',busAlight:'Press E to get off',
     busNoCoins:'Not enough bean coins — fare is 0.5 (sell something at the buy-back stall)',busTicket:'Flat-fare ticket -0.5 coins',busGuestFree:'Guests ride free; register an account to buy tickets (0.5 coins)',
     busArrive:'🚌 Arriving at {stop}',busDepartNext:'🚌 Next stop: {stop}',
     busRiding:'🚌 On the bus · next stop {stop} · press E at a stop to get off',
@@ -1448,7 +1505,7 @@ const I18N = {
     workbench:'Workbench',craftHint:'Press F to craft tools at the workbench',craftOpen:'🛠 Workbench',craftBtn:'Craft',craftNeed:'Not enough materials',craftDone:'Crafted: {tool} (durability 100)',craftFail:'Crafting failed: {r}',craftRecipe:'{wood} wood + {stone} stone',tool_stone_axe:'Stone axe',tool_stone_pick:'Stone pick',durability:'Durability {n}/100',toolNone:'Not owned',toolBroke:'{tool} broke (durability used up)',toolsHud:'Tools',craftFar:'Go to the Qiaocun workbench to craft',craftDescAxe:'Double chopping damage (2 hits per tree)',craftDescPick:'Double mining damage (half the hits)',
     land:'Land & Build',landTitle:'🏡 Homestead plots (16×16 m)',plotN:'Plot {n}',plotFree:'Vacant',plotMine:'My plot',plotOwner:'Owner {name}',plotExpires:'Expires {date}',plotLeft:'{d}d {h}h left',plotRent:'Rent {n} coins/{d}d',plotRenew:'Renew +{d}d ({n} coins)',plotRelease:'Release',plotRule:'Rules: {n} coins for {d} days · one plot per person · renew adds {d} days · on expiry/release your house is packed into the house model pack to place on a new plot or dismantle for half the materials · early release refunds nothing · teammates may help build · demolishing refunds half the materials to the owner. In-game land only, unrelated to real land.',plotDist:'{d} m away',plotNearHint:'Walk to the plot to rent/renew/release/build',plotBuildings:'{n} buildings',build:'Build',buildTitle:'🔨 Build (2 m grid)',buildOpen:'Open build menu',rotate:'↻ Rotate (R)',level:'Floor',buildPlaceLabel:'Place (V)',demolish:'Demolish (X)',buildHint:'Stand on your plot, face the target cell (ghost preview) and place. Walls/doors/windows/fences sit on the cell edge; R rotates. Switch to floor 2 for upper walls and roofs. Demolish removes the nearest building and refunds half its materials to the owner.',piece_foundation:'Foundation',piece_floor:'Floor',piece_wall:'Wall',piece_door_wall:'Door wall',piece_window_wall:'Window wall',piece_fence:'Fence',piece_roof:'Roof',piece_campfire:'Campfire',piece_chest:'Chest',piece_table:'Table',landNeedAccount:'Renting/building needs an account (guests can only look)',landOkRent:'Plot rented! Open the build menu',landOkRenew:'Renewed',landOkRelease:'Released — house packed into the house model pack',landExpired:'Your plot expired; house packed into the house model pack',buildOk:'Built',demolishOk:'Demolished; half the materials refunded to the owner',landFail:'Failed: {r}',plotHint:'🏡 Plot {n} · {state} · press G for plots',gmPlots:'Plots',gmClearPlot:'Clear buildings',gmPlotFree:'vacant',lr_need_account:'account required',lr_not_enough_coins:'not enough coins',lr_already_have_plot:'one plot per person; release yours first',lr_plot_taken:'already rented',lr_not_owner:'not your plot (teammates may help)',lr_too_far:'too far from the plot',lr_not_enough_materials:'not enough wood/stone',lr_cell_occupied:'cell already has that kind of piece — adjust position/orientation',lr_too_many_buildings:'building limit reached',lr_plot_free:'plot is vacant',lr_renew_too_far_ahead:'renewal cap reached (28 days ahead max)',lr_unknown_piece:'unknown piece',lr_bad_grid:'cell outside the plot — adjust position/orientation',lr_bad_name:'invalid plot name (1-16 chars)',lr_same_name:'that is already the plot name',lr_name_taken:'that plot name is taken',lr_house_not_found:'house model not found or already used',lr_occupied:'plot already has buildings — clear it before placing a house',lr_out_of_plot:'outside the plot — adjust position/orientation',lr_bad_orientation:'invalid orientation — adjust position/orientation',
     settings:'Settings',sensTitle:'Sensitivity',sensMouse:'Mouse look',sensTouch:'Touch swipe',sensZoom:'Zoom (wheel/pinch)',
-    keybindTitle:'Custom keys',keybindHint:'Click a key button, then press any key to bind. Arrow keys always move. Esc cancels.',
+    keybindTitle:'Custom keys',keybindHint:'Click a key button, then press any key to bind. List order is priority (use ↑↓); the same key may be bound to several actions — the highest priority (smallest number) fires first. Arrow keys always move. Esc cancels.',
     keybindTouch:'Touch devices use the joystick and buttons; custom keys do not apply.',pressKey:'Press a key…',
     keyConflict:'Key "{key}" was bound to "{act}" — swapped',resetDefaults:'Reset defaults',settingsResetDone:'Settings reset to defaults',
     act_forward:'Move forward',act_back:'Move back',act_left:'Move left',act_right:'Move right',act_run:'Run',act_interact:'Gather / interact',
@@ -1469,7 +1526,7 @@ const I18N = {
     oreGone:'鉱脈は掘り尽くした、後でまた',emptyBag:'リュックは空っぽです。木を切ったり、釣りをしたり、鉱石を掘ったりしてみましょう',
     rar_common:'普通',rar_uncommon:'やや珍しい',rar_rare:'レア',rar_epic:'激レア',rar_legendary:'伝説',rar_junk:'ガラクタ',
     sp_crucian:'フナ',sp_carp:'コイ',sp_grass:'ソウギョ',sp_silver:'ハクレン',sp_whitebait:'カワイワシ',sp_gudgeon:'モツゴ',sp_loach:'ドジョウ',sp_catfish:'ナマズ',sp_bream:'ダントウボウ',sp_perch:'バス',sp_yellowhead:'ギギ',sp_mandarin:'ケツギョ',sp_snakehead:'ライギョ',sp_turtle:'スッポン',
-    ore_stone:'石',ore_iron:'鉄鉱石',ore_copper:'銅鉱石',rotateTitle:'横向きで遊んでください',rotateHint:'スマホを横にすると視野が広く操作しやすくなります',rotateGo:'自動で横向きにする',rotateSkip:'縦向きのまま',keysTouch:'左スティック移動 · スワイプで視点 · ✋採集 · 🚲自転車',gather:'採集',sound:'サウンド',busBoard:'Eキーでバスに乗る（0.5豆コイン・均一運賃）',busAlight:'Eキーで降りる',
+    ore_stone:'石',ore_iron:'鉄鉱石',ore_copper:'銅鉱石',rotateTitle:'横向きで遊んでください',rotateHint:'スマホを横にすると視野が広く操作しやすくなります',rotateGo:'自動で横向きにする',rotateSkip:'縦向きのまま',keysTouch:'左スティック移動 · スワイプで視点 · 中央の大きなボタンで操作（伐採/乗車/土地レンタル）· 🏡宅地',gather:'採集',sound:'サウンド',busBoard:'Eキーでバスに乗る（0.5豆コイン・均一運賃）',busAlight:'Eキーで降りる',
     busNoCoins:'豆コインが足りません。運賃は0.5豆コインです（買取所でアイテムを売ってみよう）',busTicket:'均一運賃チケット購入 -0.5豆コイン',busGuestFree:'ゲストは無料で乗車できます。アカウント登録後は通常運賃（0.5豆コイン）がかかります',
     busArrive:'🚌 {stop}に到着',busDepartNext:'🚌 次は{stop}',
     busRiding:'🚌 バス乗車中 · 次は{stop} · 停車中にEキーで降車',
@@ -1484,7 +1541,7 @@ const I18N = {
     workbench:'作業台',craftHint:'Fキーで作業台を開いて道具を作る',craftOpen:'🛠 作業台',craftBtn:'作る',craftNeed:'材料不足',craftDone:'作成成功：{tool}（耐久100）',craftFail:'作成失敗：{r}',craftRecipe:'木材{wood} + 石{stone}',tool_stone_axe:'石の斧',tool_stone_pick:'石のツルハシ',durability:'耐久 {n}/100',toolNone:'未所持',toolBroke:'{tool} が壊れました（耐久切れ）',toolsHud:'道具',craftFar:'喬村の作業台に近づいてください',craftDescAxe:'伐採ダメージ2倍（2回で倒木）',craftDescPick:'採掘ダメージ2倍（回数半分）',
     land:'土地レンタルと建築',landTitle:'🏡 宅地（16×16m）',plotN:'{n}番地',plotFree:'借りられる空き地',plotMine:'自分の土地',plotOwner:'所有者 {name}',plotExpires:'有効期限：{date}',plotLeft:'残り{d}日{h}時間',plotRent:'土地を借りる {n}豆コイン/{d}日',plotRenew:'更新 +{d}日（{n}豆コイン）',plotRelease:'解約',plotRule:'ルール：{n}豆コインで{d}日間 · 一人1区画まで · 更新1回につき+{d}日 · 期限切れ／解約時は家が家モデルパックに収納され、新しい区画にワンクリックで設置したり、解体して材料の半分を回収したりできます · 途中解約でも返金なし · チームメイトも建築をお手伝いできます · 解体すると材料の半分が所有者に返ります。借りるのはゲーム内の区画で、現実の土地とは関係ありません。',plotDist:'ここから{d}m',plotNearHint:'区画のそばに立たないと、土地を借りたり更新・解約したり、建築したりできません。',plotBuildings:'建築物{n}件',build:'建築',buildTitle:'🔨 建築（2mグリッド）',buildOpen:'建築メニューを開く',rotate:'↻ 回転 (R)',level:'階',buildPlaceLabel:'設置 (V)',demolish:'解体 (X)',buildHint:'自分の土地に入り、置きたいマスに向かって（半透明のプレビューを確認して）「配置」を押してください。壁・ドア・窓・柵はマスの辺に沿って置かれ、Rキーで向きを回転できます。2階の壁と屋根は2階に切り替えてから置いてください。「解体」では一番近い建築物が解体され、材料の半分が所有者に返却されます。',piece_foundation:'基礎',piece_floor:'床',piece_wall:'壁',piece_door_wall:'ドア付きの壁',piece_window_wall:'窓付きの壁',piece_fence:'柵',piece_roof:'屋根',piece_campfire:'焚き火',piece_chest:'収納箱',piece_table:'テーブル',landNeedAccount:'土地を借りて家を建てるにはアカウント登録が必要です（ゲストは見るだけです）',landOkRent:'土地を借りられました！建築メニューを開いて家を建てましょう。',landOkRenew:'土地の更新が完了しました',landOkRelease:'解約しました。家は家モデルパックに収納されました。',landExpired:'あなたの区画の期限が切れました。家は家モデルパックに収納されました。',buildOk:'配置しました',demolishOk:'解体しました。材料の半分が所有者に返却されました。',landFail:'操作に失敗しました：{r}',plotHint:'🏡 {n}番地 · {state} · Gキーで宅地を開く',gmPlots:'区画',gmClearPlot:'建築物を全て撤去',gmPlotFree:'空き地',lr_need_account:'アカウント登録が必要',lr_not_enough_coins:'豆コイン不足',lr_already_have_plot:'借りられるのは1人1区画までです。先に今の土地を解約してください。',lr_plot_taken:'この土地はすでに借りられています。',lr_not_owner:'あなたの土地ではありません。建築を手伝えるのは所有者のチームメイトだけです。',lr_too_far:'区画から離れすぎています。近づいてからもう一度お試しください。',lr_not_enough_materials:'木材/石が不足',lr_cell_occupied:'そのマスには同種の建築物があります。位置/向きを調整してください',lr_too_many_buildings:'建築物の数が上限に達しています。これ以上は置けません。',lr_plot_free:'この土地はまだ誰も借りていません。',lr_renew_too_far_ahead:'更新上限（最大28日先まで）',lr_unknown_piece:'不明な建築物です。',lr_bad_grid:'そのマスは区画の外です。位置や向きを変えてもう一度お試しください。',lr_bad_name:'土地名は1〜16文字で入力してください。',lr_same_name:'今の土地名と同じです。別の名前を入力してください。',lr_name_taken:'その土地名はすでに使われています。別の名前をお試しください。',lr_house_not_found:'その家のモデルは見つからないか、すでに使用済みです。',lr_occupied:'その区画にはすでに建築物があります。全て撤去してから家を置いてください。',lr_out_of_plot:'区画の範囲外です。位置や向きを変えてもう一度お試しください。',lr_bad_orientation:'向きが不正です。位置/向きを調整してください',
     settings:'設定',sensTitle:'感度',sensMouse:'マウス視点',sensTouch:'タッチスワイプ',sensZoom:'ズーム（ホイール/ピンチ）',
-    keybindTitle:'キー割り当て',keybindHint:'ボタンをクリックしてから、割り当てたいキーを押してください。方向キーでの移動は常に有効です。Escキーでキャンセルできます。',
+    keybindTitle:'キー割り当て',keybindHint:'ボタンをクリックしてから、割り当てたいキーを押してください。リストの順序が優先順位です（↑↓で変更）。同じキーを複数の操作に割り当てでき、押したときは優先順位の高い（番号の小さい）操作が先に実行されます。方向キーでの移動は常に有効です。Escキーでキャンセルできます。',
     keybindTouch:'タッチ操作の端末ではスティックとボタンを使うため、キー割り当てはできません。',pressKey:'キーを押してください…',
     keyConflict:'「{key}」キーはすでに「{act}」に割り当てられていたため、割り当てを入れ替えました',resetDefaults:'初期設定に戻す',settingsResetDone:'設定を初期値に戻しました',
     act_forward:'前進',act_back:'後退',act_left:'左移動',act_right:'右移動',act_run:'ダッシュ',act_interact:'採集/インタラクト',
@@ -2108,7 +2165,7 @@ for(const k of Object.keys(FISH_METHOD_I18N))
   Object.assign(FISH_I18N[k]||(FISH_I18N[k]={}),FISH_METHOD_I18N[k]);
 function fishT(key){ const d=FISH_I18N[lang]||FISH_I18N['zh-CN'];
   return d[key]||FISH_I18N['zh-CN'][key]||key; }
-const BUILD_VERSION='2026-12-25.7'; // 版本标识：登录页/HUD 显示，排查缓存旧版
+const BUILD_VERSION='2026-12-26.1'; // 版本标识：登录页/HUD 显示，排查缓存旧版
 const DEFAULT_SERVER='wss://1-94-255-126.sslip.io';
 // 默认联机：无 ?server= 也连默认服务器（旧版无参数=单机，互相看不见的根因）；
 // ?server= 覆盖，?solo=1 才单机
@@ -2284,7 +2341,9 @@ const DEFAULT_KEYS={forward:'KeyW',back:'KeyS',left:'KeyA',right:'KeyD',run:'Shi
   view:'KeyV'}; // view 与 buildPlace 共用 V：建造面板打开时放置，否则切换视角（C 已被社交占用）
 const ARROW_ACTIONS={ArrowUp:'forward',ArrowDown:'back',ArrowLeft:'left',ArrowRight:'right'};
 const SENS_MIN=0.3,SENS_MAX=2.5;
-const Settings={keys:{...DEFAULT_KEYS},sens:{mouse:1,touch:1,zoom:1},anim:true,
+const DEFAULT_KEY_PRIORITY=[...KEY_ACTIONS]; // 序号小=优先级高；旧存档无此字段时用默认顺序
+const Settings={keys:{...DEFAULT_KEYS},keyPriority:[...DEFAULT_KEY_PRIORITY],
+  sens:{mouse:1,touch:1,zoom:1},anim:true,
   detailModels:true, // 精细模型：NPC/动物/车辆/建筑细节，低配可关回退简模
   viewMode:'third', // 视角偏好：third 第三人称（默认）/ first 第一人称
   hudExpanded:false, // 反馈包：HUD 默认精简（天气/时间/方向），展开状态持久化
@@ -2293,6 +2352,12 @@ try{ const savedSet=JSON.parse(localStorage.getItem(SETTINGS_KEY)||'null');
   if(savedSet){
     if(savedSet.keys) for(const a of KEY_ACTIONS)
       if(typeof savedSet.keys[a]==='string'&&savedSet.keys[a]) Settings.keys[a]=savedSet.keys[a];
+    if(Array.isArray(savedSet.keyPriority)){ // 向后兼容：过滤非法/重复，缺项按默认顺序补尾
+      const seen=new Set(),order=[];
+      for(const a of savedSet.keyPriority)
+        if(KEY_ACTIONS.includes(a)&&!seen.has(a)){ seen.add(a); order.push(a); }
+      for(const a of DEFAULT_KEY_PRIORITY) if(!seen.has(a)) order.push(a);
+      Settings.keyPriority=order; }
     if(savedSet.env){ Settings.env.particles=savedSet.env.particles!==false;
       Settings.env.fixedDay=!!savedSet.env.fixedDay; }
     if(savedSet.anim!==undefined) Settings.anim=savedSet.anim!==false;
@@ -2319,10 +2384,21 @@ try{ $('hud').addEventListener('click',e=>{
   Settings.hudExpanded=!Settings.hudExpanded; saveSettings(); applyHudExpanded(); Sound.ui();
 }); }catch(e){}
 applyHudExpanded();
+function keyPriorityIndex(act){ const i=Settings.keyPriority.indexOf(act);
+  return i<0?KEY_ACTIONS.length:i; }
+function moveKeyPriority(act,dir){ const i=Settings.keyPriority.indexOf(act);
+  const j=i+dir; if(i<0||j<0||j>=Settings.keyPriority.length) return false;
+  [Settings.keyPriority[i],Settings.keyPriority[j]]=
+    [Settings.keyPriority[j],Settings.keyPriority[i]];
+  saveSettings(); return true; }
 function actionForCode(code,buildOpen){
-  const hits=KEY_ACTIONS.filter(a=>Settings.keys[a]===code);
-  if(hits.length>1){ // view/buildPlace 共用一键时按建造面板状态分流
-    if(hits.includes('view')&&hits.includes('buildPlace'))
+  // 同键多动作：按自定义优先级（序号小先触发）；仅 view/buildPlace
+  // 这对默认共用键在两者居前二时保留上下文分流（建造开=放置，否则视角）
+  const hits=KEY_ACTIONS.filter(a=>Settings.keys[a]===code)
+    .sort((a,b)=>keyPriorityIndex(a)-keyPriorityIndex(b));
+  if(hits.length>1){
+    const top2=hits.slice(0,2);
+    if(top2.includes('view')&&top2.includes('buildPlace'))
       return buildOpen?'buildPlace':'view';
     return hits[0];
   }
@@ -2336,13 +2412,167 @@ function keyLabel(code){
   return {ShiftLeft:'Shift',ShiftRight:'Shift R',Enter:'Enter',Space:'Space',
     ArrowUp:'↑',ArrowDown:'↓',ArrowLeft:'←',ArrowRight:'→',Escape:'Esc'}[code]||code;
 }
+/* ---- 手机端文案（2026-12-26.1）：触摸设备提示去键名、改触摸操作；
+   桌面端保持键名提示不变。tx(key,桌面文案) 按设备选文案；
+   stripKeyNames 是 toast/hint 的兜底清洗，防漏网键名。 ---- */
+function isTouchUi(){ try{ return matchMedia('(pointer:coarse)').matches||
+  'ontouchstart' in window||document.body.classList.contains('touch');
+  }catch(e){ return false; } }
+const TOUCH_TEXT={
+ 'zh-CN':{chop:'点「砍树」按钮砍树',bikeOn:'点「骑车」按钮骑共享单车',bikeOff:'点「下车」按钮下车',
+  cast:'点「钓鱼」按钮抛竿',bite:'咬钩了！快点「提竿」按钮！',mine:'点「挖矿」按钮挖矿',
+  busBoard:'点「上公交」按钮上车（0.5 豆币 · 全程票）',busAlight:'点「下车」按钮下车',
+  busRiding:'🚌 公交上 · 下一站 {stop} · 到站后点「下车」按钮',
+  craftHint:'点「工作台」按钮合成工具',map:'大地图',bag:'背包',
+  mapHint:'点按地图添加标注；拖动平移、双指缩放；点地图外或 ✕ 关闭',
+  viewNote:'点 👁 按钮切换视角',
+  plotHint:'🏡 {n}号地 · {state} · 点「租地/宅基地」按钮互动',
+  plotHintNamed:'🏡 {name} · {state} · 点「租地/宅基地」按钮互动',
+  rotate:'↻ 旋转',buildPlaceLabel:'放置',demolish:'拆除',
+  buildHint:'走到自己的地里，面朝要放的格子（半透明预览），点放置。墙/门/窗/栅栏贴格子边，点「旋转」换方向；二层墙和屋顶切到 2 层。拆除拆离你最近的建筑，返还一半材料给主人。',
+  animalHint:'点「抚摸」按钮抚摸{name}',animalFeedHint:'点「喂食」按钮喂{name}一条鱼',
+  questTalk:'点「对话」按钮与{name}对话',wishTalk:'点「对话」按钮与{name}说话',
+  wishTraceHint:'点「查看」按钮看看这里留下的东西',
+  castChooseHint:'点「钓鱼」按钮选择钓法',chooseMethod:'🎣 选择钓法（点按选择）',
+  lureHint:'节奏收线！拍点亮起瞬间点「收线」按钮，命中 3 拍鱼就咬钩',
+  netAimHint:'撒网时机：光圈收拢到中心瞬间点「撒网」按钮！',
+  castHint2:'浮漂下沉瞬间点「提竿」按钮，越快越完美',
+  hooked:'咬住了！按住「收线」按钮收线，鱼挣扎（红）时松开！',
+  struggleHold:'按住「收线」按钮收线',
+  ctxChop:'🪓 砍树',ctxMine:'⛏ 挖矿',ctxFish:'🎣 钓鱼',ctxHook:'🎣 提竿',
+  ctxReel:'🎣 收线',ctxHoldReel:'🎣 按住收线',ctxLure:'🎣 收线',ctxNet:'🕸 撒网',
+  ctxBike:'🚲 骑车',ctxBikeOff:'🚲 下车',ctxBus:'🚌 上公交',ctxBusOff:'🚌 下车',
+  ctxTalk:'💬 与{name}对话',ctxLook:'👀 查看',ctxPet:'🐾 抚摸{name}',
+  ctxFeed:'🐟 喂{name}',ctxCraft:'🛠 工作台',ctxShop:'🏪 收购站',
+  ctxRent:'🏡 租地',ctxBuild:'🔨 建造',ctxLand:'🏡 宅基地',
+  tb_map:'地图',tb_bag:'背包',tb_social:'聊天',tb_market:'交易',tb_quest:'任务',
+  tb_land:'租地',tb_settings:'设置',tb_view:'视角',tb_bike:'骑车',tb_gather:'采集',
+  tb_bus:'上公交',tb_off:'下车'},
+ 'zh-TW':{chop:'點「砍樹」按鈕砍樹',bikeOn:'點「騎車」按鈕騎共享單車',bikeOff:'點「下車」按鈕下車',
+  cast:'點「釣魚」按鈕拋竿',bite:'咬鉤了！快點「提竿」按鈕！',mine:'點「挖礦」按鈕挖礦',
+  busBoard:'點「上公車」按鈕上車（0.5 豆幣 · 全程票）',busAlight:'點「下車」按鈕下車',
+  busRiding:'🚌 公車上 · 下一站 {stop} · 到站後點「下車」按鈕',
+  craftHint:'點「工作台」按鈕合成工具',map:'大地圖',bag:'背包',
+  mapHint:'點按地圖新增標註；拖動平移、雙指縮放；點地圖外或 ✕ 關閉',
+  viewNote:'點 👁 按鈕切換視角',
+  plotHint:'🏡 {n}號地 · {state} · 點「租地/宅基地」按鈕互動',
+  plotHintNamed:'🏡 {name} · {state} · 點「租地/宅基地」按鈕互動',
+  rotate:'↻ 旋轉',buildPlaceLabel:'放置',demolish:'拆除',
+  buildHint:'走到自己的地裡，面朝要放的格子（半透明預覽），點放置。牆/門/窗/柵欄貼格子邊，點「旋轉」換方向；二層牆和屋頂切到 2 層。拆除拆離你最近的建築，返還一半材料給主人。',
+  animalHint:'點「撫摸」按鈕撫摸{name}',animalFeedHint:'點「餵食」按鈕餵{name}一條魚',
+  questTalk:'點「對話」按鈕與{name}對話',wishTalk:'點「對話」按鈕與{name}說話',
+  wishTraceHint:'點「查看」按鈕看看這裡留下的東西',
+  castChooseHint:'點「釣魚」按鈕選擇釣法',chooseMethod:'🎣 選擇釣法（點按選擇）',
+  lureHint:'節奏收線！拍點亮起瞬間點「收線」按鈕，命中 3 拍魚就咬鉤',
+  netAimHint:'撒網時機：光圈收攏到中心瞬間點「撒網」按鈕！',
+  castHint2:'浮漂下沉瞬間點「提竿」按鈕，越快越完美',
+  hooked:'咬住了！按住「收線」按鈕收線，魚掙扎（紅）時鬆開！',
+  struggleHold:'按住「收線」按鈕收線',
+  ctxChop:'🪓 砍樹',ctxMine:'⛏ 挖礦',ctxFish:'🎣 釣魚',ctxHook:'🎣 提竿',
+  ctxReel:'🎣 收線',ctxHoldReel:'🎣 按住收線',ctxLure:'🎣 收線',ctxNet:'🕸 撒網',
+  ctxBike:'🚲 騎車',ctxBikeOff:'🚲 下車',ctxBus:'🚌 上公車',ctxBusOff:'🚌 下車',
+  ctxTalk:'💬 與{name}對話',ctxLook:'👀 查看',ctxPet:'🐾 撫摸{name}',
+  ctxFeed:'🐟 餵{name}',ctxCraft:'🛠 工作台',ctxShop:'🏪 收購站',
+  ctxRent:'🏡 租地',ctxBuild:'🔨 建造',ctxLand:'🏡 宅基地',
+  tb_map:'地圖',tb_bag:'背包',tb_social:'聊天',tb_market:'交易',tb_quest:'任務',
+  tb_land:'租地',tb_settings:'設定',tb_view:'視角',tb_bike:'騎車',tb_gather:'採集',
+  tb_bus:'上公車',tb_off:'下車'},
+ 'en':{chop:'Tap the Chop button',bikeOn:'Tap Ride to take a shared bike',
+  bikeOff:'Tap Get off',cast:'Tap Fish to cast',bite:'Bite! Tap Hook now!',
+  mine:'Tap Mine to dig',
+  busBoard:'Tap Board bus (0.5 coins · flat fare)',busAlight:'Tap Get off',
+  busRiding:'🚌 On the bus · next stop {stop} · tap Get off when it stops',
+  craftHint:'Tap Workbench to craft tools',map:'Map',bag:'Backpack',
+  mapHint:'Tap the map to add a marker; drag to pan, pinch to zoom; tap outside or ✕ to close',
+  viewNote:'Tap the 👁 button to switch view',
+  plotHint:'🏡 Plot {n} · {state} · tap the Rent / Plot button',
+  plotHintNamed:'🏡 {name} · {state} · tap the Rent / Plot button',
+  rotate:'↻ Rotate',buildPlaceLabel:'Place',demolish:'Demolish',
+  buildHint:'Stand on your plot, face the target cell (ghost preview) and tap Place. Walls/doors/windows/fences sit on the cell edge; tap Rotate to turn. Switch to floor 2 for upper walls and roofs. Demolish removes the nearest building and refunds half its materials to the owner.',
+  animalHint:'Tap Pet to pet the {name}',animalFeedHint:'Tap Feed to give the {name} a fish',
+  questTalk:'Tap Talk to speak with {name}',wishTalk:'Tap Talk to speak with {name}',
+  wishTraceHint:'Tap Look to see what was left here',
+  castChooseHint:'Tap Fish to choose a method',chooseMethod:'🎣 Choose method (tap one)',
+  lureHint:'Retrieve on the beat! Tap Reel as each beat lights; 3 hits and it bites',
+  netAimHint:'Cast the net the instant the ring closes on the center — tap Cast net!',
+  castHint2:'Tap Hook the instant the float sinks — faster is perfect',
+  hooked:'Hooked! Hold the Reel button; release while it surges (red)!',
+  struggleHold:'Hold the Reel button',
+  ctxChop:'🪓 Chop',ctxMine:'⛏ Mine',ctxFish:'🎣 Fish',ctxHook:'🎣 Hook',
+  ctxReel:'🎣 Reel',ctxHoldReel:'🎣 Hold to reel',ctxLure:'🎣 Reel',ctxNet:'🕸 Cast net',
+  ctxBike:'🚲 Ride',ctxBikeOff:'🚲 Get off',ctxBus:'🚌 Board bus',ctxBusOff:'🚌 Get off',
+  ctxTalk:'💬 Talk to {name}',ctxLook:'👀 Look',ctxPet:'🐾 Pet {name}',
+  ctxFeed:'🐟 Feed {name}',ctxCraft:'🛠 Workbench',ctxShop:'🏪 Shop',
+  ctxRent:'🏡 Rent land',ctxBuild:'🔨 Build',ctxLand:'🏡 Plot',
+  tb_map:'Map',tb_bag:'Bag',tb_social:'Chat',tb_market:'Trade',tb_quest:'Quests',
+  tb_land:'Land',tb_settings:'Settings',tb_view:'View',tb_bike:'Ride',tb_gather:'Gather',
+  tb_bus:'Bus',tb_off:'Get off'},
+ 'ja':{chop:'「木を切る」ボタンをタップ',bikeOn:'「自転車」ボタンでシェア自転車に乗る',
+  bikeOff:'「降りる」ボタンをタップ',cast:'「釣り」ボタンで仕掛けを投げる',
+  bite:'アタリだ！「合わせる」ボタンをタップ！',mine:'「採掘」ボタンをタップ',
+  busBoard:'「バスに乗る」ボタンをタップ（0.5豆コイン・均一運賃）',
+  busAlight:'「降りる」ボタンをタップ',
+  busRiding:'🚌 バス乗車中 · 次は{stop} · 停車したら「降りる」ボタンをタップ',
+  craftHint:'「作業台」ボタンで道具を作る',map:'地図',bag:'リュック',
+  mapHint:'タップでマーカー追加。ドラッグ移動、ピンチでズーム。外側か✕で閉じる',
+  viewNote:'👁ボタンで視点切替',
+  plotHint:'🏡 {n}番地 · {state} · 「土地を借りる／宅地」ボタンをタップ',
+  plotHintNamed:'🏡 {name} · {state} · 「土地を借りる／宅地」ボタンをタップ',
+  rotate:'↻ 回転',buildPlaceLabel:'設置',demolish:'解体',
+  buildHint:'自分の土地に入り、置きたいマスに向かって（半透明のプレビューを確認して）「設置」をタップしてください。壁・ドア・窓・柵はマスの辺に沿って置かれ、「回転」ボタンで向きを変えられます。2階の壁と屋根は2階に切り替えてから置いてください。「解体」では一番近い建築物が解体され、材料の半分が所有者に返却されます。',
+  animalHint:'「なでる」ボタンで{name}をなでる',animalFeedHint:'「餌をあげる」ボタンで{name}に魚をあげる',
+  questTalk:'「話す」ボタンで{name}と話す',wishTalk:'「話す」ボタンで{name}に話しかける',
+  wishTraceHint:'「見る」ボタンでここに残されたものを見る',
+  castChooseHint:'「釣り」ボタンで釣り方を選ぶ',chooseMethod:'🎣 釣り方を選ぶ（タップで選択）',
+  lureHint:'拍が光った瞬間に「巻く」ボタンをタップ。3回当てるとアタリ',
+  netAimHint:'光の輪が中心に集まった瞬間に「投網」ボタンをタップ！',
+  castHint2:'浮きが沈んだ瞬間に「合わせる」ボタンをタップ。早いほどパーフェクト',
+  hooked:'かかった！「巻く」ボタンを長押し。暴れたら（赤）離して！',
+  struggleHold:'「巻く」ボタンを長押し',
+  ctxChop:'🪓 木を切る',ctxMine:'⛏ 採掘',ctxFish:'🎣 釣り',ctxHook:'🎣 合わせる',
+  ctxReel:'🎣 巻く',ctxHoldReel:'🎣 長押しで巻く',ctxLure:'🎣 巻く',ctxNet:'🕸 投網',
+  ctxBike:'🚲 自転車',ctxBikeOff:'🚲 降りる',ctxBus:'🚌 バスに乗る',ctxBusOff:'🚌 降りる',
+  ctxTalk:'💬 {name}と話す',ctxLook:'👀 見る',ctxPet:'🐾 {name}をなでる',
+  ctxFeed:'🐟 {name}に餌',ctxCraft:'🛠 作業台',ctxShop:'🏪 買取所',
+  ctxRent:'🏡 土地を借りる',ctxBuild:'🔨 建築',ctxLand:'🏡 宅地',
+  tb_map:'地図',tb_bag:'鞄',tb_social:'チャット',tb_market:'取引',tb_quest:'クエスト',
+  tb_land:'宅地',tb_settings:'設定',tb_view:'視点',tb_bike:'自転車',tb_gather:'採集',
+  tb_bus:'バス',tb_off:'降りる'}};
+function tx(key,desktop){ if(isTouchUi()){ const d=TOUCH_TEXT[lang]||TOUCH_TEXT['zh-CN'];
+    if(d&&d[key]) return d[key]; } return desktop; }
+function stripKeyNames(str){ if(!isTouchUi()||typeof str!=='string') return str;
+  return str
+    .replace(/按住\s*[A-Z]\s*\/\s*/g,'按住按钮')
+    .replace(/按\s*[A-Z]\s*/g,'点按钮')
+    .replace(/按\s*[A-Z](?=[\u4e00-\u9fff])/g,'点按钮')
+    .replace(/Press\s+[A-Z]\s+to\s+/g,'Tap the button to ')
+    .replace(/Press\s+[A-Z]\b/g,'Tap the button')
+    .replace(/Hold\s+[A-Z]\s*\/\s*/g,'Hold the button — ')
+    .replace(/[A-Z]キーで/g,'ボタンで').replace(/[A-Z]キー/g,'ボタン')
+    .replace(/数字键\s*1-4/g,'点按选择').replace(/數字鍵\s*1-4/g,'點按選擇')
+    .replace(/keys\s*1-4/g,'tap to choose').replace(/数字キー1-4/g,'タップで選択')
+    .replace(/\s*\([A-Z]\)/g,'').replace(/\s*（[A-Z]）/g,'')
+    .replace(/\bWASD\b/g,'摇杆').replace(/\bShift\b/g,'摇杆推满')
+    .replace(/ESC|Esc/g,'✕'); }
+const KEYBIND_I18N={
+ 'zh-CN':{conflict:'按键「{key}」与「{act}」同键：已保留两者，按优先级「{mine}」第 {n}、「{act}」第 {m}，高优先级先触发',
+   up:'提高优先级',down:'降低优先级'},
+ 'zh-TW':{conflict:'按鍵「{key}」與「{act}」同鍵：已保留兩者，按優先級「{mine}」第 {n}、「{act}」第 {m}，高優先級先觸發',
+   up:'提高優先級',down:'降低優先級'},
+ 'en':{conflict:'Key "{key}" is also bound to "{act}": both kept. Priority: "{mine}" #{n}, "{act}" #{m} — higher priority fires first',
+   up:'Raise priority',down:'Lower priority'},
+ 'ja':{conflict:'「{key}」キーは「{act}」にも割り当てられています。両方保持し、優先順位は「{mine}」{n}位、「{act}」{m}位で、高い方が先に実行されます',
+   up:'優先順位を上げる',down:'優先順位を下げる'}};
+function kbT(key){ const d=KEYBIND_I18N[lang]||KEYBIND_I18N['zh-CN'];
+  return d[key]||KEYBIND_I18N['zh-CN'][key]||key; }
+
 function applyLang(){
   const t = I18N[lang];
   $('t-title').textContent=t.title; $('t-sub').textContent=t.sub; $('pvName').textContent=t.pv; $('ptName').textContent=t.pt; $('pvTag').textContent=t.pvTag; $('ptTag').textContent=t.ptTag;
   $('nick').placeholder=t.nick; $('enter').textContent=t.enter;
   $('t-wood').textContent=t.wood; $('hudPlace').textContent=t.place; $('hudKeys').textContent=t.keys;
-  $('resetSave').textContent=t.reset; $('t-map').textContent=t.map;
-  $('t-bag').textContent=t.bag; $('t-backpack').textContent=t.backpack;
+  $('resetSave').textContent=t.reset; $('t-map').textContent=tx('map',t.map);
+  $('t-bag').textContent=tx('bag',t.bag); $('t-backpack').textContent=t.backpack;
   $('t-social').textContent=t.social; const tpEl=$('t-teleport'); if(tpEl) tpEl.textContent=(TP_I18N[lang]||TP_I18N['zh-CN']).go; $('tab-chat').textContent='💬 '+t.chat;
   $('tab-friends').textContent='👥 '+t.friends; $('tab-team').textContent='🚩 '+t.team;
   $('chan-world').textContent=t.chanWorld; $('chan-team').textContent=t.chanTeam;
@@ -2380,8 +2610,11 @@ function applyLang(){
   $('t-rotateTitle').textContent=t.rotateTitle; $('t-rotateHint').textContent=t.rotateHint;
   $('rotateGo').textContent=t.rotateGo; $('rotateSkip').textContent=t.rotateSkip;
   if(document.body.classList.contains('touch')) $('hudKeys').textContent=t.keysTouch;
+  try{ document.querySelectorAll('.tbLabel[data-tb]').forEach(el=>{
+    const k='tb_'+el.dataset.tb; el.textContent=tx(k,el.textContent); });
+  }catch(e){}
   try{ renderBackpack(); }catch(e){ /* inventory 未初始化（applyLang 首次调用）时跳过 */ }
-  try{ redrawBusSigns(); }catch(e){ /* 公交未初始化时跳过 */ } $('t-markers').textContent=t.markers; $('t-mapHint').textContent=t.mapHint; if(SAVE) $('saveHint').textContent=t.continueHint; if(typeof renderMarkerList==='function') renderMarkerList(); if(typeof updateNetHud==='function') updateNetHud();
+  try{ redrawBusSigns(); }catch(e){ /* 公交未初始化时跳过 */ } $('t-markers').textContent=t.markers; $('t-mapHint').textContent=tx('mapHint',t.mapHint); if(SAVE) $('saveHint').textContent=t.continueHint; if(typeof renderMarkerList==='function') renderMarkerList(); if(typeof updateNetHud==='function') updateNetHud();
   try{ $('t-gm').textContent=t.gm; $('t-gmTitle').textContent=t.gm;
     $('t-gmOnline').textContent=t.gmOnline; $('t-gmReports').textContent=t.gmReports;
     $('gmRefresh').textContent=t.gmRefresh; $('gmTarget').placeholder=t.gmTarget;
@@ -4903,7 +5136,7 @@ function renderViewUi(){
   const vb=$('t-view'); if(vb) vb.textContent=t.view+'·'+label;
   const vm=$('t-viewMode'); if(vm) vm.textContent=t.viewMode;
   const btn=$('viewModeBtn'); if(btn) btn.textContent=label;
-  const note=$('t-viewNote'); if(note) note.textContent=t.viewNote;
+  const note=$('t-viewNote'); if(note) note.textContent=tx('viewNote',t.viewNote);
   const tv=$('btnView'); if(tv) tv.title=t.view+'·'+label;
 }
 function applySelfVisibility(){ // 第一人称隐藏身体/头/腿/名字牌，只留手臂与工具
@@ -6210,7 +6443,7 @@ function updateNetHud(){
           fishing.progress=0; fishing.tension=0; fishing.surge=false;
           fishing.holding=false;
           if(msg.perfect) toast('★ '+fishT('perfect'));
-          toast(fishT('hooked')); Sound.struggle();
+          toast(tx('hooked',fishT('hooked'))); Sound.struggle();
           if(navigator.vibrate) navigator.vibrate(60);
           spawnRipple(fishing.spot.x,fishing.spot.z,true); updateFishHud(); }
         break;
@@ -6497,19 +6730,19 @@ addEventListener('keydown',e=>{
     e.preventDefault(); e.stopPropagation();
     const act=keybindListening; keybindListening=null;
     if(e.code!=='Escape'){
-      // view 与 buildPlace 允许共用一键（上下文分流），不算冲突
+      // 同键可重复绑定：不交换、不解绑，按自定义优先级先触发高者；
+      // 冲突时明确提示双方优先级（view/buildPlace 默认共用键除外）
       const sharedPair=(a,b)=>(a==='view'&&b==='buildPlace')||(a==='buildPlace'&&b==='view');
-      const conflict=KEY_ACTIONS.find(a=>a!==act&&Settings.keys[a]===e.code&&
-        !sharedPair(a,act));
-      if(conflict){ // 冲突：与对方交换按键并提示，不产生重复绑定
-        Settings.keys[conflict]=Settings.keys[act];
-        if(act!=='view'&&act!=='buildPlace'&&
-           Settings.keys.view===e.code&&Settings.keys.buildPlace===e.code)
-          Settings.keys.view=Settings.keys.buildPlace=Settings.keys[act];
-        toast(I18N[lang].keyConflict.replace('{key}',keyLabel(e.code))
-          .replace('{act}',I18N[lang]['act_'+conflict]||conflict));
-      }
+      const conflicts=KEY_ACTIONS.filter(a=>a!==act&&Settings.keys[a]===e.code&&
+        !sharedPair(a,act))
+        .sort((a,b)=>keyPriorityIndex(a)-keyPriorityIndex(b));
       Settings.keys[act]=e.code; saveSettings();
+      if(conflicts.length){ const c=conflicts[0];
+        toast(kbT('conflict').replace('{key}',keyLabel(e.code))
+          .replace('{mine}',I18N[lang]['act_'+act]||qt('act_'+act)||act)
+          .replace('{act}',I18N[lang]['act_'+c]||qt('act_'+c)||c)
+          .replace('{n}',keyPriorityIndex(act)+1)
+          .replace('{m}',keyPriorityIndex(c)+1)); }
     }
     renderSettings(); return;
   }
@@ -6675,6 +6908,8 @@ const joy={x:0,y:0,mag:0,active:false}; // x 右正，y 下正；mag 0~1，>0.85
   bind('btnSocial',()=>{ if(started){ Sound.ui(); toggleSocial(); } });
   bind('btnMarket',()=>{ if(started){ Sound.ui(); toggleEconomy(); } });
   bind('btnQuest',()=>{ if(started){ Sound.ui(); toggleQuestPanel(); } });
+  bind('btnLand',()=>{ if(started){ Sound.ui(); toggleLand(); } });
+  bind('btnSettings',()=>{ if(started){ Sound.ui(); toggleSettings(); } });
 }
 /* 横屏：竖屏时引导遮罩；尝试全屏+方向锁定（需用户手势，失败静默） */
 let rotateDismissed=false;
@@ -6700,7 +6935,7 @@ addEventListener('orientationchange',()=>setTimeout(checkOrientation,200));
 /* ============ 玩法：砍树 / 骑车 ============ */
 let toastTimer=null;
 function toast(msg){
-  const el=$('toast'); el.textContent=msg; el.style.display='block';
+  const el=$('toast'); el.textContent=stripKeyNames(String(msg)); el.style.display='block';
   clearTimeout(toastTimer); toastTimer=setTimeout(()=>el.style.display='none',1600);
 }
 function nearestTree(){
@@ -6800,7 +7035,7 @@ function updateFishHud(){
     const left=clamp((fishing.windowEnd-now)/win,0,1);
     $('fishTimingFill').style.width=(left*100)+'%';
     const inPerfect=now-(fishing.biteAt||now)<=(fishing.perfectMs||FISH_PERFECT_MS);
-    $('fishTimingLabel').textContent=(inPerfect?'★ ':'')+fishT('castHint2');
+    $('fishTimingLabel').textContent=(inPerfect?'★ ':'')+tx('castHint2',fishT('castHint2'));
   }else if(fishing.phase==='lure'){
     $('fishHudTitle').textContent='🪝 '+fishT('method_lure')+' · '+
       fishT('lureHit').replace('{hits}',fishing.hits||0).replace('{need}',3);
@@ -6808,20 +7043,20 @@ function updateFishHud(){
     const span=1100;
     const k=beat?clamp(1-Math.max(0,beat-now)/span,0,1):0;
     $('fishTimingFill').style.width=(k*100)+'%';
-    $('fishTimingLabel').textContent=fishT('lureHint');
+    $('fishTimingLabel').textContent=tx('lureHint',fishT('lureHint'));
   }else if(fishing.phase==='net_aim'){
     $('fishHudTitle').textContent='🕸 '+fishT('method_net');
     const total=1400, left=(fishing.idealAt||now)-now;
     const k=clamp(1-Math.abs(left)/total,0,1);
     $('fishTimingFill').style.width=(k*100)+'%';
-    $('fishTimingLabel').textContent=(Math.abs(left)<=250?'★ ':'')+fishT('netAimHint');
+    $('fishTimingLabel').textContent=(Math.abs(left)<=250?'★ ':'')+tx('netAimHint',fishT('netAimHint'));
   }else{
     $('fishHudTitle').textContent='🎣 '+fishT('hooked');
     $('fishProgressFill').style.width=(clamp(fishing.progress||0,0,1)*100)+'%';
     $('fishTensionFill').style.width=(clamp(fishing.tension||0,0,1)*100)+'%';
     $('fishProgressLabel').textContent=fishT('struggleProgress');
     $('fishTensionLabel').textContent=fishing.surge
-      ?'🔴 '+fishT('struggleSurge'):fishT('struggleTension')+' · '+fishT('struggleHold');
+      ?'🔴 '+fishT('struggleSurge'):fishT('struggleTension')+' · '+tx('struggleHold',fishT('struggleHold'));
     hud.classList.toggle('surge',!!fishing.surge);
   }
 }
@@ -6884,13 +7119,13 @@ try{ $('fishMethodClose').onclick=()=>closeFishMethod();
   $('fishMethodPanel').addEventListener('pointerdown',e=>e.stopPropagation());
 }catch(e){}
 function renderFishMethod(){
-  $('fishMethodTitle').textContent=fishT('chooseMethod');
+  $('fishMethodTitle').textContent=tx('chooseMethod',fishT('chooseMethod'));
   const list=$('fishMethodList'); list.innerHTML='';
   FISH_METHOD_IDS.forEach((method,i)=>{
     const gear=bestGearLocal(method);
     const btn=document.createElement('button'); btn.className='fmBtn';
     const head=document.createElement('div');
-    head.textContent=(i+1)+'. '+FISH_METHODS[method].icon+' '+fishT('method_'+method)
+    head.textContent=(isTouchUi()?'':(i+1)+'. ')+FISH_METHODS[method].icon+' '+fishT('method_'+method)
       +' · '+(gear?fishT('gearInfo').replace('{tool}',fishT('tool_'+gear.toolId))
           .replace('{n}',gear.durability).replace('{count}',gear.count)
         :fishT('gearNone'));
@@ -7062,7 +7297,7 @@ function startStruggleLocal(){
   fishing.struggle={startedAt:now,lastAt:now,needMs:par.needMs,
     tensionRate:par.tensionRate,surges,timeoutAt:now+par.needMs*2.6+2500};
   if(fishing.perfect) toast('★ '+fishT('perfect'));
-  toast(fishT('hooked')); Sound.struggle();
+  toast(tx('hooked',fishT('hooked'))); Sound.struggle();
   if(navigator.vibrate) navigator.vibrate(60);
   spawnRipple(fishing.spot.x,fishing.spot.z,true);
   updateFishHud();
@@ -8325,15 +8560,24 @@ function renderSettings(){
   $('t-keybindTouch').style.display=touch?'block':'none';
   const list=$('keybindList'); if(!list) return;
   list.innerHTML='';
-  for(const act of KEY_ACTIONS){
+  // 列表顺序即优先级：序号小先触发，↑↓ 调整并持久化
+  Settings.keyPriority.forEach((act,i)=>{
     const row=socialEl('div','','keyRow');
+    row.appendChild(socialEl('span',String(i+1),'prioNum'));
     row.appendChild(socialEl('span',t['act_'+act]||qt('act_'+act)||act));
+    const up=socialEl('button','↑','prioBtn'); up.title=kbT('up');
+    up.disabled=i===0;
+    up.onclick=()=>{ if(moveKeyPriority(act,-1)){ Sound.ui(); renderSettings(); } };
+    const down=socialEl('button','↓','prioBtn'); down.title=kbT('down');
+    down.disabled=i===Settings.keyPriority.length-1;
+    down.onclick=()=>{ if(moveKeyPriority(act,1)){ Sound.ui(); renderSettings(); } };
     const btn=socialEl('button',
       keybindListening===act?t.pressKey:keyLabel(Settings.keys[act]),'keyBtn'+
       (keybindListening===act?' listening':''));
     btn.onclick=()=>{ Sound.ui(); keybindListening=act; renderSettings(); };
+    row.appendChild(up); row.appendChild(down);
     row.appendChild(btn); list.appendChild(row);
-  }
+  });
 }
 for(const k of ['mouse','touch','zoom']){
   const el=$('sens'+k[0].toUpperCase()+k.slice(1));
@@ -8356,7 +8600,8 @@ $('hudExpandChk').addEventListener('change',e=>{
 $('settingsBtn').onclick=()=>toggleSettings();
 $('settingsClose').onclick=()=>toggleSettings(false);
 $('settingsReset').onclick=()=>{
-  Settings.keys={...DEFAULT_KEYS}; Settings.sens={mouse:1,touch:1,zoom:1};
+  Settings.keys={...DEFAULT_KEYS}; Settings.keyPriority=[...DEFAULT_KEY_PRIORITY];
+  Settings.sens={mouse:1,touch:1,zoom:1};
   Settings.env={particles:true,fixedDay:false}; Settings.anim=true;
   Settings.detailModels=true; applyDetailModels();
   Settings.hudExpanded=false; applyHudExpanded();
@@ -9330,11 +9575,11 @@ function canAfford(piece){
 function renderBuild(){
   const t=I18N[lang], grid=$('pieceGrid'); if(!grid) return;
   $('t-buildTitle').textContent=t.buildTitle;
-  $('buildRotate').textContent=t.rotate;
+  $('buildRotate').textContent=tx('rotate',t.rotate);
   $('buildLevel').textContent=t.level+'：'+(Land.level+1);
-  $('buildPlace').textContent=t.buildPlaceLabel;
-  $('buildDemolish').textContent=t.demolish;
-  $('buildHint').textContent=t.buildHint;
+  $('buildPlace').textContent=tx('buildPlaceLabel',t.buildPlaceLabel);
+  $('buildDemolish').textContent=tx('demolish',t.demolish);
+  $('buildHint').textContent=tx('buildHint',t.buildHint);
   grid.innerHTML='';
   for(const id of BUILD_PIECE_IDS){
     const b=document.createElement('button');
@@ -9543,9 +9788,9 @@ function landHint(){
   const near=nearestPlot(10);
   if(!near) return '';
   const t=I18N[lang], st=landPlotState(near.plot);
-  if(st.name) return ft('plotHintNamed').replace('{name}',st.name)
+  if(st.name) return tx('plotHintNamed',ft('plotHintNamed')).replace('{name}',st.name)
     .replace('{state}',plotStateText(near.plot));
-  return t.plotHint.replace('{n}',near.plot.n)
+  return tx('plotHint',t.plotHint).replace('{n}',near.plot.n)
     .replace('{state}',plotStateText(near.plot));
 }
 function updateLand(dt){
@@ -11419,6 +11664,94 @@ function start(skipConnect){
 /* ============ 主循环 ============ */
 const clock=new THREE.Clock(); let saveTimer=0;
 const selfAnim={prevX:null,prevZ:null,speed:0,heading:Math.PI};
+/* ============ 手机端上下文互动按钮（2026-12-26.1） ============
+   走近可交互对象时，屏幕下方中央大按钮动态显示当前动作（无键名），
+   点按触发与键盘键相同逻辑；优先级与交互提示一致，租地/房屋在
+   地块内或贴边时优先于采集。固定触摸钮另补租地/设置入口。 */
+let currentCtx=null, ctxShownKey='';
+function ctxLabel(key,name){ const d=TOUCH_TEXT[lang]||TOUCH_TEXT['zh-CN'];
+  return (d[key]||key).replace('{name}',name||''); }
+function landCtxAction(maxDist){
+  const near=nearestPlot(maxDist); if(!near) return null;
+  const plot=near.plot, st=landPlotState(plot);
+  if(!st.owner) return {id:'rent:'+plot.id,label:ctxLabel('ctxRent'),
+    fn:()=>{ Land.selectedId=plot.id; toggleLand(true); }};
+  if(isMyPlot(plot)||canBuildPlot(plot))
+    return {id:'build:'+plot.id,label:ctxLabel('ctxBuild'),
+      fn:()=>{ Land.selectedId=plot.id; toggleBuild(true); }};
+  return {id:'land:'+plot.id,label:ctxLabel('ctxLand'),
+    fn:()=>{ Land.selectedId=plot.id; toggleLand(true); }};
+}
+function currentContextAction(){
+  if(!started) return null;
+  if(P.busId) return {id:'busOff',label:ctxLabel('ctxBusOff'),fn:tryVehicle};
+  if(P.riding) return {id:'bikeOff',label:ctxLabel('ctxBikeOff'),fn:tryVehicle};
+  if(fishing){
+    if(fishing.phase==='bite') return {id:'hook',label:ctxLabel('ctxHook'),fn:tryInteract};
+    if(fishing.phase==='struggle')
+      return {id:'holdReel',label:ctxLabel('ctxHoldReel'),fn:tryInteract,hold:true};
+    if(fishing.phase==='lure') return {id:'lure',label:ctxLabel('ctxLure'),fn:tryInteract};
+    if(fishing.phase==='net_aim') return {id:'net',label:ctxLabel('ctxNet'),fn:tryInteract};
+    return {id:'reel',label:ctxLabel('ctxReel'),fn:tryInteract};
+  }
+  const wish=(typeof nearestWish==='function')?nearestWish(3.6):null;
+  if(wish&&wish.visible) return {id:'wish:'+wish.def.id,
+    label:ctxLabel('ctxTalk',wt('w_'+wish.def.id+'_name')),
+    fn:()=>openWishDialog(wish.def.id,'talk')};
+  const npc=nearestNpc(3.6);
+  if(npc) return {id:'npc:'+npc.def.id,
+    label:ctxLabel('ctxTalk',qt('npc_'+npc.def.id+'_name')),
+    fn:()=>openNpcDialog(npc.def.id)};
+  if(wish) return {id:'wishTrace:'+wish.def.id,label:ctxLabel('ctxLook'),
+    fn:()=>openWishDialog(wish.def.id,'trace')};
+  const an=nearestAnimal(2.6);
+  if(an){ const feed=(an.animal.def.kind==='dog'||an.animal.def.kind==='cat')&&
+      totalFishCount()>0;
+    return {id:'animal:'+an.animal.def.kind,
+      label:ctxLabel(feed?'ctxFeed':'ctxPet',et('animal_'+an.animal.def.kind)),
+      fn:()=>petAnimal(an.animal)}; }
+  if(boardableBus()) return {id:'bus',label:ctxLabel('ctxBus'),fn:tryVehicle};
+  if(nearWorkbench()) return {id:'craft',label:ctxLabel('ctxCraft'),
+    fn:()=>toggleCraft(true)};
+  const landNear=landCtxAction(1); if(landNear) return landNear; // 地块内/贴边
+  if(nearestTree()!==null) return {id:'chop',label:ctxLabel('ctxChop'),
+    fn:tryInteract,repeat:true};
+  if(nearestNode('fish',6)) return {id:'fish',label:ctxLabel('ctxFish'),fn:tryInteract};
+  if(nearestNode('ore',3.4)) return {id:'mine',label:ctxLabel('ctxMine'),
+    fn:tryInteract,repeat:true};
+  if(nearestBike()) return {id:'bike',label:ctxLabel('ctxBike'),fn:tryVehicle};
+  if(Math.hypot(P.x-Economy.shop.x,P.z-Economy.shop.z)<=8)
+    return {id:'shop',label:ctxLabel('ctxShop'),
+      fn:()=>{ Sound.ui(); toggleEconomy(true,'shop'); }};
+  return landCtxAction(14); // 走近地块/房屋：租地/建造/宅基地入口
+}
+function updateCtxBtn(){
+  const btn=$('ctxBtn'); if(!btn) return;
+  currentCtx=isTouchUi()?currentContextAction():null;
+  const key=currentCtx?currentCtx.id+'|'+currentCtx.label:'';
+  if(key===ctxShownKey) return; ctxShownKey=key;
+  if(currentCtx){ btn.textContent=currentCtx.label;
+    btn.setAttribute('aria-label',currentCtx.label);
+    btn.classList.add('show'); }
+  else btn.classList.remove('show');
+}
+{ const btn=$('ctxBtn'); const timers=new Map();
+  btn.addEventListener('pointerdown',e=>{ e.preventDefault(); e.stopPropagation();
+    if(!currentCtx||!started) return;
+    touchDown(TouchPtrs,e.pointerId,'button',e.clientX,e.clientY);
+    try{ btn.setPointerCapture(e.pointerId); }catch(_){}
+    btn.classList.add('held'); currentCtx.fn();
+    if(currentCtx.repeat) timers.set(e.pointerId,setInterval(()=>{
+      if(started&&currentCtx&&currentCtx.repeat&&!fishing) currentCtx.fn(); },480));
+  });
+  const release=e=>{ touchUp(TouchPtrs,e.pointerId);
+    if(timers.has(e.pointerId)){ clearInterval(timers.get(e.pointerId));
+      timers.delete(e.pointerId); }
+    btn.classList.remove('held'); setFishHolding(false); };
+  btn.addEventListener('pointerup',release);
+  btn.addEventListener('pointercancel',release);
+}
+
 function animate(){
   requestAnimationFrame(animate);
   const dt=Math.min(clock.getDelta(),0.05);
@@ -11581,43 +11914,48 @@ function animate(){
   if(started){
     const hint=$('hint'); let msg='';
     const boardable=!P.busId&&!P.riding?boardableBus():null;
-    $('btnBike').textContent=(P.busId||boardable)?'🚌':'🚲';
+    $('btnBikeIcon').textContent=(P.busId||boardable)?'🚌':'🚲';
+    { const bl=document.querySelector('#btnBike .tbLabel');
+      if(bl) bl.textContent=tx((P.busId||P.riding)?'tb_off':boardable?'tb_bus':'tb_bike',
+        bl.textContent); }
+    updateCtxBtn();
     if(P.busId){
       const bus=myBus(), st=bus?bus.state:null;
       if(st&&st.state==='dwell')
-        msg=I18N[lang].busArrive.replace('{stop}',stopName(st.stopIndex))+' · '+I18N[lang].busAlight;
-      else if(st) msg=I18N[lang].busRiding.replace('{stop}',stopName(st.nextStopIndex));
+        msg=I18N[lang].busArrive.replace('{stop}',stopName(st.stopIndex))+' · '+tx('busAlight',I18N[lang].busAlight);
+      else if(st) msg=tx('busRiding',I18N[lang].busRiding).replace('{stop}',stopName(st.nextStopIndex));
     }
-    else if(P.riding) msg=I18N[lang].bikeOff+' · '+I18N[lang].speed+' '+Math.abs(B.speed*3.6).toFixed(0)+' km/h';
-    else if(fishing) msg=fishing.phase==='bite'?I18N[lang].bite
+    else if(P.riding) msg=tx('bikeOff',I18N[lang].bikeOff)+' · '+I18N[lang].speed+' '+Math.abs(B.speed*3.6).toFixed(0)+' km/h';
+    else if(fishing) msg=fishing.phase==='bite'?tx('bite',I18N[lang].bite)
       :fishing.phase==='struggle'?(fishing.surge?fishT('struggleSurge')
-        :fishT('struggleHold'))
-      :fishing.phase==='lure'?fishT('lureHint')
-      :fishing.phase==='net_aim'?fishT('netAimHint'):I18N[lang].waitBite;
+        :tx('struggleHold',fishT('struggleHold')))
+      :fishing.phase==='lure'?tx('lureHint',fishT('lureHint'))
+      :fishing.phase==='net_aim'?tx('netAimHint',fishT('netAimHint')):I18N[lang].waitBite;
     else if(typeof nearestWish==='function'&&nearestWish(3.6)&&
         nearestWish(3.6).visible)
-      msg=wt('wishTalk').replace('{name}',
+      msg=tx('wishTalk',wt('wishTalk')).replace('{name}',
         wt('w_'+nearestWish(3.6).def.id+'_name'));
-    else if(nearestNpc(3.6)) msg=qt('questTalk').replace('{name}',
+    else if(nearestNpc(3.6)) msg=tx('questTalk',qt('questTalk')).replace('{name}',
       qt('npc_'+nearestNpc(3.6).def.id+'_name'));
     else if(typeof nearestWish==='function'&&nearestWish(3.6))
-      msg=wt('wishTraceHint');
+      msg=tx('wishTraceHint',wt('wishTraceHint'));
     else if(nearestAnimal(2.6)){ const an=nearestAnimal(2.6).animal;
       const feed=(an.def.kind==='dog'||an.def.kind==='cat')&&totalFishCount()>0;
-      msg=et(feed?'animalFeedHint':'animalHint')
+      msg=tx(feed?'animalFeedHint':'animalHint',
+        et(feed?'animalFeedHint':'animalHint'))
         .replace('{name}',et('animal_'+an.def.kind)); }
-    else if(boardable) msg=I18N[lang].busBoard;
-    else if(nearWorkbench()) msg=I18N[lang].craftHint;
-    else if(nearestTree()!==null) msg=I18N[lang].chop;
-    else if(nearestNode('fish',6)) msg=fishT('castChooseHint');
-    else if(nearestNode('ore',3.4)) msg=I18N[lang].mine;
-    else if(nearestBike()) msg=I18N[lang].bikeOn;
+    else if(boardable) msg=tx('busBoard',I18N[lang].busBoard);
+    else if(nearWorkbench()) msg=tx('craftHint',I18N[lang].craftHint);
+    else if(nearestTree()!==null) msg=tx('chop',I18N[lang].chop);
+    else if(nearestNode('fish',6)) msg=tx('castChooseHint',fishT('castChooseHint'));
+    else if(nearestNode('ore',3.4)) msg=tx('mine',I18N[lang].mine);
+    else if(nearestBike()) msg=tx('bikeOn',I18N[lang].bikeOn);
     else if(landHint()) msg=landHint();
     else { const ns=nearestBusStop(14);
       if(ns){ const eta=Math.min(...Bus.buses.map(b=>busEtaToStopMs(b,ns.index,Bus.now())));
         msg=I18N[lang].busStopHint.replace('{stop}',stopName(ns.index))
           .replace('{s}',Math.max(1,Math.round(eta/1000))); } }
-    hint.textContent=msg; hint.style.display=msg?'block':'none';
+    hint.textContent=stripKeyNames(msg); hint.style.display=msg?'block':'none';
     const showCraft=nearWorkbench()&&!P.riding&&!P.busId&&!mapOpen&&!bagOpen;
     $('craftBtn').style.display=showCraft?'block':'none';
     if(craftOpen&&!nearWorkbench()) toggleCraft(false); // 走远自动关面板
@@ -11637,7 +11975,8 @@ window.__maodou={resources,nodes,houses,colliders,inventory,player:P,bikes,Sound
   WORKBENCH,RECIPES,toggleCraft,renderCraft,tryCraft,nearWorkbench,myUid,myIdLabel,
   get showMyName(){return showMyName;},setShowMyName,refreshAllNameplates,
   Land,PLOTS,BUILD_PIECES,toggleLand,toggleBuild,renderLand,renderBuild,
-  Settings,KEY_ACTIONS,DEFAULT_KEYS,actionForCode,keyLabel,toggleSettings,renderSettings,
+  Settings,KEY_ACTIONS,DEFAULT_KEYS,actionForCode,keyLabel,moveKeyPriority,keyPriorityIndex,
+  isTouchUi,tx,stripKeyNames,currentContextAction,updateCtxBtn,toggleSettings,renderSettings,
   renderRename,updateResetVisibility,View,toggleView,setViewMode,isFirstPerson,renderViewUi,
   landPlotState,canBuildPlot,buildTarget,tryPlaceBuilding,tryDemolishBuilding,
   plotDisplayName,houseModels,rotateBuildings,houseRefund,openProfileCard,
