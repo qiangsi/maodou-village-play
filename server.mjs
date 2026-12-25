@@ -19,7 +19,7 @@ import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
 const WS_GUID = '258EAFA5-E914-47DA-95CA-C5AB0DC85B11';
-const SERVER_VERSION = '2026-12-24.10'; // 与游戏 BUILD_VERSION 对齐（GM 总览展示）
+const SERVER_VERSION = '2026-12-25.8'; // 与游戏 BUILD_VERSION 对齐（GM 总览展示）
 const BOUND = 990;                 // 核心区坐标钳制（米）；扩图时放宽并同步资源清单坐标校验
 /* ---- 扩图分片（2026-12-24）：500m chunk + AOI 兴趣区域 ----
    chunk 网格以出生点为中心 chunk 中心：(0,0) 覆盖 [-250,250)^2。
@@ -551,11 +551,11 @@ function initialBikes() {
   for (const [dx, dz, heading] of BIKE_DOCKS) {
     for (let i = 0; i < 3; i++) {
       const id = 'bike-' + (bikes.size + 1);
+      const hx = dx + Math.cos(heading) * (i - 1) * 1.6;
+      const hz = dz - Math.sin(heading) * (i - 1) * 1.6;
       bikes.set(id, {
-        id,
-        x: dx + Math.cos(heading) * (i - 1) * 1.6,
-        z: dz - Math.sin(heading) * (i - 1) * 1.6,
-        heading, riderId: null,
+        id, x: hx, z: hz, heading, riderId: null,
+        homeX: hx, homeZ: hz, homeHeading: heading, idleSince: null,
       });
     }
   }
@@ -1882,7 +1882,7 @@ export function createGameServer({ log = console.log, busSpeed = 13, busDwellMs 
     if (player.bikeId) return reject('already_riding');
     if (b.riderId) return reject('bike_taken');
     if (Math.hypot(player.x - b.x, player.z - b.z) > MOUNT_RANGE) return reject('too_far');
-    b.riderId = player.id;
+    b.riderId = player.id; b.idleSince = null;
     player.bikeId = b.id;
     broadcastAoi({ type: 'bike', ...publicBike(b), chunk: chunkCodeAt(b.x, b.z) }, b.x, b.z);
   }
@@ -1895,7 +1895,7 @@ export function createGameServer({ log = console.log, busSpeed = 13, busDwellMs 
       b.x = clamp(msg.x, -BOUND, BOUND); b.z = clamp(msg.z, -BOUND, BOUND);
     } else { b.x = player.x; b.z = player.z; }
     if (finite(msg.heading)) b.heading = msg.heading;
-    b.riderId = null;
+    b.riderId = null; b.idleSince = Date.now();
     player.bikeId = null;
     broadcastAoi({ type: 'bike', ...publicBike(b), chunk: chunkCodeAt(b.x, b.z) }, b.x, b.z);
   }
@@ -3651,7 +3651,7 @@ export function createGameServer({ log = console.log, busSpeed = 13, busDwellMs 
     if (player.bikeId) {
       const b = bikesFor(player).get(player.bikeId);
       if (b && b.riderId === player.id) {
-        b.x = player.x; b.z = player.z; b.heading = player.heading; b.riderId = null;
+        b.x = player.x; b.z = player.z; b.heading = player.heading; b.riderId = null; b.idleSince = Date.now();
         broadcastAoi({ type: 'bike', ...publicBike(b), chunk: chunkCodeAt(b.x, b.z) }, b.x, b.z, player.id);
       }
     }
@@ -3727,6 +3727,15 @@ export function createGameServer({ log = console.log, busSpeed = 13, busDwellMs 
       for (const p of world.players.values()) if (p.usernameLower) persistPlayer(p);
     if (tickCount % 300 === 0) expireListings(); // 每 30 秒巡检交易行过期挂单
     if (tickCount % 100 === 0) expirePlots();    // 每 10 秒巡检地块到期
+    if (tickCount % 100 === 0) {
+      // 单车闲置回站：下车/断线后 60 秒无人骑且不在原车位，自动回站（防出生点无车）
+      for (const b of world.bikesByGroup.guest.values()) {
+        if (b.riderId || !b.idleSince || now0 - b.idleSince < 60000) continue;
+        if (Math.hypot(b.x - b.homeX, b.z - b.homeZ) < 3) { b.idleSince = null; continue; }
+        b.x = b.homeX; b.z = b.homeZ; b.heading = b.homeHeading; b.idleSince = null;
+        broadcast({ type: 'bike', ...publicBike(b), chunk: chunkCodeAt(b.x, b.z), returned: true });
+      }
+    }
     if (tickCount % 10 === 0 && now0 >= world.env.weatherUntil)
       setWeather(nextWeather(world.env.weather)); // 七期天气状态机
     if (dirtyMoves.size) {
