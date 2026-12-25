@@ -1,6 +1,10 @@
 #!/usr/bin/env bash
 # 毛豆村+毛豆镇 · 服务器自动更新 v2（root 运行，由 maodou-auto-update.timer 每 2 分钟调用）
-# v2 新增：镇版 town-update/{manifest.txt,index.pck.b64,index.html} 同步到 www/town，
+# v2 新增：镇版 town-update/{manifest.txt,index.pck.b64(.part-* 分片),index.html} 同步到 www/town，
+# 25.11 起 pck 以分片推送（整包 b64 约 5.8MB 经 GitHub MCP 推会 413，分片每片 2.9MB）：
+# manifest 带 PCK_PARTS=逗号分隔分片名时逐片下载拼接；无此字段回退整包 index.pck.b64。
+# 注意：本脚本更新需在服务器上手动安装一次（install-auto-update.sh），之后镇版才走分片；
+# 安装前旧脚本拉整包与新 manifest sha 不符会保留旧版重试，不会回滚/损坏。
 # 按 manifest 校验 size/sha256 后才覆盖并 gzip；镇版失败只记日志保留旧版，不影响村版，
 # 下个周期重试（.town-deployed-sha 未更新）。镇版更新从此只需推公开仓，不再借电脑走 VNC。
 #
@@ -93,15 +97,29 @@ fetch() {  # $1=仓内路径 $2=临时文件名
 sync_town() {
   [ "$LATEST" = "$TOWN_CURRENT" ] && return 0
   fetch town-update/manifest.txt town-manifest.txt || { log "镇版更新失败：下载 manifest.txt；保留旧版，下周期重试"; return 1; }
-  local T_VERSION T_SIZE T_PCK_SHA T_HTML_SHA
+  local T_VERSION T_SIZE T_PCK_SHA T_HTML_SHA T_PARTS
   T_VERSION="$(sed -n 's/^VERSION=//p' "$TMP/town-manifest.txt" | head -n1)"
   T_SIZE="$(sed -n 's/^PCK_SIZE=//p' "$TMP/town-manifest.txt" | head -n1)"
   T_PCK_SHA="$(sed -n 's/^PCK_SHA256=//p' "$TMP/town-manifest.txt" | head -n1)"
   T_HTML_SHA="$(sed -n 's/^HTML_SHA256=//p' "$TMP/town-manifest.txt" | head -n1)"
+  T_PARTS="$(sed -n 's/^PCK_PARTS=//p' "$TMP/town-manifest.txt" | head -n1 | tr -d '[:space:]')"
   if ! printf '%s' "$T_SIZE" | grep -Eq '^[0-9]+$' || ! printf '%s' "$T_PCK_SHA" | grep -Eq '^[0-9a-f]{64}$' || ! printf '%s' "$T_HTML_SHA" | grep -Eq '^[0-9a-f]{64}$'; then
     log "镇版更新失败：manifest 字段不合法（VERSION=$T_VERSION）；保留旧版"; return 1
   fi
-  fetch town-update/index.pck.b64 town.pck.b64 || { log "镇版更新失败：下载 index.pck.b64；保留旧版，下周期重试"; return 1; }
+  if [ -n "$T_PARTS" ]; then
+    # 分片拼接：分片名只许 [A-Za-z0-9._-]，防 manifest 注入路径
+    : > "$TMP/town.pck.b64"
+    local part
+    for part in $(printf '%s' "$T_PARTS" | tr ',' ' '); do
+      if ! printf '%s' "$part" | grep -Eq '^[A-Za-z0-9._-]+$'; then
+        log "镇版更新失败：PCK_PARTS 分片名不合法（$part）；保留旧版"; return 1
+      fi
+      fetch "town-update/$part" "town-part.b64" || { log "镇版更新失败：下载分片 $part；保留旧版，下周期重试"; return 1; }
+      cat "$TMP/town-part.b64" >> "$TMP/town.pck.b64"
+    done
+  else
+    fetch town-update/index.pck.b64 town.pck.b64 || { log "镇版更新失败：下载 index.pck.b64；保留旧版，下周期重试"; return 1; }
+  fi
   fetch town-update/index.html town-index.html || { log "镇版更新失败：下载 index.html；保留旧版，下周期重试"; return 1; }
   base64 -d "$TMP/town.pck.b64" > "$TMP/town.pck" 2>/dev/null || { log "镇版更新失败：pck base64 解码失败；保留旧版"; return 1; }
   [ "$(stat -c%s "$TMP/town.pck")" = "$T_SIZE" ] || { log "镇版更新失败：pck size 不符；保留旧版"; return 1; }
