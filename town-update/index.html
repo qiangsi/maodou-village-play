@@ -29,6 +29,10 @@ body { color: #3d4a2a; background-color: #f6f1e3; overflow: hidden; touch-action
 #bar-fill { height: 100%; width: 0%; border-radius: 999px;
 	background: linear-gradient(90deg, #7fb069, #4a9e3f); transition: width .25s ease; }
 #bar-text { margin-top: .55rem; text-align: center; font-size: .9rem; color: #6d7a4e; }
+#rotate-hint { display: none; position: fixed; left: 50%; top: .6rem; transform: translateX(-50%);
+	background: #2f4a1e; color: #f6f1e3; border-radius: 999px; padding: .45rem 1rem;
+	font-size: .9rem; z-index: 5; pointer-events: none; white-space: nowrap; }
+@media (pointer: coarse) and (orientation: portrait) { #rotate-hint { display: block; } }
 #status-notice { display: none; background-color: #fdf3f3; border-radius: .5rem;
 	border: 1px solid #d9a0a0; color: #7a3333; line-height: 1.5; margin: 1.2rem 2rem 0;
 	overflow: hidden; padding: 1rem 1.2rem; text-align: center; z-index: 1; max-width: 34rem; }
@@ -38,6 +42,7 @@ body { color: #3d4a2a; background-color: #f6f1e3; overflow: hidden; touch-action
 
 	</head>
 	<body>
+		<div id="rotate-hint">建议横屏游玩，按钮更大更好点</div>
 		<canvas id="canvas">您的浏览器不支持 canvas。</canvas>
 		<noscript>您的浏览器不支持 JavaScript。</noscript>
 
@@ -85,7 +90,7 @@ body { color: #3d4a2a; background-color: #f6f1e3; overflow: hidden; touch-action
 
 		<script src="index.js"></script>
 		<script>
-const GODOT_CONFIG = {"args":[],"canvasResizePolicy":2,"emscriptenPoolSize":8,"ensureCrossOriginIsolationHeaders":true,"executable":"index","experimentalVK":true,"fileSizes":{"index.pck":4444768,"index.wasm":32012415},"focusCanvas":true,"gdextensionLibs":[],"godotPoolSize":4};
+const GODOT_CONFIG = {"args":[],"canvasResizePolicy":2,"emscriptenPoolSize":8,"ensureCrossOriginIsolationHeaders":true,"executable":"index","experimentalVK":true,"fileSizes":{"index.pck":4551968,"index.wasm":32012415},"focusCanvas":true,"gdextensionLibs":[],"godotPoolSize":4};
 const GODOT_THREADS_ENABLED = false;
 const engine = new Engine(GODOT_CONFIG);
 
@@ -185,19 +190,31 @@ const engine = new Engine(GODOT_CONFIG);
 			['B', '收购站卖货 · 交易行'],
 			['Y', '面对面交易'],
 			['Z', '切换钓法：台钓 / 路亚 / 长钓 / 撒网'],
+			['M', '地图：看自己和各地点位置'],
 		];
+		// 手机（粗指针）不显示键盘键名，改触摸操作提示
+		const touchTips = [
+			['摇杆', '左半屏拖动移动，推满快跑'],
+			['视角', '右半屏拖动转动'],
+			['大按钮', '右下：骑单车 / 砍树 / 钓鱼 / 对话，走近自动变'],
+			['跳 / 跑步', '右下按钮'],
+			['顶部', '目录 · 背包 · 聊天 · 地图 · 视角'],
+			['建造', '底部按钮选件 / 旋转 / 放置'],
+		];
+		const coarse = window.matchMedia && matchMedia('(pointer: coarse)').matches;
+		const shownTips = coarse ? touchTips : tips;
 		const tipEl = document.getElementById('tip');
-		let tipIdx = Math.floor(Math.random() * tips.length);
+		let tipIdx = Math.floor(Math.random() * shownTips.length);
 		function showTip() {
 			tipEl.style.opacity = '0';
 			setTimeout(() => {
 				tipEl.innerHTML = '';
 				const b = document.createElement('b');
-				b.textContent = tips[tipIdx][0];
+				b.textContent = shownTips[tipIdx][0];
 				tipEl.appendChild(b);
-				tipEl.appendChild(document.createTextNode(tips[tipIdx][1]));
+				tipEl.appendChild(document.createTextNode(shownTips[tipIdx][1]));
 				tipEl.style.opacity = '1';
-				tipIdx = (tipIdx + 1) % tips.length;
+				tipIdx = (tipIdx + 1) % shownTips.length;
 			}, 460);
 		}
 		showTip();
