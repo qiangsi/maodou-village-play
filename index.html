@@ -996,7 +996,7 @@
   <div class="row"><b id="hudName"></b> · <span id="hudPlace">乔村</span></div>
   <div class="row">🪵 <span id="t-wood">木材</span> × <b id="woodCount">0</b> · 🎣 <b id="fishCount">0</b> · ⛏ <b id="oreCount">0</b> · 🫘 <b id="coinCount">0</b></div>
   <div class="row" id="toolHud" style="font-size:13px;opacity:.95"></div>
-  <div class="row"><span id="mapBtn">🗺 <span id="t-map">大地图 (M)</span></span> · <span id="bagBtn">🎒 <span id="t-bag">背包 (B)</span></span> · <span id="socialBtn">💬 <span id="t-social">社交</span></span> · <span id="marketBtn">🛒 <span id="t-market">交易行</span></span> <span id="landBtn">🏡 <span id="t-land">租地盖房</span></span> <span id="questBtn">📜 <span id="t-quests">任务</span></span> <span id="gmBtn">🛡 <span id="t-gm">GM后台</span></span> <span id="settingsBtn">⚙ <span id="t-settings">设置</span></span> <span id="viewBtn">👁 <span id="t-view">视角</span></span></div>
+  <div class="row"><span id="mapBtn">🗺 <span id="t-map">大地图 (M)</span></span> · <span id="bagBtn">🎒 <span id="t-bag">背包 (B)</span></span> · <span id="socialBtn">💬 <span id="t-social">社交</span></span> · <span id="marketBtn">🛒 <span id="t-market">交易行</span></span> <span id="landBtn">🏡 <span id="t-land">租地盖房</span></span> <span id="questBtn">📜 <span id="t-quests">任务</span></span> <span id="gmBtn">🛡 <span id="t-gm">GM后台</span></span> <span id="settingsBtn">⚙ <span id="t-settings">设置</span></span> <span id="viewBtn">👁 <span id="t-view">视角</span></span> · <span id="teleportBtn" style="cursor:pointer;text-decoration:underline">🌀 <span id="t-teleport">前往毛豆镇</span></span></div>
   <div class="row" id="hudKeys" style="opacity:.85;font-size:13px"></div>
   <div class="row" id="netState" style="font-size:12px;opacity:.9"></div>
   <div class="row" id="saveRow" style="font-size:12px;opacity:.85"><span id="saveState"></span> · <a href="#" id="resetSave" style="color:inherit"></a></div>
@@ -1449,6 +1449,11 @@ function et(key){ const d=ENV_I18N[lang]||ENV_I18N['zh-CN'];
 
 /* 反馈包文案（四语，沿用 et() 扩展键方式）：地块改名/房屋模型包/账号安全/
    HUD 精简/资料卡/虚拟地名。真实地名只保留乔村、浍河，其余虚拟化。 */
+const TP_I18N={
+ 'zh-CN':{go:'前往毛豆镇',confirm:'前往毛豆镇（测试服）？当前账号与位置会保存，到镇里在登录确认页点「进入」即可，不会变游客。'},
+ 'zh-TW':{go:'前往毛豆鎮',confirm:'前往毛豆鎮（測試服）？目前帳號與位置會保存，到鎮裡在登入確認頁點「進入」即可，不會變遊客。'},
+ 'en':{go:'Go to Maodou Town',confirm:'Go to Maodou Town (test server)? Your account and position will be saved; confirm entry on the town login page — you will not become a guest.'},
+ 'ja':{go:'毛豆町へ行く',confirm:'毛豆町（テストサーバー）へ行きますか？アカウントと位置は保存され、町のログイン確認画面で入場できます。ゲストにはなりません。'}};
 const FB_I18N={
  'zh-CN':{vn_beishe:'北社',vn_nanshanRoad:'南山路',vn_nanshanJunction:'南山路口',
   vn_dongfang:'东坊',vn_hexiLine:'河西线',vn_huihe:'浍河',vn_nanHu:'南湖',
@@ -2007,7 +2012,7 @@ for(const k of Object.keys(FISH_METHOD_I18N))
   Object.assign(FISH_I18N[k]||(FISH_I18N[k]={}),FISH_METHOD_I18N[k]);
 function fishT(key){ const d=FISH_I18N[lang]||FISH_I18N['zh-CN'];
   return d[key]||FISH_I18N['zh-CN'][key]||key; }
-const BUILD_VERSION='2026-12-25.4'; // 版本标识：登录页/HUD 显示，排查缓存旧版
+const BUILD_VERSION='2026-12-25.5'; // 版本标识：登录页/HUD 显示，排查缓存旧版
 const DEFAULT_SERVER='wss://1-94-255-126.sslip.io';
 // 默认联机：无 ?server= 也连默认服务器（旧版无参数=单机，互相看不见的根因）；
 // ?server= 覆盖，?solo=1 才单机
@@ -2072,7 +2077,7 @@ function applyHudExpanded(){
 }
 try{ $('hud').addEventListener('click',e=>{
   // 功能按钮/输入/名字牌等交互元素不触发收起，其余点 HUD 展开/收起
-  if(e.target.closest('button,input,a,select,#hudName,#netState,#mapBtn,#bagBtn,#socialBtn,#marketBtn,#landBtn,#questBtn,#gmBtn,#settingsBtn,#viewBtn')) return;
+  if(e.target.closest('button,input,a,select,#hudName,#netState,#mapBtn,#bagBtn,#socialBtn,#marketBtn,#landBtn,#questBtn,#gmBtn,#settingsBtn,#viewBtn,#teleportBtn')) return;
   Settings.hudExpanded=!Settings.hudExpanded; saveSettings(); applyHudExpanded(); Sound.ui();
 }); }catch(e){}
 applyHudExpanded();
@@ -2100,7 +2105,7 @@ function applyLang(){
   $('t-wood').textContent=t.wood; $('hudPlace').textContent=t.place; $('hudKeys').textContent=t.keys;
   $('resetSave').textContent=t.reset; $('t-map').textContent=t.map;
   $('t-bag').textContent=t.bag; $('t-backpack').textContent=t.backpack;
-  $('t-social').textContent=t.social; $('tab-chat').textContent='💬 '+t.chat;
+  $('t-social').textContent=t.social; const tpEl=$('t-teleport'); if(tpEl) tpEl.textContent=(TP_I18N[lang]||TP_I18N['zh-CN']).go; $('tab-chat').textContent='💬 '+t.chat;
   $('tab-friends').textContent='👥 '+t.friends; $('tab-team').textContent='🚩 '+t.team;
   $('chan-world').textContent=t.chanWorld; $('chan-team').textContent=t.chanTeam;
   $('chan-friend').textContent=t.chanFriend; $('chatInput').placeholder=t.chatPh;
@@ -11028,6 +11033,16 @@ $('resetSave').onclick=e=>{ e.preventDefault();
   if(confirm(I18N[lang].resetConfirm1)&&confirm(I18N[lang].resetConfirm2)){
     localStorage.removeItem(SAVE_KEY); location.reload(); } };
 document.getElementById('partTown').onclick=()=>{location.href='/town/';}; // 镇登录页确认身份后再进
+$('teleportBtn').onclick=()=>{ // 跨区传送：确认→保存位置/账号→跳镇登录确认页（同 token，不自动游客）
+  const tp=TP_I18N[lang]||TP_I18N['zh-CN'];
+  if(!confirm(tp.confirm)) return;
+  try{ saveGame(); }catch(e){}
+  try{ saveAccountToken(); }catch(e){}
+  try{ if(Net.connected) Net.send({type:'move',x:Math.round(P.x*100)/100,z:Math.round(P.z*100)/100,
+    heading:Math.round(P.heading*1000)/1000,bikeId:P.riding?B.id:null,busId:P.busId}); }catch(e){}
+  try{ localStorage.setItem('maodou-last-zone','town'); }catch(e){}
+  location.href='/town/';
+};
 refreshLoginConfirm();
 try{ const le=sessionStorage.getItem('maodou-login-error');
   if(le){ sessionStorage.removeItem('maodou-login-error');
