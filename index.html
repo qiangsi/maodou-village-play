@@ -1091,6 +1091,53 @@
     body.touch #toast{bottom:calc(336px + var(--mv-safe-b))}
     body.touch #fishHud{bottom:calc(274px + var(--mv-safe-b))}
   }
+
+  /* ============================================================
+     触摸按钮布局编辑层（2026-12-26.2）：编辑遮罩 + 顶部工具条。
+     编辑时遮罩挡住视角/摇杆/面板误触，按钮升到遮罩之上可拖；
+     隐藏的按钮以幽灵态显示，选中按钮琥珀描边。
+     ============================================================ */
+  #layoutMask{position:fixed;inset:0;z-index:20;display:none;
+    background:rgba(8,18,12,.30);touch-action:none}
+  body.layout-editing #layoutMask{display:block}
+  body.layout-editing #touchBtns{z-index:30}
+  body.layout-editing #joyBase{z-index:30}
+  body.layout-editing #ctxBtn{z-index:31}
+  body.layout-editing #hint,body.layout-editing #toast,
+  body.layout-editing #craftBtn{display:none!important}
+  body.layout-editing #joyBase,body.layout-editing #ctxBtn,
+  body.layout-editing #touchBtns button{cursor:grab;touch-action:none;
+    outline:2px dashed rgba(255,248,231,.75);outline-offset:2px}
+  body.layout-editing .layoutSel{outline:3px solid #f6bc5c!important;
+    box-shadow:0 0 0 4px rgba(246,188,92,.35),0 10px 26px rgba(4,14,8,.5)!important}
+  body.layout-editing .layoutGhost{filter:grayscale(.9)}
+  #layoutBar{position:fixed;left:50%;transform:translateX(-50%);
+    top:calc(8px + var(--mv-safe-t));z-index:60;display:none;
+    width:min(700px,96vw);box-sizing:border-box;padding:10px 12px;
+    border-radius:16px;background:rgba(18,38,26,.97);color:#fff8e7;
+    border:1px solid rgba(255,248,231,.4);
+    box-shadow:0 14px 36px rgba(4,14,8,.55);font-size:13px;line-height:1.45}
+  body.layout-editing #layoutBar{display:block}
+  #layoutBar .layoutRow{display:flex;align-items:center;gap:8px;
+    flex-wrap:wrap;margin:4px 0}
+  #layoutBar .layoutSpacer{flex:1}
+  #layoutSelName{font-weight:800;color:#ffd76a}
+  #layoutBar .layoutHint{opacity:.88;font-size:12px}
+  #layoutBar label{flex:0 0 auto;font-weight:700}
+  #layoutBar{touch-action:manipulation}
+  #layoutBar input[type=range]{flex:1 1 90px;min-width:80px;
+    accent-color:#e8a33d;min-height:36px;touch-action:auto}
+  #layoutBar .layoutVal{flex:0 0 42px;text-align:right;
+    font-variant-numeric:tabular-nums}
+  #layoutBar button{min-height:40px;padding:7px 14px;border:none;
+    border-radius:10px;background:#3a7bd5;color:#fff;cursor:pointer;
+    font-size:14px;font-weight:700}
+  #layoutBar button:disabled{opacity:.35;cursor:default}
+  #layoutBar #layoutSave{background:linear-gradient(180deg,#f6bc5c,#e8a33d);
+    color:#2a1a05}
+  #layoutBar #layoutCancel{background:rgba(255,248,231,.16);
+    border:1px solid rgba(255,248,231,.5)}
+  #layoutEditBtn:disabled{opacity:.4;cursor:default}
 </style>
 <script type="importmap">
 {"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js"}}
@@ -1333,6 +1380,11 @@
       <div id="keybindList"></div>
     </div>
     <p class="note" id="t-keybindTouch" style="display:none"></p>
+    <div id="layoutSettingsBox">
+      <h4 id="t-layoutTitle">按钮布局编辑</h4>
+      <p class="note" id="t-layoutNote"></p>
+      <button class="act" id="layoutEditBtn">编辑按钮布局</button>
+    </div>
     <button class="act alt" id="settingsReset">恢复默认</button>
   </div>
 </div>
@@ -1390,6 +1442,23 @@
     <button id="btnQuest"><span>📜</span><span class="tbLabel" data-tb="quest"></span></button><button id="btnLand"><span>🏡</span><span class="tbLabel" data-tb="land"></span></button><button id="btnSettings"><span>⚙</span><span class="tbLabel" data-tb="settings"></span></button><button id="btnView"><span>👁</span><span class="tbLabel" data-tb="view"></span></button>
     <button id="btnBike"><span id="btnBikeIcon">🚲</span><span class="tbLabel" data-tb="bike"></span></button><button id="btnGather"><span>✋</span><span class="tbLabel" data-tb="gather"></span></button>
   </div>
+</div>
+<div id="layoutMask"></div>
+<div id="layoutBar" role="dialog" aria-label="button layout editor">
+  <div class="layoutRow"><strong id="t-layoutBarTitle">按钮布局编辑</strong>
+    <span id="layoutSelName"></span><span class="layoutSpacer"></span>
+    <button id="layoutReset">恢复默认</button>
+    <button id="layoutCancel">取消</button>
+    <button id="layoutSave">保存</button></div>
+  <div class="layoutRow layoutHint" id="t-layoutHint"></div>
+  <div class="layoutRow">
+    <label id="t-layoutSize" for="layoutSize">大小</label>
+    <input type="range" id="layoutSize" min="60" max="160" step="5">
+    <span class="layoutVal" id="layoutSizeVal"></span>
+    <label id="t-layoutOpacity" for="layoutOpacity">透明度</label>
+    <input type="range" id="layoutOpacity" min="20" max="100" step="5">
+    <span class="layoutVal" id="layoutOpacityVal"></span>
+    <button id="layoutHideBtn">隐藏此按钮</button></div>
 </div>
 <div id="rotate"><div>
   <div class="icon">📱</div>
@@ -2165,7 +2234,7 @@ for(const k of Object.keys(FISH_METHOD_I18N))
   Object.assign(FISH_I18N[k]||(FISH_I18N[k]={}),FISH_METHOD_I18N[k]);
 function fishT(key){ const d=FISH_I18N[lang]||FISH_I18N['zh-CN'];
   return d[key]||FISH_I18N['zh-CN'][key]||key; }
-const BUILD_VERSION='2026-12-26.1'; // 版本标识：登录页/HUD 显示，排查缓存旧版
+const BUILD_VERSION='2026-12-26.2'; // 版本标识：登录页/HUD 显示，排查缓存旧版
 const DEFAULT_SERVER='wss://1-94-255-126.sslip.io';
 // 默认联机：无 ?server= 也连默认服务器（旧版无参数=单机，互相看不见的根因）；
 // ?server= 覆盖，?solo=1 才单机
@@ -2243,6 +2312,7 @@ try{
 }catch(e){}
 function closeTopPanel(){
   try{
+    if(document.body.classList.contains('layout-editing')) return false;
     if(mvModalOpen()){ mvCloseModal(false); return true; }
     const vis=id=>{ const el=$(id);
       return !!el&&el.style.display&&el.style.display!=='none'; };
@@ -2300,7 +2370,8 @@ addEventListener('pointerdown',e=>{
       '#langHud,#questTracker,#announceBanner,#inviteBanner,#kickedOverlay,'+
       '#rotate,#craftBtn,#bigmap,#backpack,#social,#economy,#landPanel,'+
       '#questPanel,#settingsPanel,#gm,#buildBar,#npcDialog,#wishDialog,'+
-      '#craftPanel,#fishMethodPanel,#profileCard,#reportPanel,#catchCard'))
+      '#craftPanel,#fishMethodPanel,#profileCard,#reportPanel,#catchCard,'+
+      '#layoutMask,#layoutBar'))
       return;
     const vis=id=>{ const el=$(id);
       return !!el&&el.style.display&&el.style.display!=='none'; };
@@ -2565,6 +2636,43 @@ const KEYBIND_I18N={
    up:'優先順位を上げる',down:'優先順位を下げる'}};
 function kbT(key){ const d=KEYBIND_I18N[lang]||KEYBIND_I18N['zh-CN'];
   return d[key]||KEYBIND_I18N['zh-CN'][key]||key; }
+/* 触摸按钮布局编辑文案（2026-12-26.2，四语） */
+const LAYOUT_I18N={
+ 'zh-CN':{title:'按钮布局编辑',enter:'编辑按钮布局',
+   noteTouch:'拖动按钮位置，调大小/透明度，可隐藏个别按钮；横屏与竖屏分别保存，位置按屏幕比例锚定。',
+   noteDesktop:'按钮布局编辑仅在触摸设备上可用；桌面端用键盘鼠标，不受影响。',
+   hint:'拖动任意按钮移动；点选后用滑杆调大小和透明度。当前编辑：{orient}布局。恢复默认后点保存生效；取消还原进入前布局。',
+   size:'大小',opacity:'透明度',hide:'隐藏此按钮',show:'显示此按钮',
+   reset:'恢复默认',save:'保存',cancel:'取消',saved:'按钮布局已保存',
+   selectFirst:'点选一个按钮',joy:'摇杆',ctx:'互动按钮',
+   orientLand:'横屏',orientPort:'竖屏'},
+ 'zh-TW':{title:'按鈕佈局編輯',enter:'編輯按鈕佈局',
+   noteTouch:'拖動按鈕位置，調大小/透明度，可隱藏個別按鈕；橫屏與豎屏分別保存，位置按螢幕比例錨定。',
+   noteDesktop:'按鈕佈局編輯僅在觸控裝置上可用；桌面端用鍵盤滑鼠，不受影響。',
+   hint:'拖動任意按鈕移動；點選後用滑桿調大小和透明度。目前編輯：{orient}佈局。恢復預設後點保存生效；取消還原進入前佈局。',
+   size:'大小',opacity:'透明度',hide:'隱藏此按鈕',show:'顯示此按鈕',
+   reset:'恢復預設',save:'保存',cancel:'取消',saved:'按鈕佈局已保存',
+   selectFirst:'點選一個按鈕',joy:'搖桿',ctx:'互動按鈕',
+   orientLand:'橫屏',orientPort:'豎屏'},
+ 'en':{title:'Button layout',enter:'Edit button layout',
+   noteTouch:'Drag buttons anywhere, resize them, set opacity, or hide individual buttons. Landscape and portrait are saved separately; positions anchor by screen proportion.',
+   noteDesktop:'Button layout editing is for touch devices only; desktop keyboard/mouse play is unaffected.',
+   hint:'Drag any button to move it; select one, then use the sliders for size and opacity. Editing the {orient} layout. Reset takes effect when you Save; Cancel restores the layout from before editing.',
+   size:'Size',opacity:'Opacity',hide:'Hide button',show:'Show button',
+   reset:'Reset defaults',save:'Save',cancel:'Cancel',saved:'Button layout saved',
+   selectFirst:'Select a button',joy:'Joystick',ctx:'Interact button',
+   orientLand:'landscape',orientPort:'portrait'},
+ 'ja':{title:'ボタン配置',enter:'ボタン配置を編集',
+   noteTouch:'ボタンをドラッグして移動、大きさと透明度の調整、個別の非表示ができます。横向きと縦向きは別々に保存され、位置は画面比率で固定されます。',
+   noteDesktop:'ボタン配置の編集はタッチ端末専用です。デスクトップのキーボード/マウス操作には影響しません。',
+   hint:'ボタンをドラッグして移動。選択するとスライダーで大きさと透明度を調整できます。編集中：{orient}の配置。初期化は保存で反映され、キャンセルで編集前の配置に戻ります。',
+   size:'大きさ',opacity:'透明度',hide:'このボタンを隠す',show:'このボタンを表示',
+   reset:'初期設定に戻す',save:'保存',cancel:'キャンセル',saved:'ボタン配置を保存しました',
+   selectFirst:'ボタンを選択',joy:'スティック',ctx:'操作ボタン',
+   orientLand:'横向き',orientPort:'縦向き'}};
+function layoutT(key){ const d=LAYOUT_I18N[lang]||LAYOUT_I18N['zh-CN'];
+  return d[key]||LAYOUT_I18N['zh-CN'][key]||key; }
+function layoutOrientNow(){ return innerHeight>innerWidth?'portrait':'landscape'; }
 
 function applyLang(){
   const t = I18N[lang];
@@ -2633,6 +2741,16 @@ function applyLang(){
     $('t-sensTouch').textContent=t.sensTouch; $('t-sensZoom').textContent=t.sensZoom;
     $('t-keybindTitle').textContent=t.keybindTitle; $('t-keybindHint').textContent=t.keybindHint;
     $('t-keybindTouch').textContent=t.keybindTouch; $('settingsReset').textContent=t.resetDefaults;
+    $('t-layoutTitle').textContent=layoutT('title');
+    $('layoutEditBtn').textContent=layoutT('enter');
+    $('t-layoutNote').textContent=isTouchUi()?layoutT('noteTouch'):layoutT('noteDesktop');
+    $('t-layoutBarTitle').textContent=layoutT('title');
+    $('t-layoutSize').textContent=layoutT('size');
+    $('t-layoutOpacity').textContent=layoutT('opacity');
+    $('layoutReset').textContent=layoutT('reset');
+    $('layoutCancel').textContent=layoutT('cancel');
+    $('layoutSave').textContent=layoutT('save');
+    try{ refreshLayoutBar(); }catch(e2){ /* 布局模块未初始化（首次 applyLang） */ }
     renderSettings(); renderRename();
     try{ renderViewUi(); }catch(e2){} }catch(e){}
   try{ $('t-envSettings').textContent=et('envSettings');
@@ -6886,7 +7004,8 @@ const joy={x:0,y:0,mag:0,active:false}; // x 右正，y 下正；mag 0~1，>0.85
       try{ el.setPointerCapture(e.pointerId); }catch(_){}
       el.classList.add('held'); fn();
       if(repeat) timers.set(e.pointerId,setInterval(()=>{
-        if(started&&!fishing&&!craftOpen) fn(); },480));
+        if(started&&!fishing&&!craftOpen&&
+          !document.body.classList.contains('layout-editing')) fn(); },480));
     });
     const release=e=>{
       touchUp(TouchPtrs,e.pointerId);
@@ -8549,6 +8668,11 @@ function renderSettings(){
     if(val) val.textContent=Settings.sens[k].toFixed(2)+'×';
   }
   try{ renderViewUi(); }catch(e){}
+  try{ const lb=$('layoutEditBtn');
+    if(lb) lb.disabled=!isTouchUi()||!started;
+    const ln=$('t-layoutNote');
+    if(ln) ln.textContent=isTouchUi()?layoutT('noteTouch'):layoutT('noteDesktop');
+  }catch(e){}
   const touch=isTouchDevice;
   const pc=$('envParticlesChk'),fd=$('envFixedDayChk'),ac=$('animEnabledChk');
   const hc=$('hudExpandChk'); if(hc) hc.checked=!!Settings.hudExpanded;
@@ -11726,6 +11850,7 @@ function currentContextAction(){
   return landCtxAction(14); // 走近地块/房屋：租地/建造/宅基地入口
 }
 function updateCtxBtn(){
+  if(document.body.classList.contains('layout-editing')) return;
   const btn=$('ctxBtn'); if(!btn) return;
   currentCtx=isTouchUi()?currentContextAction():null;
   const key=currentCtx?currentCtx.id+'|'+currentCtx.label:'';
@@ -11742,7 +11867,9 @@ function updateCtxBtn(){
     try{ btn.setPointerCapture(e.pointerId); }catch(_){}
     btn.classList.add('held'); currentCtx.fn();
     if(currentCtx.repeat) timers.set(e.pointerId,setInterval(()=>{
-      if(started&&currentCtx&&currentCtx.repeat&&!fishing) currentCtx.fn(); },480));
+      if(started&&currentCtx&&currentCtx.repeat&&!fishing&&
+        !document.body.classList.contains('layout-editing'))
+        currentCtx.fn(); },480));
   });
   const release=e=>{ touchUp(TouchPtrs,e.pointerId);
     if(timers.has(e.pointerId)){ clearInterval(timers.get(e.pointerId));
@@ -11750,6 +11877,240 @@ function updateCtxBtn(){
     btn.classList.remove('held'); setFishHolding(false); };
   btn.addEventListener('pointerup',release);
   btn.addEventListener('pointercancel',release);
+}
+
+/* ============ 触摸按钮布局编辑（2026-12-26.2）============
+   存储：localStorage 独立 key（不随设置恢复默认清除），横屏/竖屏
+   分别存一份；位置为按钮中心占视口宽/高的比例（0~1），换分辨率
+   或旋转按比例锚定。只存用户改过的按钮，未改的保持 CSS 默认。
+   编辑走草稿：保存才写 localStorage，取消还原进入前布局，
+   恢复默认清空草稿（点保存生效）。编辑时捕获阶段拦截触摸按钮的
+   pointer 事件 + 全屏遮罩，按钮原功能/摇杆/视角一律不触发。 */
+const LAYOUT_KEY='maodou-village-touch-layout-v1';
+const LAYOUT_IDS=['joyBase','ctxBtn','btnMap','btnBag','btnSocial',
+  'btnMarket','btnQuest','btnLand','btnSettings','btnView','btnBike',
+  'btnGather'];
+const LAYOUT_TB={btnMap:'tb_map',btnBag:'tb_bag',btnSocial:'tb_social',
+  btnMarket:'tb_market',btnQuest:'tb_quest',btnLand:'tb_land',
+  btnSettings:'tb_settings',btnView:'tb_view',btnBike:'tb_bike',
+  btnGather:'tb_gather'};
+const LayoutEdit={active:false,orient:'landscape',draft:null,
+  selected:null,drag:null,ctxPlaceholder:false};
+function layoutSanitize(raw){
+  const out={landscape:{},portrait:{}};
+  for(const o of ['landscape','portrait']){
+    const src=raw&&raw[o];
+    if(!src||typeof src!=='object') continue;
+    for(const id of LAYOUT_IDS){
+      const e=src[id];
+      if(!e||typeof e!=='object') continue;
+      const c={};
+      if(isFinite(e.x)&&isFinite(e.y)){
+        c.x=clamp(+e.x,0.02,0.98); c.y=clamp(+e.y,0.02,0.98); }
+      if(isFinite(e.s)) c.s=clamp(+e.s,0.6,1.6);
+      if(isFinite(e.o)) c.o=clamp(+e.o,0.2,1);
+      if(e.h) c.h=true;
+      if(Object.keys(c).length) out[o][id]=c;
+    }
+  }
+  return out;
+}
+let TouchLayout={landscape:{},portrait:{}};
+try{ TouchLayout=layoutSanitize(
+  JSON.parse(localStorage.getItem(LAYOUT_KEY)||'null')); }catch(e){}
+function layoutName(id){
+  if(id==='joyBase') return layoutT('joy');
+  if(id==='ctxBtn') return layoutT('ctx');
+  const k=LAYOUT_TB[id]; return k?tx(k,id):id;
+}
+function applyTouchLayout(map){
+  for(const id of LAYOUT_IDS){
+    const el=$(id); if(!el) continue;
+    const e=map?map[id]:null;
+    el.classList.toggle('layoutSel',
+      LayoutEdit.active&&LayoutEdit.selected===id);
+    el.classList.toggle('layoutGhost',!!(LayoutEdit.active&&e&&e.h));
+    el.style.position=''; el.style.left=''; el.style.top='';
+    el.style.right=''; el.style.bottom=''; el.style.transform='';
+    el.style.opacity=''; el.style.visibility='';
+    el.style.pointerEvents=''; el.style.zIndex='';
+    if(!e) continue;
+    const s=isFinite(e.s)?e.s:1;
+    if(isFinite(e.x)&&isFinite(e.y)){
+      el.style.position='fixed';
+      el.style.left=(e.x*100)+'%'; el.style.top=(e.y*100)+'%';
+      el.style.right='auto'; el.style.bottom='auto';
+      el.style.transform='translate(-50%,-50%) scale('+s+')';
+    }else if(s!==1){
+      el.style.transform=(id==='ctxBtn'?'translateX(-50%) ':'')+
+        'scale('+s+')';
+    }
+    if(isFinite(e.o)) el.style.opacity=String(e.o);
+    if(e.h&&!LayoutEdit.active){
+      el.style.visibility='hidden'; el.style.pointerEvents='none';
+    }else if(e.h&&LayoutEdit.active){
+      el.style.opacity=String(Math.min(isFinite(e.o)?e.o:1,0.35));
+    }
+  }
+}
+function draftEntry(id){
+  if(!LayoutEdit.draft[id]) LayoutEdit.draft[id]={};
+  return LayoutEdit.draft[id];
+}
+function pruneDraftEntry(id){
+  const e=LayoutEdit.draft[id];
+  if(e&&!Object.keys(e).length) delete LayoutEdit.draft[id];
+}
+function refreshLayoutBar(){
+  const orient=LayoutEdit.active?LayoutEdit.orient:layoutOrientNow();
+  $('t-layoutHint').textContent=layoutT('hint').replace('{orient}',
+    layoutT(orient==='portrait'?'orientPort':'orientLand'));
+  const id=LayoutEdit.selected;
+  const e=(id&&LayoutEdit.draft)?(LayoutEdit.draft[id]||{}):{};
+  $('layoutSelName').textContent=id?layoutName(id):layoutT('selectFirst');
+  const size=$('layoutSize'),op=$('layoutOpacity'),hide=$('layoutHideBtn');
+  size.disabled=op.disabled=hide.disabled=!id;
+  size.value=Math.round((isFinite(e.s)?e.s:1)*100);
+  op.value=Math.round((isFinite(e.o)?e.o:1)*100);
+  $('layoutSizeVal').textContent=size.value+'%';
+  $('layoutOpacityVal').textContent=op.value+'%';
+  hide.textContent=layoutT(e.h?'show':'hide');
+}
+function enterLayoutEdit(){
+  if(LayoutEdit.active||!started||!isTouchUi()) return;
+  LayoutEdit.active=true;
+  LayoutEdit.orient=layoutOrientNow();
+  LayoutEdit.draft=JSON.parse(JSON.stringify(
+    TouchLayout[LayoutEdit.orient]||{}));
+  LayoutEdit.selected=null; LayoutEdit.drag=null;
+  toggleSettings(false);
+  document.body.classList.add('layout-editing');
+  TouchPtrs.clear(); // 进入前按住的摇杆/视角手指一律作废，防编辑中误触
+  joy.active=false; joy.x=joy.y=joy.mag=0;
+  try{ $('joyKnob').style.transform='translate(-50%,-50%)'; }catch(e){}
+  const ctx=$('ctxBtn');
+  LayoutEdit.ctxPlaceholder=!currentCtx;
+  if(LayoutEdit.ctxPlaceholder){
+    ctx.textContent='✋ '+layoutT('ctx'); ctx.classList.add('show'); }
+  applyTouchLayout(LayoutEdit.draft);
+  refreshLayoutBar();
+  try{ Sound.ui(); }catch(e){}
+}
+function exitLayoutEdit(save){
+  if(!LayoutEdit.active) return;
+  if(save){
+    TouchLayout[LayoutEdit.orient]=
+      layoutSanitize({[LayoutEdit.orient]:LayoutEdit.draft})[LayoutEdit.orient];
+    try{ localStorage.setItem(LAYOUT_KEY,
+      JSON.stringify({v:1,landscape:TouchLayout.landscape,
+        portrait:TouchLayout.portrait})); }catch(e){}
+  }
+  LayoutEdit.active=false; LayoutEdit.draft=null;
+  LayoutEdit.selected=null; LayoutEdit.drag=null;
+  document.body.classList.remove('layout-editing');
+  if(LayoutEdit.ctxPlaceholder){
+    $('ctxBtn').classList.remove('show');
+    LayoutEdit.ctxPlaceholder=false;
+  }
+  ctxShownKey=''; // 强制下一帧按当前上下文刷新互动按钮
+  applyTouchLayout(TouchLayout[layoutOrientNow()]);
+  try{ Sound.ui(); }catch(e){}
+  if(save) toast(layoutT('saved'));
+}
+{
+  const touchUI=$('touchUI');
+  touchUI.addEventListener('pointerdown',e=>{
+    if(!LayoutEdit.active) return;
+    e.preventDefault(); e.stopPropagation();
+    if(LayoutEdit.drag) return; // 已有一根手指在拖，忽略第二根
+    const el=e.target.closest?
+      e.target.closest('#joyBase,#ctxBtn,#touchBtns button'):null;
+    if(!el) return;
+    LayoutEdit.selected=el.id;
+    const r=el.getBoundingClientRect();
+    LayoutEdit.drag={id:el.id,pid:e.pointerId,sx:e.clientX,sy:e.clientY,
+      dx:e.clientX-(r.left+r.width/2),dy:e.clientY-(r.top+r.height/2),
+      moved:false};
+    try{ el.setPointerCapture(e.pointerId); }catch(_){}
+    applyTouchLayout(LayoutEdit.draft); refreshLayoutBar();
+  },true);
+  addEventListener('pointermove',e=>{
+    if(!LayoutEdit.active) return;
+    const d=LayoutEdit.drag;
+    if(!d||e.pointerId!==d.pid){
+      // 非拖拽手指的移动一律拦截（摇杆/视角不响应），工具条滑杆除外
+      if(!(e.target&&e.target.closest&&e.target.closest('#layoutBar'))){
+        e.preventDefault(); e.stopPropagation(); }
+      return;
+    }
+    e.preventDefault(); e.stopPropagation();
+    if(!d.moved&&Math.hypot(e.clientX-d.sx,e.clientY-d.sy)<4) return;
+    d.moved=true;
+    const en=draftEntry(d.id);
+    en.x=clamp((e.clientX-d.dx)/innerWidth,0.02,0.98);
+    en.y=clamp((e.clientY-d.dy)/innerHeight,0.02,0.98);
+    applyTouchLayout(LayoutEdit.draft);
+  },true);
+  const endDrag=e=>{
+    if(!LayoutEdit.active) return;
+    const inTouch=e.target&&e.target.closest&&e.target.closest('#touchUI');
+    if(LayoutEdit.drag&&e.pointerId===LayoutEdit.drag.pid){
+      e.preventDefault(); e.stopPropagation(); LayoutEdit.drag=null;
+    }else if(inTouch){ e.preventDefault(); e.stopPropagation(); }
+  };
+  addEventListener('pointerup',endDrag,true);
+  addEventListener('pointercancel',endDrag,true);
+  touchUI.addEventListener('click',e=>{
+    if(LayoutEdit.active){ e.preventDefault(); e.stopPropagation(); }
+  },true);
+  $('layoutMask').addEventListener('pointerdown',e=>{
+    if(!LayoutEdit.active) return;
+    e.preventDefault(); e.stopPropagation();
+    LayoutEdit.selected=null;
+    applyTouchLayout(LayoutEdit.draft); refreshLayoutBar();
+  });
+  addEventListener('keydown',e=>{
+    if(!LayoutEdit.active) return;
+    e.preventDefault(); e.stopPropagation();
+    if(e.key==='Escape') exitLayoutEdit(false);
+  },true);
+  $('layoutSize').addEventListener('input',e=>{
+    const id=LayoutEdit.selected; if(!id) return;
+    const en=draftEntry(id),v=+e.target.value/100;
+    if(v===1) delete en.s; else en.s=v;
+    pruneDraftEntry(id);
+    applyTouchLayout(LayoutEdit.draft); refreshLayoutBar();
+  });
+  $('layoutOpacity').addEventListener('input',e=>{
+    const id=LayoutEdit.selected; if(!id) return;
+    const en=draftEntry(id),v=+e.target.value/100;
+    if(v===1) delete en.o; else en.o=v;
+    pruneDraftEntry(id);
+    applyTouchLayout(LayoutEdit.draft); refreshLayoutBar();
+  });
+  $('layoutHideBtn').onclick=()=>{
+    const id=LayoutEdit.selected; if(!id) return;
+    const en=draftEntry(id);
+    if(en.h) delete en.h; else en.h=true;
+    pruneDraftEntry(id);
+    applyTouchLayout(LayoutEdit.draft); refreshLayoutBar();
+    try{ Sound.ui(); }catch(e){}
+  };
+  $('layoutReset').onclick=()=>{
+    LayoutEdit.draft={};
+    applyTouchLayout(LayoutEdit.draft); refreshLayoutBar();
+    try{ Sound.ui(); }catch(e){}
+  };
+  $('layoutSave').onclick=()=>exitLayoutEdit(true);
+  $('layoutCancel').onclick=()=>exitLayoutEdit(false);
+  $('layoutEditBtn').onclick=()=>enterLayoutEdit();
+  addEventListener('resize',()=>{
+    if(LayoutEdit.active){
+      applyTouchLayout(LayoutEdit.draft); refreshLayoutBar();
+    }else applyTouchLayout(TouchLayout[layoutOrientNow()]);
+  });
+  applyTouchLayout(TouchLayout[layoutOrientNow()]);
+  refreshLayoutBar();
 }
 
 function animate(){
@@ -11977,6 +12338,8 @@ window.__maodou={resources,nodes,houses,colliders,inventory,player:P,bikes,Sound
   Land,PLOTS,BUILD_PIECES,toggleLand,toggleBuild,renderLand,renderBuild,
   Settings,KEY_ACTIONS,DEFAULT_KEYS,actionForCode,keyLabel,moveKeyPriority,keyPriorityIndex,
   isTouchUi,tx,stripKeyNames,currentContextAction,updateCtxBtn,toggleSettings,renderSettings,
+  LAYOUT_KEY,LAYOUT_IDS,LayoutEdit,applyTouchLayout,enterLayoutEdit,exitLayoutEdit,
+  get TouchLayout(){return TouchLayout;},
   renderRename,updateResetVisibility,View,toggleView,setViewMode,isFirstPerson,renderViewUi,
   landPlotState,canBuildPlot,buildTarget,tryPlaceBuilding,tryDemolishBuilding,
   plotDisplayName,houseModels,rotateBuildings,houseRefund,openProfileCard,
