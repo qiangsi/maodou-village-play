@@ -2108,7 +2108,7 @@ for(const k of Object.keys(FISH_METHOD_I18N))
   Object.assign(FISH_I18N[k]||(FISH_I18N[k]={}),FISH_METHOD_I18N[k]);
 function fishT(key){ const d=FISH_I18N[lang]||FISH_I18N['zh-CN'];
   return d[key]||FISH_I18N['zh-CN'][key]||key; }
-const BUILD_VERSION='2026-12-25.6'; // 版本标识：登录页/HUD 显示，排查缓存旧版
+const BUILD_VERSION='2026-12-25.7'; // 版本标识：登录页/HUD 显示，排查缓存旧版
 const DEFAULT_SERVER='wss://1-94-255-126.sslip.io';
 // 默认联机：无 ?server= 也连默认服务器（旧版无参数=单机，互相看不见的根因）；
 // ?server= 覆盖，?solo=1 才单机
@@ -3900,7 +3900,7 @@ makeSign(()=>I18N[lang].place,11,-10,false,{w:6.5,y:3.1,near:[14,22]}); // 出�
     stall.add(detailMesh(parts));
   }
   stall.position.set(-8,0,-6); stall.rotation.y=0.5; scene.add(stall);
-  makeSign(()=>I18N[lang].shop,-8,-9.5);
+  makeSign(()=>I18N[lang].shop,-9.8,-9.8,false,{w:4.6,y:3.3,near:[8,12]}); // 收购站牌：缩小(15→4.6)+移至摊位后侧+近距才显(同名字牌8/12m)，不遮出生视角/不与乔村牌重叠
 }
 /* 工作台（乔村 6,-8）：桌台+工具架+四语招牌，靠近可合成石斧/石镐 */
 let workbenchSignCanvas=null,workbenchSignTex=null;
@@ -5590,24 +5590,32 @@ const bikes=[]; let B=null; // B=当前骑的车
       g.font='bold '+fs+'px "PingFang SC","Microsoft YaHei",sans-serif'; }
     g.fillText(txt,256,68); dockSignTex.needsUpdate=true; };
   drawDockSign(); signRedraws.push(drawDockSign);
-  const padMat=new THREE.MeshLambertMaterial({color:0x2e9e5b});
-  const lineMat=new THREE.MeshLambertMaterial({color:0xffffff});
+  // 路面 ribbon 在 y=0.06：绿区/白线必须抬到路面之上(旧顶面0.03/0.05被路面盖住)，
+  // 再加 polygonOffset+renderOrder 防远距离 z-fighting 闪烁
+  const padMat=new THREE.MeshLambertMaterial({color:0x2e9e5b,
+    polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-2});
+  const lineMat=new THREE.MeshLambertMaterial({color:0xffffff,
+    polygonOffset:true,polygonOffsetFactor:-4,polygonOffsetUnits:-4});
   const dockPostMat=new THREE.MeshLambertMaterial({color:0x4a6b52});
   BIKE_DOCKS.forEach(([dx,dz,heading,name],di)=>{
     { // 绿色停车区地面+白边+车位分隔线+双柱招牌（本地坐标，组随站点朝向）
       const dock=new THREE.Group();
       dock.position.set(dx,0,dz); dock.rotation.y=heading; scene.add(dock);
-      const pad=new THREE.Mesh(new THREE.BoxGeometry(6.4,0.06,3.0),padMat);
-      pad.position.set(0,0,-0.2); pad.receiveShadow=true; dock.add(pad);
-      for(const lz of [-1.64,1.24]){ // 长边白线
+      const pad=new THREE.Mesh(new THREE.BoxGeometry(6.4,0.04,3.0),padMat);
+      pad.position.set(0,0.08,-0.2); pad.receiveShadow=true; // 顶面0.10>路面0.06
+      pad.renderOrder=2; dock.add(pad);
+      for(const lz of [-1.64,1.24]){ // 长边白线（顶面0.12，压在绿区之上）
         const line=new THREE.Mesh(new THREE.BoxGeometry(6.4,0.02,0.12),lineMat);
-        line.position.set(0,0.04,lz); dock.add(line); }
+        line.position.set(0,0.11,lz); line.receiveShadow=true;
+        line.renderOrder=3; dock.add(line); }
       for(const lx of [-3.14,3.14]){ // 短边白线
         const line=new THREE.Mesh(new THREE.BoxGeometry(0.12,0.02,3.0),lineMat);
-        line.position.set(lx,0.04,-0.2); dock.add(line); }
+        line.position.set(lx,0.11,-0.2); line.receiveShadow=true;
+        line.renderOrder=3; dock.add(line); }
       for(const lx of [-0.8,0.8]){ // 车位分隔线（3 个车位）
         const line=new THREE.Mesh(new THREE.BoxGeometry(0.08,0.02,2.6),lineMat);
-        line.position.set(lx,0.04,-0.2); dock.add(line); }
+        line.position.set(lx,0.11,-0.2); line.receiveShadow=true;
+        line.renderOrder=3; dock.add(line); }
       for(const lx of [-1.6,1.6]){ // 招牌双柱（停车区后侧）
         const post=new THREE.Mesh(
           new THREE.CylinderGeometry(0.07,0.07,2.3,7),dockPostMat);
