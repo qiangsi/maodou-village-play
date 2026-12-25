@@ -1002,7 +1002,7 @@ import * as THREE from 'three';
 
 /* ============ 四语 UI ============ */
 const I18N = {
-  'zh-CN':{title:'毛豆村',sub:'乔村（虚拟村庄原型）',pv:'毛豆村',pt:'毛豆镇',pvTag:'正式服',ptTag:'测试服',nick:'昵称',enter:'进入村子',wood:'木材',
+  'zh-CN':{title:'毛豆村',sub:'乔村（虚拟村庄原型）',pv:'毛豆村',pt:'毛豆镇',pvTag:'正式服',ptTag:'测试服',nick:'昵称',enter:'游客进入',wood:'木材',
     keys:'WASD 移动 · 点击画面鼠标转视角(ESC释放) · Shift 奔跑 · F 采集 · E 骑车/公交 · M 大地图 · B 背包 · V 视角',chop:'按 F 砍树',bikeOn:'按 E 骑共享单车',bikeOff:'按 E 下车',
     gotWood:'木材 +1',treeDown:'树倒了！',place:'乔村',speed:'速度',guest:'村民',saved:'已存档',restored:'已恢复上次进度',reset:'重置存档',continueHint:'检测到存档，进入后恢复上次位置与物资',map:'大地图 (M)',markers:'我的标注',mapHint:'点按地图添加标注；拖动平移、滚轮/双指缩放；点地图外、✕ 或 M 关闭',markerDefault:'标记',del:'删',clickLook:'点击画面锁定鼠标转视角，ESC 释放',netSolo:'🔴 联机失败（点此重试）',netModeOnline:'🟢 联机模式：进入后与大家同一村庄',netModeSolo:'🟢 单机模式',netConnecting:'联机连接中…',netOnline:'联机中 · 在线 {n} 人',netDropped:'联机已断开，已回退单机',netFail:'联机连接失败，已回退单机',bikeTaken:'这辆车被别人骑走了',bag:'背包 (B)',backpack:'🎒 背包',fish:'鱼',ore:'矿石',
     cast:'按 F 抛竿钓鱼',waitBite:'等待咬钩…（移动取消）',bite:'咬钩了！快按 F 提竿！',
@@ -1017,13 +1017,13 @@ const I18N = {
     busRiding:'🚌 公交上 · 下一站 {stop} · 到站按 E 下车',busWaitNext:'行驶中，下一站 {stop} 才能下车',
     busStopHint:'🚌 {stop}站 · 下一班约 {s} 秒 · 票价 0.5 豆币全程',busStopLabel:'公交站',
     busFare:'票价 0.5 豆币 · 全程票',busRoute:'毛豆村公交',
-    social:'社交',chat:'聊天',friends:'好友',team:'组队',chanWorld:'ワールド',chanTeam:'队伍',chanFriend:'私聊',chatPh:'说点什么…',send:'发送',acctUser:'账号（3-16位）',acctPass:'密码（至少6位）',acctLogin:'账号登录',acctRegister:'注册账号',acctHint:'账号登录可云存背包/位置、加好友组队；上方按钮为访客进入',acctSoloHint:'单机模式只能访客进入；联机链接打开后可注册/登录账号',acctNeedFields:'请填账号和密码',acctOk:'登录成功，欢迎回来 {name}',acctRegistered:'注册成功，已登录',acctErr:'账号操作失败：{r}',sessionExpired:'登录已过期，已以访客进入',guestSocial:'访客只能看世界聊天；注册账号后可发言、加好友组队',chatTooFast:'发太快了，慢一点',chatNeedTeam:'先加入队伍才能队伍聊天',chatOffline:'对方不在线',friendSearchPh:'搜用户名或 #ID（如 #10001）',search:'搜索',friendReqs:'好友请求',friendList:'我的好友',addFriend:'加好友',accept:'接受',decline:'拒绝',online:'在线',offline:'离线',noFriends:'还没有好友，搜个用户名添加吧',friendReqSent:'好友请求已发送',friendAdded:'已成为好友',dm:'私聊',report:'举报',reportDone:'举报已提交',reportTitle:'举报 {name}',reportPickType:'请选择举报类型',reportType_abuse:'辱骂',reportType_hack:'开挂',reportType_cheat:'作弊',reportType_other:'其他',reportSubmit:'提交举报',reportCancel:'取消',reportNeedType:'请先选择举报类型',reportRejected:'举报未提交：{r}',teamCreate:'创建队伍',teamInvitePh:'邀请好友（用户名）',invite:'邀请',teamLeave:'离队',teamDisband:'解散队伍',teamLeader:'队长',teamNone:'还没组队，创建一个再邀请好友吧',teamInviteText:'{name} 邀请你加入队伍',teamInviteSent:'组队邀请已发送',teamJoined:'已加入队伍',banned:'账号被封禁，已下线',nearbyInvite:'邀请附近玩家',
+    social:'社交',chat:'聊天',friends:'好友',team:'组队',chanWorld:'ワールド',chanTeam:'队伍',chanFriend:'私聊',chatPh:'说点什么…',send:'发送',acctUser:'账号（3-16位）',acctPass:'密码（至少6位）',acctLogin:'账号登录',acctRegister:'注册账号',acctHint:'账号登录可云存背包/位置、加好友组队；上方按钮为游客进入',acctSoloHint:'单机模式只能游客进入；联机链接打开后可注册/登录账号',acctNeedFields:'请填账号和密码',acctOk:'登录成功，欢迎回来 {name}',acctRegistered:'注册成功，已登录',acctErr:'账号操作失败：{r}',sessionExpired:'登录已过期，已以访客进入',guestSocial:'访客只能看世界聊天；注册账号后可发言、加好友组队',chatTooFast:'发太快了，慢一点',chatNeedTeam:'先加入队伍才能队伍聊天',chatOffline:'对方不在线',friendSearchPh:'搜用户名或 #ID（如 #10001）',search:'搜索',friendReqs:'好友请求',friendList:'我的好友',addFriend:'加好友',accept:'接受',decline:'拒绝',online:'在线',offline:'离线',noFriends:'还没有好友，搜个用户名添加吧',friendReqSent:'好友请求已发送',friendAdded:'已成为好友',dm:'私聊',report:'举报',reportDone:'举报已提交',reportTitle:'举报 {name}',reportPickType:'请选择举报类型',reportType_abuse:'辱骂',reportType_hack:'开挂',reportType_cheat:'作弊',reportType_other:'其他',reportSubmit:'提交举报',reportCancel:'取消',reportNeedType:'请先选择举报类型',reportRejected:'举报未提交：{r}',teamCreate:'创建队伍',teamInvitePh:'邀请好友（用户名）',invite:'邀请',teamLeave:'离队',teamDisband:'解散队伍',teamLeader:'队长',teamNone:'还没组队，创建一个再邀请好友吧',teamInviteText:'{name} 邀请你加入队伍',teamInviteSent:'组队邀请已发送',teamJoined:'已加入队伍',banned:'账号被封禁，已下线',nearbyInvite:'邀请附近玩家',
     coins:'豆币',market:'交易行',shop:'收购站',trade:'交易',guestLimit:'访客可逛村、采集、骑车坐公交、看世界聊天；发言/好友/组队/交易/交易行/豆币钱包/云存档/租地盖房需注册账号。访客与注册玩家在同一村庄互相可见。',guestChatReadonly:'访客只能看世界聊天，注册账号后可发言',needAccountFeature:'注册账号后可用',coinNote:'豆币是游戏内货币，只在游戏内使用，不可兑换人民币、不可提现、不可用真实货币购买',sell:'出售',sellAll:'全卖',shopFar:'到乔村收购站旁才能出售（出生点旁）',shopSold:'出售成功 +{n} 豆币',tradeReq:'发起交易',tradeWith:'与 {name} 交易',offerMine:'我的报价',offerOther:'对方报价',confirmTrade:'确认交易',cancel:'取消',confirmed:'已确认',waitingConfirm:'等待对方确认',updateOffer:'更新报价',tradeDone:'交易完成',tradeClosed:'交易已关闭',tradeIncoming:'{name} 想与你交易',acceptTrade:'接受交易',marketCreate:'挂单出售',marketMine:'我的挂单',marketAll:'全部挂单',unitPrice:'单价（豆币）',qty:'数量',duration:'有效期',buy:'购买',feeNote:'成交手续费 5%（豆币回收）',marketSold:'你的挂单成交 +{n} 豆币',marketBought:'购买成功',notEnoughCoins:'豆币不足',notEnoughItem:'物资不足',econNeedOnline:'玩家交易/交易行需联机并登录账号；单机可在收购站出售',nearbyTrade:'附近可交易玩家',tradeTargetPh:'交易对象用户名',hours:'{n}小时',days:'{n}天',prevPage:'上一页',nextPage:'下一页',allItems:'全部物资',wallet:'钱包',
     guestTag:'访客',localTag:'单机',copied:'已复制 ID',copyIdHint:'点击复制 ID',showMyName:'显示我的名字牌',
     gm:'GM后台',gmOnline:'在线玩家',gmReports:'举报列表',gmTarget:'目标（用户名）',gmKick:'踢下线',gmBan:'封禁',gmUnban:'解封',gmBanMinutes:'分钟',gmGrantCoins:'发豆币',gmGrantItem:'发物资',gmRefresh:'刷新',gmNoReports:'暂无举报',gmNoOnline:'暂无在线玩家',gmPickTarget:'先点选一位在线玩家或填用户名',gmDone:'GM操作完成',gmFail:'GM操作失败：{r}',announceTitle:'📣 公告',announcePh:'公告内容…',gmSendAnnounce:'发送公告',
     kickedTitle:'你已被管理员请离村子',kickedBack:'回登录页',kickedSolo:'单机继续逛',
     workbench:'工作台',craftHint:'按 F 打开工作台合成工具',craftOpen:'🛠 工作台',craftBtn:'合成',craftNeed:'材料不足',craftDone:'合成成功：{tool}（耐久100）',craftFail:'合成失败：{r}',craftRecipe:'{wood} 木材 + {stone} 石头',tool_stone_axe:'石斧',tool_stone_pick:'石镐',durability:'耐久 {n}/100',toolNone:'未持有',toolBroke:'{tool} 耐久耗尽，已损坏',toolsHud:'工具',craftFar:'走近乔村工作台才能合成',craftDescAxe:'砍树伤害翻倍（2斧倒树）',craftDescPick:'挖矿伤害翻倍（敲击减半）',
-    land:'租地盖房',landTitle:'🏡 宅基地（16×16米）',plotN:'{n}号地',plotFree:'空地可租',plotMine:'我的地',plotOwner:'主人 {name}',plotExpires:'到期 {date}',plotLeft:'剩 {d} 天 {h} 小时',plotRent:'租地 {n} 豆币/{d}天',plotRenew:'续租 +{d}天（{n} 豆币）',plotRelease:'退租',plotRule:'规则：{n} 豆币租 {d} 天 · 一人限租 1 块 · 续租每次 +{d} 天 · 到期/退租时房子打包收进房屋模型包、可在新地块一键摆出或拆解回收一半材料 · 提前退租不退租金 · 队友可帮忙建造 · 拆除返还一半材料给主人。租的是游戏内地块，与现实土地无关。',plotDist:'距你 {d} 米',plotNearHint:'走到地块边才能租/续/退/建造',plotBuildings:'建筑 {n} 件',build:'建造',buildTitle:'🔨 建造（2米网格）',buildOpen:'打开建造',rotate:'↻ 旋转 (R)',level:'层',place:'放置 (V)',demolish:'拆除 (X)',buildHint:'走到自己的地里，面朝要放的格子（半透明预览），点放置。墙/门/窗/栅栏贴格子边，R 旋转方向；二层墙和屋顶切到 2 层。拆除拆离你最近的建筑，返还一半材料给主人。',piece_foundation:'地基',piece_floor:'地板',piece_wall:'墙',piece_door_wall:'门墙',piece_window_wall:'窗墙',piece_fence:'栅栏',piece_roof:'屋顶',piece_campfire:'篝火',piece_chest:'储物箱',piece_table:'桌子',landNeedAccount:'租地盖房需注册账号（访客只能看）',landOkRent:'租地成功！打开建造盖房子吧',landOkRenew:'续租成功',landOkRelease:'已退租，房子已打包收进房屋模型包',landExpired:'你的地块到期了，房子已打包收进房屋模型包',buildOk:'建好了',demolishOk:'已拆除，返还一半材料给主人',landFail:'操作失败：{r}',plotHint:'🏡 {n}号地 · {state} · 按 G 打开宅基地',gmPlots:'地块',gmClearPlot:'清建筑',gmPlotFree:'空地',lr_need_account:'需注册账号',lr_not_enough_coins:'豆币不足',lr_already_have_plot:'一人限租一块，先退掉现在的',lr_plot_taken:'这块地已被租走',lr_not_owner:'不是你的地（队友才能帮忙建造）',lr_too_far:'离地块太远，走近点',lr_not_enough_materials:'木头/石头不足',lr_cell_occupied:'这个格子已有同类建筑，调整位置/朝向再试',lr_too_many_buildings:'建筑数量已达上限',lr_plot_free:'这块地还没人租',lr_renew_too_far_ahead:'续租已到上限（最多提前28天）',lr_unknown_piece:'未知建造件',lr_bad_grid:'格子不在地块内，调整位置/朝向再试',lr_bad_name:'地块名不合法（1-16字）',lr_same_name:'与现在的地块名相同',lr_name_taken:'这个地块名已被占用，换一个试试',lr_house_not_found:'房屋模型不存在或已用掉',lr_occupied:'地块上已有建筑，先清空再摆出房屋',lr_out_of_plot:'超出地块范围，调整位置/朝向再试',lr_bad_orientation:'朝向不合法，调整位置/朝向再试',
+    land:'租地盖房',landTitle:'🏡 宅基地（16×16米）',plotN:'{n}号地',plotFree:'空地可租',plotMine:'我的地',plotOwner:'主人 {name}',plotExpires:'到期 {date}',plotLeft:'剩 {d} 天 {h} 小时',plotRent:'租地 {n} 豆币/{d}天',plotRenew:'续租 +{d}天（{n} 豆币）',plotRelease:'退租',plotRule:'规则：{n} 豆币租 {d} 天 · 一人限租 1 块 · 续租每次 +{d} 天 · 到期/退租时房子打包收进房屋模型包、可在新地块一键摆出或拆解回收一半材料 · 提前退租不退租金 · 队友可帮忙建造 · 拆除返还一半材料给主人。租的是游戏内地块，与现实土地无关。',plotDist:'距你 {d} 米',plotNearHint:'走到地块边才能租/续/退/建造',plotBuildings:'建筑 {n} 件',build:'建造',buildTitle:'🔨 建造（2米网格）',buildOpen:'打开建造',rotate:'↻ 旋转 (R)',level:'层',buildPlaceLabel:'放置 (V)',demolish:'拆除 (X)',buildHint:'走到自己的地里，面朝要放的格子（半透明预览），点放置。墙/门/窗/栅栏贴格子边，R 旋转方向；二层墙和屋顶切到 2 层。拆除拆离你最近的建筑，返还一半材料给主人。',piece_foundation:'地基',piece_floor:'地板',piece_wall:'墙',piece_door_wall:'门墙',piece_window_wall:'窗墙',piece_fence:'栅栏',piece_roof:'屋顶',piece_campfire:'篝火',piece_chest:'储物箱',piece_table:'桌子',landNeedAccount:'租地盖房需注册账号（访客只能看）',landOkRent:'租地成功！打开建造盖房子吧',landOkRenew:'续租成功',landOkRelease:'已退租，房子已打包收进房屋模型包',landExpired:'你的地块到期了，房子已打包收进房屋模型包',buildOk:'建好了',demolishOk:'已拆除，返还一半材料给主人',landFail:'操作失败：{r}',plotHint:'🏡 {n}号地 · {state} · 按 G 打开宅基地',gmPlots:'地块',gmClearPlot:'清建筑',gmPlotFree:'空地',lr_need_account:'需注册账号',lr_not_enough_coins:'豆币不足',lr_already_have_plot:'一人限租一块，先退掉现在的',lr_plot_taken:'这块地已被租走',lr_not_owner:'不是你的地（队友才能帮忙建造）',lr_too_far:'离地块太远，走近点',lr_not_enough_materials:'木头/石头不足',lr_cell_occupied:'这个格子已有同类建筑，调整位置/朝向再试',lr_too_many_buildings:'建筑数量已达上限',lr_plot_free:'这块地还没人租',lr_renew_too_far_ahead:'续租已到上限（最多提前28天）',lr_unknown_piece:'未知建造件',lr_bad_grid:'格子不在地块内，调整位置/朝向再试',lr_bad_name:'地块名不合法（1-16字）',lr_same_name:'与现在的地块名相同',lr_name_taken:'这个地块名已被占用，换一个试试',lr_house_not_found:'房屋模型不存在或已用掉',lr_occupied:'地块上已有建筑，先清空再摆出房屋',lr_out_of_plot:'超出地块范围，调整位置/朝向再试',lr_bad_orientation:'朝向不合法，调整位置/朝向再试',
     settings:'设置',sensTitle:'灵敏度',sensMouse:'鼠标视角',sensTouch:'触屏滑动',sensZoom:'缩放（滚轮/捏合）',
     keybindTitle:'自定义按键',keybindHint:'点按键按钮后按任意键绑定；方向键始终可移动；Esc 取消绑定。',
     keybindTouch:'触屏设备用摇杆和按钮操作，自定义按键不适用。',pressKey:'请按键…',keyConflict:'按键「{key}」已绑定「{act}」，已交换',
@@ -1037,7 +1037,7 @@ const I18N = {
     resetConfirm1:'确定要重置本地存档吗？位置和物资将清空。',resetConfirm2:'再次确认：真的重置吗？此操作不可恢复。',
     stop_qiaocun:'乔村',stop_beishe:'北社',stop_nanshan:'南山路口',
     stop_dongfang:'东坊',stop_hexi:'河西线',stop_huihe:'浍河边'},
-  'zh-TW':{title:'毛豆村',sub:'喬村（虛擬村莊原型）',pv:'毛豆村',pt:'毛豆鎮',pvTag:'正式服',ptTag:'測試服',nick:'暱稱',enter:'進入村子',wood:'木材',
+  'zh-TW':{title:'毛豆村',sub:'喬村（虛擬村莊原型）',pv:'毛豆村',pt:'毛豆鎮',pvTag:'正式服',ptTag:'測試服',nick:'暱稱',enter:'遊客進入',wood:'木材',
     keys:'WASD 移動 · 滑鼠拖動視角 · Shift 奔跑 · F 採集 · M 大地圖 · B 背包',chop:'按 F 砍樹',bikeOn:'按 E 騎共享單車',bikeOff:'按 E 下車',
     gotWood:'木材 +1',treeDown:'樹倒了！',place:'喬村',speed:'速度',guest:'村民',saved:'已存檔',restored:'已恢復上次進度',reset:'重置存檔',continueHint:'偵測到存檔，進入後恢復上次位置與物資',map:'大地圖 (M)',markers:'我的標註',mapHint:'點按地圖新增標註；拖動平移、滾輪/雙指縮放；點地圖外、✕ 或 M 關閉',markerDefault:'標記',del:'刪',clickLook:'點擊畫面鎖定滑鼠轉視角，ESC 釋放',netSolo:'🔴 聯機失敗（點此重試）',netModeOnline:'🟢 聯機模式：進入後與大家同一村莊',netModeSolo:'🟢 單機模式',netConnecting:'聯機連接中…',netOnline:'聯機中 · 在線 {n} 人',netDropped:'聯機已斷開，已回退單機',netFail:'聯機連接失敗，已回退單機',bikeTaken:'這輛車被別人騎走了',bag:'背包 (B)',backpack:'🎒 背包',fish:'魚',ore:'礦石',
     cast:'按 F 拋竿釣魚',waitBite:'等待咬鉤…（移動取消）',bite:'咬鉤了！快按 F 提竿！',
@@ -1052,13 +1052,13 @@ const I18N = {
     busRiding:'🚌 公車上 · 下一站 {stop} · 到站按 E 下車',busWaitNext:'行駛中，下一站 {stop} 才能下車',
     busStopHint:'🚌 {stop}站 · 下一班約 {s} 秒 · 票價 0.5 豆幣全程',busStopLabel:'公車站',
     busFare:'票價 0.5 豆幣 · 全程票',busRoute:'毛豆村公車',
-    social:'社交',chat:'聊天',friends:'好友',team:'組隊',chanWorld:'世界',chanTeam:'隊伍',chanFriend:'私聊',chatPh:'說點什麼…',send:'發送',acctUser:'帳號（3-16位）',acctPass:'密碼（至少6位）',acctLogin:'帳號登入',acctRegister:'註冊帳號',acctHint:'帳號登入可雲存背包/位置、加好友組隊；上方按鈕為訪客進入',acctSoloHint:'單機模式只能訪客進入；聯機連結打開後可註冊/登入帳號',acctNeedFields:'請填帳號和密碼',acctOk:'登入成功，歡迎回來 {name}',acctRegistered:'註冊成功，已登入',acctErr:'帳號操作失敗：{r}',sessionExpired:'登入已過期，已以訪客進入',guestSocial:'訪客只能看世界聊天；註冊帳號後可發言、加好友組隊',chatTooFast:'發太快了，慢一點',chatNeedTeam:'先加入隊伍才能隊伍聊天',chatOffline:'對方不在線',friendSearchPh:'搜使用者名稱或 #ID（如 #10001）',search:'搜尋',friendReqs:'好友請求',friendList:'我的好友',addFriend:'加好友',accept:'接受',decline:'拒絕',online:'在線',offline:'離線',noFriends:'還沒有好友，搜個使用者名稱新增吧',friendReqSent:'好友請求已發送',friendAdded:'已成為好友',dm:'私聊',report:'檢舉',reportDone:'檢舉已提交',reportTitle:'檢舉 {name}',reportPickType:'請選擇檢舉類型',reportType_abuse:'辱罵',reportType_hack:'開掛',reportType_cheat:'作弊',reportType_other:'其他',reportSubmit:'提交檢舉',reportCancel:'取消',reportNeedType:'請先選擇檢舉類型',reportRejected:'檢舉未提交：{r}',teamCreate:'建立隊伍',teamInvitePh:'邀請好友（使用者名稱）',invite:'邀請',teamLeave:'離隊',teamDisband:'解散隊伍',teamLeader:'隊長',teamNone:'還沒組隊，建立一個再邀請好友吧',teamInviteText:'{name} 邀請你加入隊伍',teamInviteSent:'組隊邀請已發送',teamJoined:'已加入隊伍',banned:'帳號被封禁，已下線',nearbyInvite:'邀請附近玩家',
+    social:'社交',chat:'聊天',friends:'好友',team:'組隊',chanWorld:'世界',chanTeam:'隊伍',chanFriend:'私聊',chatPh:'說點什麼…',send:'發送',acctUser:'帳號（3-16位）',acctPass:'密碼（至少6位）',acctLogin:'帳號登入',acctRegister:'註冊帳號',acctHint:'帳號登入可雲存背包/位置、加好友組隊；上方按鈕為遊客進入',acctSoloHint:'單機模式只能遊客進入；聯機連結打開後可註冊/登入帳號',acctNeedFields:'請填帳號和密碼',acctOk:'登入成功，歡迎回來 {name}',acctRegistered:'註冊成功，已登入',acctErr:'帳號操作失敗：{r}',sessionExpired:'登入已過期，已以訪客進入',guestSocial:'訪客只能看世界聊天；註冊帳號後可發言、加好友組隊',chatTooFast:'發太快了，慢一點',chatNeedTeam:'先加入隊伍才能隊伍聊天',chatOffline:'對方不在線',friendSearchPh:'搜使用者名稱或 #ID（如 #10001）',search:'搜尋',friendReqs:'好友請求',friendList:'我的好友',addFriend:'加好友',accept:'接受',decline:'拒絕',online:'在線',offline:'離線',noFriends:'還沒有好友，搜個使用者名稱新增吧',friendReqSent:'好友請求已發送',friendAdded:'已成為好友',dm:'私聊',report:'檢舉',reportDone:'檢舉已提交',reportTitle:'檢舉 {name}',reportPickType:'請選擇檢舉類型',reportType_abuse:'辱罵',reportType_hack:'開掛',reportType_cheat:'作弊',reportType_other:'其他',reportSubmit:'提交檢舉',reportCancel:'取消',reportNeedType:'請先選擇檢舉類型',reportRejected:'檢舉未提交：{r}',teamCreate:'建立隊伍',teamInvitePh:'邀請好友（使用者名稱）',invite:'邀請',teamLeave:'離隊',teamDisband:'解散隊伍',teamLeader:'隊長',teamNone:'還沒組隊，建立一個再邀請好友吧',teamInviteText:'{name} 邀請你加入隊伍',teamInviteSent:'組隊邀請已發送',teamJoined:'已加入隊伍',banned:'帳號被封禁，已下線',nearbyInvite:'邀請附近玩家',
     coins:'豆幣',market:'交易行',shop:'收購站',trade:'交易',guestLimit:'訪客可逛村、採集、騎車坐公車、看世界聊天；發言/好友/組隊/交易/交易行/豆幣錢包/雲存檔/租地蓋房需註冊帳號。訪客與註冊玩家在同一村莊互相可見。',guestChatReadonly:'訪客只能看世界聊天，註冊帳號後可發言',needAccountFeature:'註冊帳號後可用',coinNote:'豆幣是遊戲內貨幣，只在遊戲內使用，不可兌換人民幣、不可提現、不可用真實貨幣購買',sell:'出售',sellAll:'全賣',shopFar:'到喬村收購站旁才能出售（出生點旁）',shopSold:'出售成功 +{n} 豆幣',tradeReq:'發起交易',tradeWith:'與 {name} 交易',offerMine:'我的報價',offerOther:'對方報價',confirmTrade:'確認交易',cancel:'取消',confirmed:'已確認',waitingConfirm:'等待對方確認',updateOffer:'更新報價',tradeDone:'交易完成',tradeClosed:'交易已關閉',tradeIncoming:'{name} 想與你交易',acceptTrade:'接受交易',marketCreate:'掛單出售',marketMine:'我的掛單',marketAll:'全部掛單',unitPrice:'單價（豆幣）',qty:'數量',duration:'有效期',buy:'購買',feeNote:'成交手續費 5%（豆幣回收）',marketSold:'你的掛單成交 +{n} 豆幣',marketBought:'購買成功',notEnoughCoins:'豆幣不足',notEnoughItem:'物資不足',econNeedOnline:'玩家交易/交易行需聯機並登入帳號；單機可在收購站出售',nearbyTrade:'附近可交易玩家',tradeTargetPh:'交易對象使用者名稱',hours:'{n}小時',days:'{n}天',prevPage:'上一頁',nextPage:'下一頁',allItems:'全部物資',wallet:'錢包',
     guestTag:'訪客',localTag:'單機',copied:'已複製 ID',copyIdHint:'點擊複製 ID',showMyName:'顯示我的名字牌',
     gm:'GM後台',gmOnline:'在線玩家',gmReports:'檢舉列表',gmTarget:'目標（使用者名稱）',gmKick:'踢下線',gmBan:'封禁',gmUnban:'解封',gmBanMinutes:'分鐘',gmGrantCoins:'發豆幣',gmGrantItem:'發物資',gmRefresh:'重新整理',gmNoReports:'暫無檢舉',gmNoOnline:'暫無在線玩家',gmPickTarget:'先點選一位在線玩家或填使用者名稱',gmDone:'GM操作完成',gmFail:'GM操作失敗：{r}',announceTitle:'📣 公告',announcePh:'公告內容…',gmSendAnnounce:'發送公告',
     kickedTitle:'你已被管理員請離村子',kickedBack:'回登入頁',kickedSolo:'單機繼續逛',
     workbench:'工作台',craftHint:'按 F 打開工作台合成工具',craftOpen:'🛠 工作台',craftBtn:'合成',craftNeed:'材料不足',craftDone:'合成成功：{tool}（耐久100）',craftFail:'合成失敗：{r}',craftRecipe:'{wood} 木材 + {stone} 石頭',tool_stone_axe:'石斧',tool_stone_pick:'石鎬',durability:'耐久 {n}/100',toolNone:'未持有',toolBroke:'{tool} 耐久耗盡，已損壞',toolsHud:'工具',craftFar:'走近喬村工作台才能合成',craftDescAxe:'砍樹傷害翻倍（2斧倒樹）',craftDescPick:'挖礦傷害翻倍（敲擊減半）',
-    land:'租地蓋房',landTitle:'🏡 宅基地（16×16米）',plotN:'{n}號地',plotFree:'空地可租',plotMine:'我的地',plotOwner:'主人 {name}',plotExpires:'到期 {date}',plotLeft:'剩 {d} 天 {h} 小時',plotRent:'租地 {n} 豆幣/{d}天',plotRenew:'續租 +{d}天（{n} 豆幣）',plotRelease:'退租',plotRule:'規則：{n} 豆幣租 {d} 天 · 一人限租 1 塊 · 續租每次 +{d} 天 · 到期/退租時房子打包收進房屋模型包、可在新地塊一鍵擺出或拆解回收一半材料 · 提前退租不退租金 · 隊友可幫忙建造 · 拆除返還一半材料給主人。租的是遊戲內地塊，與現實土地無關。',plotDist:'距你 {d} 米',plotNearHint:'走到地塊邊才能租/續/退/建造',plotBuildings:'建築 {n} 件',build:'建造',buildTitle:'🔨 建造（2米網格）',buildOpen:'開啟建造',rotate:'↻ 旋轉 (R)',level:'層',place:'放置 (V)',demolish:'拆除 (X)',buildHint:'走到自己的地裡，面朝要放的格子（半透明預覽），點放置。牆/門/窗/柵欄貼格子邊，R 旋轉方向；二層牆和屋頂切到 2 層。拆除拆離你最近的建築，返還一半材料給主人。',piece_foundation:'地基',piece_floor:'地板',piece_wall:'牆',piece_door_wall:'門牆',piece_window_wall:'窗牆',piece_fence:'柵欄',piece_roof:'屋頂',piece_campfire:'篝火',piece_chest:'儲物箱',piece_table:'桌子',landNeedAccount:'租地蓋房需註冊帳號（訪客只能看）',landOkRent:'租地成功！開啟建造蓋房子吧',landOkRenew:'續租成功',landOkRelease:'已退租，房子已打包收進房屋模型包',landExpired:'你的地塊到期了，房子已打包收進房屋模型包',buildOk:'建好了',demolishOk:'已拆除，返還一半材料給主人',landFail:'操作失敗：{r}',plotHint:'🏡 {n}號地 · {state} · 按 G 開啟宅基地',gmPlots:'地塊',gmClearPlot:'清建築',gmPlotFree:'空地',lr_need_account:'需註冊帳號',lr_not_enough_coins:'豆幣不足',lr_already_have_plot:'一人限租一塊，先退掉現在的',lr_plot_taken:'這塊地已被租走',lr_not_owner:'不是你的地（隊友才能幫忙建造）',lr_too_far:'離地塊太遠，走近點',lr_not_enough_materials:'木頭/石頭不足',lr_cell_occupied:'這個格子已有同類建築，調整位置/朝向再試',lr_too_many_buildings:'建築數量已達上限',lr_plot_free:'這塊地還沒人租',lr_renew_too_far_ahead:'續租已到上限（最多提前28天）',lr_unknown_piece:'未知建造件',lr_bad_grid:'格子不在地塊內，調整位置/朝向再試',lr_bad_name:'地塊名不合法（1-16字）',lr_same_name:'與現在的地塊名相同',lr_name_taken:'這個地塊名已被佔用，換一個試試',lr_house_not_found:'房屋模型不存在或已用掉',lr_occupied:'地塊上已有建築，先清空再擺出房屋',lr_out_of_plot:'超出地塊範圍，調整位置/朝向再試',lr_bad_orientation:'朝向不合法，調整位置/朝向再試',
+    land:'租地蓋房',landTitle:'🏡 宅基地（16×16米）',plotN:'{n}號地',plotFree:'空地可租',plotMine:'我的地',plotOwner:'主人 {name}',plotExpires:'到期 {date}',plotLeft:'剩 {d} 天 {h} 小時',plotRent:'租地 {n} 豆幣/{d}天',plotRenew:'續租 +{d}天（{n} 豆幣）',plotRelease:'退租',plotRule:'規則：{n} 豆幣租 {d} 天 · 一人限租 1 塊 · 續租每次 +{d} 天 · 到期/退租時房子打包收進房屋模型包、可在新地塊一鍵擺出或拆解回收一半材料 · 提前退租不退租金 · 隊友可幫忙建造 · 拆除返還一半材料給主人。租的是遊戲內地塊，與現實土地無關。',plotDist:'距你 {d} 米',plotNearHint:'走到地塊邊才能租/續/退/建造',plotBuildings:'建築 {n} 件',build:'建造',buildTitle:'🔨 建造（2米網格）',buildOpen:'開啟建造',rotate:'↻ 旋轉 (R)',level:'層',buildPlaceLabel:'放置 (V)',demolish:'拆除 (X)',buildHint:'走到自己的地裡，面朝要放的格子（半透明預覽），點放置。牆/門/窗/柵欄貼格子邊，R 旋轉方向；二層牆和屋頂切到 2 層。拆除拆離你最近的建築，返還一半材料給主人。',piece_foundation:'地基',piece_floor:'地板',piece_wall:'牆',piece_door_wall:'門牆',piece_window_wall:'窗牆',piece_fence:'柵欄',piece_roof:'屋頂',piece_campfire:'篝火',piece_chest:'儲物箱',piece_table:'桌子',landNeedAccount:'租地蓋房需註冊帳號（訪客只能看）',landOkRent:'租地成功！開啟建造蓋房子吧',landOkRenew:'續租成功',landOkRelease:'已退租，房子已打包收進房屋模型包',landExpired:'你的地塊到期了，房子已打包收進房屋模型包',buildOk:'建好了',demolishOk:'已拆除，返還一半材料給主人',landFail:'操作失敗：{r}',plotHint:'🏡 {n}號地 · {state} · 按 G 開啟宅基地',gmPlots:'地塊',gmClearPlot:'清建築',gmPlotFree:'空地',lr_need_account:'需註冊帳號',lr_not_enough_coins:'豆幣不足',lr_already_have_plot:'一人限租一塊，先退掉現在的',lr_plot_taken:'這塊地已被租走',lr_not_owner:'不是你的地（隊友才能幫忙建造）',lr_too_far:'離地塊太遠，走近點',lr_not_enough_materials:'木頭/石頭不足',lr_cell_occupied:'這個格子已有同類建築，調整位置/朝向再試',lr_too_many_buildings:'建築數量已達上限',lr_plot_free:'這塊地還沒人租',lr_renew_too_far_ahead:'續租已到上限（最多提前28天）',lr_unknown_piece:'未知建造件',lr_bad_grid:'格子不在地塊內，調整位置/朝向再試',lr_bad_name:'地塊名不合法（1-16字）',lr_same_name:'與現在的地塊名相同',lr_name_taken:'這個地塊名已被佔用，換一個試試',lr_house_not_found:'房屋模型不存在或已用掉',lr_occupied:'地塊上已有建築，先清空再擺出房屋',lr_out_of_plot:'超出地塊範圍，調整位置/朝向再試',lr_bad_orientation:'朝向不合法，調整位置/朝向再試',
     settings:'設定',sensTitle:'靈敏度',sensMouse:'滑鼠視角',sensTouch:'觸控滑動',sensZoom:'縮放（滾輪/捏合）',
     keybindTitle:'自訂按鍵',keybindHint:'點按鍵按鈕後按任意鍵綁定；方向鍵始終可移動；Esc 取消綁定。',
     keybindTouch:'觸控裝置用搖桿和按鈕操作，自訂按鍵不適用。',pressKey:'請按鍵…',keyConflict:'按鍵「{key}」已綁定「{act}」，已交換',
@@ -1072,7 +1072,7 @@ const I18N = {
     resetConfirm1:'確定要重置本機存檔嗎？位置和物資將清空。',resetConfirm2:'再次確認：真的重置嗎？此操作不可恢復。',
     stop_qiaocun:'喬村',stop_beishe:'北社',stop_nanshan:'南山路口',
     stop_dongfang:'東坊',stop_hexi:'河西線',stop_huihe:'澮河邊'},
-  'en':{title:'Maodou Village',sub:'Qiaocun (fictional village prototype)',pv:'Maodou Village',pt:'Maodou Town',pvTag:'Live',ptTag:'Test server',nick:'Nickname',enter:'Enter village',wood:'Wood',
+  'en':{title:'Maodou Village',sub:'Qiaocun (fictional village prototype)',pv:'Maodou Village',pt:'Maodou Town',pvTag:'Live',ptTag:'Test server',nick:'Nickname',enter:'Enter as guest',wood:'Wood',
     keys:'WASD move · drag mouse to look · Shift run · F gather · E bike/bus · M map · B backpack',chop:'Press F to chop',bikeOn:'Press E to ride a shared bike',bikeOff:'Press E to get off',
     gotWood:'Wood +1',treeDown:'Timber!',place:'Qiaocun',speed:'Speed',guest:'Villager',saved:'Saved',restored:'Progress restored',reset:'Reset save',continueHint:'Save found — your position and items will be restored',map:'Map (M)',markers:'My markers',mapHint:'Tap map to add a marker; drag to pan, wheel/pinch to zoom; click outside, ✕ or M to close',markerDefault:'Marker',del:'Del',clickLook:'Click the view to lock mouse look, ESC to release',netSolo:'🔴 Connection failed (tap to retry)',netModeOnline:'🟢 Online: same village as everyone',netModeSolo:'🟢 Solo mode',netConnecting:'Connecting…',netOnline:'Online · {n} player(s)',netDropped:'Disconnected — back to solo',netFail:'Connection failed — solo mode',bikeTaken:'That bike was taken',bag:'Backpack (B)',backpack:'🎒 Backpack',fish:'Fish',ore:'Ore',
     cast:'Press F to cast',waitBite:'Waiting for a bite… (move to cancel)',bite:'Bite! Press F to hook it!',
@@ -1094,7 +1094,7 @@ const I18N = {
     gm:'GM panel',gmOnline:'Online players',gmReports:'Reports',gmTarget:'Target (username)',gmKick:'Kick',gmBan:'Ban',gmUnban:'Unban',gmBanMinutes:'minutes',gmGrantCoins:'Grant coins',gmGrantItem:'Grant item',gmRefresh:'Refresh',gmNoReports:'No reports',gmNoOnline:'No players online',gmPickTarget:'Pick an online player or enter a username',gmDone:'GM action done',gmFail:'GM action failed: {r}',announceTitle:'📣 Announcement',announcePh:'Announcement…',gmSendAnnounce:'Broadcast',
     kickedTitle:'An admin has removed you from the village',kickedBack:'Back to login',kickedSolo:'Keep exploring solo',
     workbench:'Workbench',craftHint:'Press F to craft tools at the workbench',craftOpen:'🛠 Workbench',craftBtn:'Craft',craftNeed:'Not enough materials',craftDone:'Crafted: {tool} (durability 100)',craftFail:'Crafting failed: {r}',craftRecipe:'{wood} wood + {stone} stone',tool_stone_axe:'Stone axe',tool_stone_pick:'Stone pick',durability:'Durability {n}/100',toolNone:'Not owned',toolBroke:'{tool} broke (durability used up)',toolsHud:'Tools',craftFar:'Go to the Qiaocun workbench to craft',craftDescAxe:'Double chopping damage (2 hits per tree)',craftDescPick:'Double mining damage (half the hits)',
-    land:'Land & Build',landTitle:'🏡 Homestead plots (16×16 m)',plotN:'Plot {n}',plotFree:'Vacant',plotMine:'My plot',plotOwner:'Owner {name}',plotExpires:'Expires {date}',plotLeft:'{d}d {h}h left',plotRent:'Rent {n} coins/{d}d',plotRenew:'Renew +{d}d ({n} coins)',plotRelease:'Release',plotRule:'Rules: {n} coins for {d} days · one plot per person · renew adds {d} days · on expiry/release your house is packed into the house model pack to place on a new plot or dismantle for half the materials · early release refunds nothing · teammates may help build · demolishing refunds half the materials to the owner. In-game land only, unrelated to real land.',plotDist:'{d} m away',plotNearHint:'Walk to the plot to rent/renew/release/build',plotBuildings:'{n} buildings',build:'Build',buildTitle:'🔨 Build (2 m grid)',buildOpen:'Open build menu',rotate:'↻ Rotate (R)',level:'Floor',place:'Place (V)',demolish:'Demolish (X)',buildHint:'Stand on your plot, face the target cell (ghost preview) and place. Walls/doors/windows/fences sit on the cell edge; R rotates. Switch to floor 2 for upper walls and roofs. Demolish removes the nearest building and refunds half its materials to the owner.',piece_foundation:'Foundation',piece_floor:'Floor',piece_wall:'Wall',piece_door_wall:'Door wall',piece_window_wall:'Window wall',piece_fence:'Fence',piece_roof:'Roof',piece_campfire:'Campfire',piece_chest:'Chest',piece_table:'Table',landNeedAccount:'Renting/building needs an account (guests can only look)',landOkRent:'Plot rented! Open the build menu',landOkRenew:'Renewed',landOkRelease:'Released — house packed into the house model pack',landExpired:'Your plot expired; house packed into the house model pack',buildOk:'Built',demolishOk:'Demolished; half the materials refunded to the owner',landFail:'Failed: {r}',plotHint:'🏡 Plot {n} · {state} · press G for plots',gmPlots:'Plots',gmClearPlot:'Clear buildings',gmPlotFree:'vacant',lr_need_account:'account required',lr_not_enough_coins:'not enough coins',lr_already_have_plot:'one plot per person; release yours first',lr_plot_taken:'already rented',lr_not_owner:'not your plot (teammates may help)',lr_too_far:'too far from the plot',lr_not_enough_materials:'not enough wood/stone',lr_cell_occupied:'cell already has that kind of piece — adjust position/orientation',lr_too_many_buildings:'building limit reached',lr_plot_free:'plot is vacant',lr_renew_too_far_ahead:'renewal cap reached (28 days ahead max)',lr_unknown_piece:'unknown piece',lr_bad_grid:'cell outside the plot — adjust position/orientation',lr_bad_name:'invalid plot name (1-16 chars)',lr_same_name:'that is already the plot name',lr_name_taken:'that plot name is taken',lr_house_not_found:'house model not found or already used',lr_occupied:'plot already has buildings — clear it before placing a house',lr_out_of_plot:'outside the plot — adjust position/orientation',lr_bad_orientation:'invalid orientation — adjust position/orientation',
+    land:'Land & Build',landTitle:'🏡 Homestead plots (16×16 m)',plotN:'Plot {n}',plotFree:'Vacant',plotMine:'My plot',plotOwner:'Owner {name}',plotExpires:'Expires {date}',plotLeft:'{d}d {h}h left',plotRent:'Rent {n} coins/{d}d',plotRenew:'Renew +{d}d ({n} coins)',plotRelease:'Release',plotRule:'Rules: {n} coins for {d} days · one plot per person · renew adds {d} days · on expiry/release your house is packed into the house model pack to place on a new plot or dismantle for half the materials · early release refunds nothing · teammates may help build · demolishing refunds half the materials to the owner. In-game land only, unrelated to real land.',plotDist:'{d} m away',plotNearHint:'Walk to the plot to rent/renew/release/build',plotBuildings:'{n} buildings',build:'Build',buildTitle:'🔨 Build (2 m grid)',buildOpen:'Open build menu',rotate:'↻ Rotate (R)',level:'Floor',buildPlaceLabel:'Place (V)',demolish:'Demolish (X)',buildHint:'Stand on your plot, face the target cell (ghost preview) and place. Walls/doors/windows/fences sit on the cell edge; R rotates. Switch to floor 2 for upper walls and roofs. Demolish removes the nearest building and refunds half its materials to the owner.',piece_foundation:'Foundation',piece_floor:'Floor',piece_wall:'Wall',piece_door_wall:'Door wall',piece_window_wall:'Window wall',piece_fence:'Fence',piece_roof:'Roof',piece_campfire:'Campfire',piece_chest:'Chest',piece_table:'Table',landNeedAccount:'Renting/building needs an account (guests can only look)',landOkRent:'Plot rented! Open the build menu',landOkRenew:'Renewed',landOkRelease:'Released — house packed into the house model pack',landExpired:'Your plot expired; house packed into the house model pack',buildOk:'Built',demolishOk:'Demolished; half the materials refunded to the owner',landFail:'Failed: {r}',plotHint:'🏡 Plot {n} · {state} · press G for plots',gmPlots:'Plots',gmClearPlot:'Clear buildings',gmPlotFree:'vacant',lr_need_account:'account required',lr_not_enough_coins:'not enough coins',lr_already_have_plot:'one plot per person; release yours first',lr_plot_taken:'already rented',lr_not_owner:'not your plot (teammates may help)',lr_too_far:'too far from the plot',lr_not_enough_materials:'not enough wood/stone',lr_cell_occupied:'cell already has that kind of piece — adjust position/orientation',lr_too_many_buildings:'building limit reached',lr_plot_free:'plot is vacant',lr_renew_too_far_ahead:'renewal cap reached (28 days ahead max)',lr_unknown_piece:'unknown piece',lr_bad_grid:'cell outside the plot — adjust position/orientation',lr_bad_name:'invalid plot name (1-16 chars)',lr_same_name:'that is already the plot name',lr_name_taken:'that plot name is taken',lr_house_not_found:'house model not found or already used',lr_occupied:'plot already has buildings — clear it before placing a house',lr_out_of_plot:'outside the plot — adjust position/orientation',lr_bad_orientation:'invalid orientation — adjust position/orientation',
     settings:'Settings',sensTitle:'Sensitivity',sensMouse:'Mouse look',sensTouch:'Touch swipe',sensZoom:'Zoom (wheel/pinch)',
     keybindTitle:'Custom keys',keybindHint:'Click a key button, then press any key to bind. Arrow keys always move. Esc cancels.',
     keybindTouch:'Touch devices use the joystick and buttons; custom keys do not apply.',pressKey:'Press a key…',
@@ -1108,7 +1108,7 @@ const I18N = {
     resetConfirm1:'Reset your local save? Position and items will be cleared.',resetConfirm2:'Are you really sure? This cannot be undone.',
     stop_qiaocun:'Qiaocun',stop_beishe:'Beishe',stop_nanshan:'Nanshan Junction',
     stop_dongfang:'Dongfang',stop_hexi:'Hexi Line',stop_huihe:'Hui River'},
-  'ja':{title:'毛豆村',sub:'喬村（架空の村プロトタイプ）',pv:'毛豆村',pt:'毛豆町',pvTag:'正式サーバー',ptTag:'テストサーバー',nick:'ニックネーム',enter:'村に入る',wood:'木材',
+  'ja':{title:'毛豆村',sub:'喬村（架空の村プロトタイプ）',pv:'毛豆村',pt:'毛豆町',pvTag:'正式サーバー',ptTag:'テストサーバー',nick:'ニックネーム',enter:'ゲストとして入る',wood:'木材',
     keys:'WASD：移動 · 画面クリックでマウス視点（ESCで解除）· Shift：ダッシュ · F：採集 · E：自転車／バス · M：地図 · B：リュック · V：視点切替',chop:'Fキーで木を切る',bikeOn:'Eキーでシェア自転車に乗る',bikeOff:'Eキーで降りる',
     gotWood:'木材 +1',treeDown:'木が倒れた！',place:'喬村',speed:'速度',guest:'村人',saved:'保存済み',restored:'前回の進捗を復元',reset:'セーブをリセット',continueHint:'セーブが見つかりました。位置とアイテムを復元します',map:'地図 (M)',markers:'マイマーカー',mapHint:'タップでマーカー追加。ドラッグ移動、ホイール/ピンチでズーム。外側・✕・Mで閉じる',markerDefault:'マーカー',del:'削除',clickLook:'画面をクリックでマウス視点、ESCで解除',netSolo:'🔴 接続失敗（タップで再接続）',netModeOnline:'🟢 オンライン：みんなと同じ村',netModeSolo:'🟢 シングルプレイ',netConnecting:'接続中…',netOnline:'オンライン · {n} 人',netDropped:'切断されました。ソロに戻ります',netFail:'接続失敗。ソロモードです',bikeTaken:'その自転車は使用中です',bag:'リュック (B)',backpack:'🎒 リュック',fish:'魚',ore:'鉱石',
     cast:'Fキーで仕掛けを投げる',waitBite:'アタリを待っています…（移動するとキャンセル）',bite:'アタリだ！Fキーで合わせよう！',
@@ -1130,7 +1130,7 @@ const I18N = {
     gm:'GMパネル',gmOnline:'オンラインプレイヤー',gmReports:'通報一覧',gmTarget:'対象（ユーザー名）',gmKick:'キック',gmBan:'BAN',gmUnban:'BAN解除',gmBanMinutes:'分',gmGrantCoins:'豆コイン付与',gmGrantItem:'アイテム付与',gmRefresh:'更新',gmNoReports:'通報はありません',gmNoOnline:'オンラインの人はいません',gmPickTarget:'オンラインの人を選ぶかユーザー名を入力',gmDone:'GM操作完了',gmFail:'GM操作失敗：{r}',announceTitle:'📣 お知らせ',announcePh:'お知らせ内容…',gmSendAnnounce:'放送する',
     kickedTitle:'管理者により村から退出させられました',kickedBack:'ログイン画面に戻る',kickedSolo:'ソロで続ける',
     workbench:'作業台',craftHint:'Fキーで作業台を開いて道具を作る',craftOpen:'🛠 作業台',craftBtn:'作る',craftNeed:'材料不足',craftDone:'作成成功：{tool}（耐久100）',craftFail:'作成失敗：{r}',craftRecipe:'木材{wood} + 石{stone}',tool_stone_axe:'石の斧',tool_stone_pick:'石のツルハシ',durability:'耐久 {n}/100',toolNone:'未所持',toolBroke:'{tool} が壊れました（耐久切れ）',toolsHud:'道具',craftFar:'喬村の作業台に近づいてください',craftDescAxe:'伐採ダメージ2倍（2回で倒木）',craftDescPick:'採掘ダメージ2倍（回数半分）',
-    land:'土地レンタルと建築',landTitle:'🏡 宅地（16×16m）',plotN:'{n}番地',plotFree:'借りられる空き地',plotMine:'自分の土地',plotOwner:'所有者 {name}',plotExpires:'有効期限：{date}',plotLeft:'残り{d}日{h}時間',plotRent:'土地を借りる {n}豆コイン/{d}日',plotRenew:'更新 +{d}日（{n}豆コイン）',plotRelease:'解約',plotRule:'ルール：{n}豆コインで{d}日間 · 一人1区画まで · 更新1回につき+{d}日 · 期限切れ／解約時は家が家モデルパックに収納され、新しい区画にワンクリックで設置したり、解体して材料の半分を回収したりできます · 途中解約でも返金なし · チームメイトも建築をお手伝いできます · 解体すると材料の半分が所有者に返ります。借りるのはゲーム内の区画で、現実の土地とは関係ありません。',plotDist:'ここから{d}m',plotNearHint:'区画のそばに立たないと、土地を借りたり更新・解約したり、建築したりできません。',plotBuildings:'建築物{n}件',build:'建築',buildTitle:'🔨 建築（2mグリッド）',buildOpen:'建築メニューを開く',rotate:'↻ 回転 (R)',level:'階',place:'設置 (V)',demolish:'解体 (X)',buildHint:'自分の土地に入り、置きたいマスに向かって（半透明のプレビューを確認して）「配置」を押してください。壁・ドア・窓・柵はマスの辺に沿って置かれ、Rキーで向きを回転できます。2階の壁と屋根は2階に切り替えてから置いてください。「解体」では一番近い建築物が解体され、材料の半分が所有者に返却されます。',piece_foundation:'基礎',piece_floor:'床',piece_wall:'壁',piece_door_wall:'ドア付きの壁',piece_window_wall:'窓付きの壁',piece_fence:'柵',piece_roof:'屋根',piece_campfire:'焚き火',piece_chest:'収納箱',piece_table:'テーブル',landNeedAccount:'土地を借りて家を建てるにはアカウント登録が必要です（ゲストは見るだけです）',landOkRent:'土地を借りられました！建築メニューを開いて家を建てましょう。',landOkRenew:'土地の更新が完了しました',landOkRelease:'解約しました。家は家モデルパックに収納されました。',landExpired:'あなたの区画の期限が切れました。家は家モデルパックに収納されました。',buildOk:'配置しました',demolishOk:'解体しました。材料の半分が所有者に返却されました。',landFail:'操作に失敗しました：{r}',plotHint:'🏡 {n}番地 · {state} · Gキーで宅地を開く',gmPlots:'区画',gmClearPlot:'建築物を全て撤去',gmPlotFree:'空き地',lr_need_account:'アカウント登録が必要',lr_not_enough_coins:'豆コイン不足',lr_already_have_plot:'借りられるのは1人1区画までです。先に今の土地を解約してください。',lr_plot_taken:'この土地はすでに借りられています。',lr_not_owner:'あなたの土地ではありません。建築を手伝えるのは所有者のチームメイトだけです。',lr_too_far:'区画から離れすぎています。近づいてからもう一度お試しください。',lr_not_enough_materials:'木材/石が不足',lr_cell_occupied:'そのマスには同種の建築物があります。位置/向きを調整してください',lr_too_many_buildings:'建築物の数が上限に達しています。これ以上は置けません。',lr_plot_free:'この土地はまだ誰も借りていません。',lr_renew_too_far_ahead:'更新上限（最大28日先まで）',lr_unknown_piece:'不明な建築物です。',lr_bad_grid:'そのマスは区画の外です。位置や向きを変えてもう一度お試しください。',lr_bad_name:'土地名は1〜16文字で入力してください。',lr_same_name:'今の土地名と同じです。別の名前を入力してください。',lr_name_taken:'その土地名はすでに使われています。別の名前をお試しください。',lr_house_not_found:'その家のモデルは見つからないか、すでに使用済みです。',lr_occupied:'その区画にはすでに建築物があります。全て撤去してから家を置いてください。',lr_out_of_plot:'区画の範囲外です。位置や向きを変えてもう一度お試しください。',lr_bad_orientation:'向きが不正です。位置/向きを調整してください',
+    land:'土地レンタルと建築',landTitle:'🏡 宅地（16×16m）',plotN:'{n}番地',plotFree:'借りられる空き地',plotMine:'自分の土地',plotOwner:'所有者 {name}',plotExpires:'有効期限：{date}',plotLeft:'残り{d}日{h}時間',plotRent:'土地を借りる {n}豆コイン/{d}日',plotRenew:'更新 +{d}日（{n}豆コイン）',plotRelease:'解約',plotRule:'ルール：{n}豆コインで{d}日間 · 一人1区画まで · 更新1回につき+{d}日 · 期限切れ／解約時は家が家モデルパックに収納され、新しい区画にワンクリックで設置したり、解体して材料の半分を回収したりできます · 途中解約でも返金なし · チームメイトも建築をお手伝いできます · 解体すると材料の半分が所有者に返ります。借りるのはゲーム内の区画で、現実の土地とは関係ありません。',plotDist:'ここから{d}m',plotNearHint:'区画のそばに立たないと、土地を借りたり更新・解約したり、建築したりできません。',plotBuildings:'建築物{n}件',build:'建築',buildTitle:'🔨 建築（2mグリッド）',buildOpen:'建築メニューを開く',rotate:'↻ 回転 (R)',level:'階',buildPlaceLabel:'設置 (V)',demolish:'解体 (X)',buildHint:'自分の土地に入り、置きたいマスに向かって（半透明のプレビューを確認して）「配置」を押してください。壁・ドア・窓・柵はマスの辺に沿って置かれ、Rキーで向きを回転できます。2階の壁と屋根は2階に切り替えてから置いてください。「解体」では一番近い建築物が解体され、材料の半分が所有者に返却されます。',piece_foundation:'基礎',piece_floor:'床',piece_wall:'壁',piece_door_wall:'ドア付きの壁',piece_window_wall:'窓付きの壁',piece_fence:'柵',piece_roof:'屋根',piece_campfire:'焚き火',piece_chest:'収納箱',piece_table:'テーブル',landNeedAccount:'土地を借りて家を建てるにはアカウント登録が必要です（ゲストは見るだけです）',landOkRent:'土地を借りられました！建築メニューを開いて家を建てましょう。',landOkRenew:'土地の更新が完了しました',landOkRelease:'解約しました。家は家モデルパックに収納されました。',landExpired:'あなたの区画の期限が切れました。家は家モデルパックに収納されました。',buildOk:'配置しました',demolishOk:'解体しました。材料の半分が所有者に返却されました。',landFail:'操作に失敗しました：{r}',plotHint:'🏡 {n}番地 · {state} · Gキーで宅地を開く',gmPlots:'区画',gmClearPlot:'建築物を全て撤去',gmPlotFree:'空き地',lr_need_account:'アカウント登録が必要',lr_not_enough_coins:'豆コイン不足',lr_already_have_plot:'借りられるのは1人1区画までです。先に今の土地を解約してください。',lr_plot_taken:'この土地はすでに借りられています。',lr_not_owner:'あなたの土地ではありません。建築を手伝えるのは所有者のチームメイトだけです。',lr_too_far:'区画から離れすぎています。近づいてからもう一度お試しください。',lr_not_enough_materials:'木材/石が不足',lr_cell_occupied:'そのマスには同種の建築物があります。位置/向きを調整してください',lr_too_many_buildings:'建築物の数が上限に達しています。これ以上は置けません。',lr_plot_free:'この土地はまだ誰も借りていません。',lr_renew_too_far_ahead:'更新上限（最大28日先まで）',lr_unknown_piece:'不明な建築物です。',lr_bad_grid:'そのマスは区画の外です。位置や向きを変えてもう一度お試しください。',lr_bad_name:'土地名は1〜16文字で入力してください。',lr_same_name:'今の土地名と同じです。別の名前を入力してください。',lr_name_taken:'その土地名はすでに使われています。別の名前をお試しください。',lr_house_not_found:'その家のモデルは見つからないか、すでに使用済みです。',lr_occupied:'その区画にはすでに建築物があります。全て撤去してから家を置いてください。',lr_out_of_plot:'区画の範囲外です。位置や向きを変えてもう一度お試しください。',lr_bad_orientation:'向きが不正です。位置/向きを調整してください',
     settings:'設定',sensTitle:'感度',sensMouse:'マウス視点',sensTouch:'タッチスワイプ',sensZoom:'ズーム（ホイール/ピンチ）',
     keybindTitle:'キー割り当て',keybindHint:'ボタンをクリックしてから、割り当てたいキーを押してください。方向キーでの移動は常に有効です。Escキーでキャンセルできます。',
     keybindTouch:'タッチ操作の端末ではスティックとボタンを使うため、キー割り当てはできません。',pressKey:'キーを押してください…',
@@ -1196,7 +1196,7 @@ function et(key){ const d=ENV_I18N[lang]||ENV_I18N['zh-CN'];
 const FB_I18N={
  'zh-CN':{vn_beishe:'北社',vn_nanshanRoad:'南山路',vn_nanshanJunction:'南山路口',
   vn_dongfang:'东坊',vn_hexiLine:'河西线',vn_huihe:'浍河',vn_nanHu:'南湖',
-  vn_westRing:'西环路',vn_spawn:'乔村·出生点',vn_bikeDock:'🚲 共享单车站',
+  vn_westRing:'西环路',vn_spawn:'乔村·出生点',vn_bikeDock:'🚲 共享单车站',bikeDockSign:'🚲 共享单车',
   lm_school:'乔村小学',lm_committee:'村委会',lm_treewell:'老槐树·老井',lm_bridge:'浍河桥',lm_notice:'公告栏',lm_schoolSlogan:'好好学习 · 天天向上',
   vn_fishMine:'🎣 钓鱼点 · ⛏ 矿点',mapMeter:'米',
   dir0:'北 ↑',dir1:'东北 ↗',dir2:'东 →',dir3:'东南 ↘',
@@ -1245,7 +1245,7 @@ const FB_I18N={
   gmResetPasswordNeedUser:'先点选一位账号玩家或填用户名（访客无密码）'},
  'zh-TW':{vn_beishe:'北社',vn_nanshanRoad:'南山路',vn_nanshanJunction:'南山路口',
   vn_dongfang:'東坊',vn_hexiLine:'河西線',vn_huihe:'澮河',vn_nanHu:'南湖',
-  vn_westRing:'西環路',vn_spawn:'喬村·出生點',vn_bikeDock:'🚲 共享單車站',
+  vn_westRing:'西環路',vn_spawn:'喬村·出生點',vn_bikeDock:'🚲 共享單車站',bikeDockSign:'🚲 共享單車',
   lm_school:'喬村小學',lm_committee:'村委會',lm_treewell:'老槐樹·老井',lm_bridge:'澮河橋',lm_notice:'公告欄',lm_schoolSlogan:'好好學習 · 天天向上',
   vn_fishMine:'🎣 釣魚點 · ⛏ 礦點',mapMeter:'米',
   dir0:'北 ↑',dir1:'東北 ↗',dir2:'東 →',dir3:'東南 ↘',
@@ -1294,7 +1294,7 @@ const FB_I18N={
   gmResetPasswordNeedUser:'先點選一位帳號玩家或填使用者名稱（訪客無密碼）'},
  'en':{vn_beishe:'Beishe',vn_nanshanRoad:'Nanshan Road',vn_nanshanJunction:'Nanshan Junction',
   vn_dongfang:'Dongfang',vn_hexiLine:'Hexi Line',vn_huihe:'Hui River',vn_nanHu:'South Lake',
-  vn_westRing:'West Ring Road',vn_spawn:'Qiaocun · Spawn',vn_bikeDock:'🚲 Bike dock',
+  vn_westRing:'West Ring Road',vn_spawn:'Qiaocun · Spawn',vn_bikeDock:'🚲 Bike dock',bikeDockSign:'🚲 Shared bikes',
   lm_school:'Qiaocun Primary School',lm_committee:'Village Committee',lm_treewell:'Old Locust & Well',lm_bridge:'Huihe Bridge',lm_notice:'Notice Board',lm_schoolSlogan:'Study hard, grow every day',
   vn_fishMine:'🎣 Fishing · ⛏ Mining',mapMeter:'m',
   dir0:'N ↑',dir1:'NE ↗',dir2:'E →',dir3:'SE ↘',
@@ -1343,7 +1343,7 @@ const FB_I18N={
   gmResetPasswordNeedUser:'Pick an account player or enter a username (guests have no password)'},
  'ja':{vn_beishe:'北社',vn_nanshanRoad:'南山路',vn_nanshanJunction:'南山交差点',
   vn_dongfang:'東坊',vn_hexiLine:'河西線',vn_huihe:'澮河',vn_nanHu:'南湖',
-  vn_westRing:'西環路',vn_spawn:'喬村・スポーン',vn_bikeDock:'🚲 シェア自転車站',
+  vn_westRing:'西環路',vn_spawn:'喬村・スポーン',vn_bikeDock:'🚲 シェア自転車站',bikeDockSign:'🚲 シェア自転車',
   lm_school:'喬村小学校',lm_committee:'村民委員会',lm_treewell:'古い槐と井戸',lm_bridge:'澮河橋',lm_notice:'掲示板',lm_schoolSlogan:'よく学び、毎日成長しよう',
   vn_fishMine:'🎣 釣り場 · ⛏ 採掘ポイント',mapMeter:'m',
   dir0:'北 ↑',dir1:'北東 ↗',dir2:'東 →',dir3:'南東 ↘',
@@ -1751,7 +1751,7 @@ for(const k of Object.keys(FISH_METHOD_I18N))
   Object.assign(FISH_I18N[k]||(FISH_I18N[k]={}),FISH_METHOD_I18N[k]);
 function fishT(key){ const d=FISH_I18N[lang]||FISH_I18N['zh-CN'];
   return d[key]||FISH_I18N['zh-CN'][key]||key; }
-const BUILD_VERSION='2026-12-25.2'; // 版本标识：登录页/HUD 显示，排查缓存旧版
+const BUILD_VERSION='2026-12-25.3'; // 版本标识：登录页/HUD 显示，排查缓存旧版
 const DEFAULT_SERVER='wss://1-94-255-126.sslip.io';
 // 默认联机：无 ?server= 也连默认服务器（旧版无参数=单机，互相看不见的根因）；
 // ?server= 覆盖，?solo=1 才单机
@@ -1859,7 +1859,14 @@ function applyLang(){
     $('gmNewPassword').placeholder=ft('gmNewPasswordPh');
     renderAccountSecurity(); redrawSigns();
   }catch(e){}
-  const nmh=$('netModeHint'); if(nmh) nmh.textContent=resolveServerUrl(location.search)?t.netModeOnline:t.netModeSolo;
+  const nmh=$('netModeHint');
+  if(nmh){ let authText=null;
+    try{ if(Net.authError&&!started&&Date.now()-Net.authError.at<60000)
+      authText=FB_I18N[lang]['auth_'+Net.authError.reason]||Net.authError.text;
+    }catch(e){ /* Net/started 尚未初始化（首次 applyLang） */ }
+    if(authText){ nmh.textContent='🔴 '+authText; nmh.style.color='#ffb3ab'; }
+    else { nmh.textContent=resolveServerUrl(location.search)?t.netModeOnline:t.netModeSolo;
+      nmh.style.color=''; } }
   $('friendQuery').placeholder=t.friendSearchPh; $('friendSearchBtn').textContent=t.search;
   const ah=$('acctHint'); if(ah) ah.textContent=t.guestLimit+' '+t.acctHint;
   const tm=$('t-market'); if(tm) tm.textContent=t.market;
@@ -2402,7 +2409,8 @@ Sound.applySettings();
    协议见 server/README.md：客户端只发请求（hello/move/chop/bike_mount/bike_dismount），
    树木/单车/木材状态以服务端广播为准。实现注入在共享单车定义之后。 */
 const Net = { connected:false, myId:null, remotes:new Map(),
-  send(){}, maybeConnect(){}, tick(){}, lastError:null, retryCount:0 };
+  send(){}, maybeConnect(){}, tick(){}, lastError:null, retryCount:0,
+  authError:null }; // authError={reason,text,at}：密码等认证报错优先于联机失败提示
 function netLog(...args){ try{ console.log('[maodou][net]',...args); }catch(e){} }
 
 /* ============ 场景 ============ */
@@ -3288,7 +3296,16 @@ ChunkManager.onChange=()=>{
 /* ============ 路名牌 ============ */
 const signRedraws=[];
 function redrawSigns(){ for(const f of signRedraws) f(); }
-function makeSign(text,x,z,big){
+const nearSigns=[]; // 走近才显示的牌子 {sp,post,x,z,full,fade}
+function updateNearSigns(){
+  for(const s2 of nearSigns){
+    const d=Math.hypot(P.x-s2.x,P.z-s2.z);
+    const op=d<=s2.full?1:d>=s2.fade?0:(s2.fade-d)/(s2.fade-s2.full);
+    s2.sp.visible=op>0.02; s2.sp.material.opacity=op;
+    s2.post.visible=op>0.02; s2.post.material.opacity=op;
+  }
+}
+function makeSign(text,x,z,big,opts){
   const c=document.createElement('canvas'); c.width=512; c.height=128;
   const tex=new THREE.CanvasTexture(c);
   const draw=()=>{ const g=c.getContext('2d');
@@ -3301,11 +3318,16 @@ function makeSign(text,x,z,big){
       g.font='bold '+fs+'px "PingFang SC","Microsoft YaHei",sans-serif'; }
     g.fillText(txt,256,68); tex.needsUpdate=true; };
   draw(); signRedraws.push(draw);
-  const sp=new THREE.Sprite(new THREE.SpriteMaterial({map:tex}));
-  const w=big?22:15; sp.scale.set(w,w/4,1); sp.position.set(x,4.6,z); scene.add(sp);
-  const post=new THREE.Mesh(new THREE.CylinderGeometry(0.09,0.09,4,6),
-    new THREE.MeshLambertMaterial({color:0x777777}));
-  post.position.set(x,2,z); scene.add(post);
+  const o=opts||{};
+  const sp=new THREE.Sprite(new THREE.SpriteMaterial(
+    {map:tex,transparent:!!o.near}));
+  const w=o.w||(big?22:15); sp.scale.set(w,w/4,1);
+  sp.position.set(x,o.y||4.6,z); scene.add(sp);
+  const postH=Math.max(1,(o.y||4.6)-w/8);
+  const post=new THREE.Mesh(new THREE.CylinderGeometry(0.09,0.09,postH,6),
+    new THREE.MeshLambertMaterial({color:0x777777,transparent:!!o.near}));
+  post.position.set(x,postH/2,z); scene.add(post);
+  if(o.near) nearSigns.push({sp,post,x,z,full:o.near[0],fade:o.near[1]});
 }
 function closestOnNamedRoad(name){
   let best=null;
@@ -3319,7 +3341,7 @@ function closestOnNamedRoad(name){
     }
   return best;
 }
-makeSign(()=>I18N[lang].place,6,-6,true);
+makeSign(()=>I18N[lang].place,11,-10,false,{w:6.5,y:3.1,near:[14,22]}); // 出生点村牌：缩小+移位+走近才全显，不遮挡出生视角
 { // 村里收购站摊位（出生点旁 -8,-6）：棚顶+柜台+招牌，卖物资换豆币
   const stall=new THREE.Group();
   const woodMat=new THREE.MeshLambertMaterial({color:0x8a5a33});
@@ -5055,7 +5077,46 @@ const bikes=[]; let B=null; // B=当前骑的车
 {
   const colors=[0xf5b301,0x2e9e5b,0x2b7cd3]; // 共享单车黄/绿/蓝
   const rackMat=new THREE.MeshLambertMaterial({color:0x666666});
+  // 站点招牌（与毛豆镇一致：绿色停车区+「共享单车」招牌，四语重绘，6 站共用一张牌面）
+  const dockSignCanvas=document.createElement('canvas');
+  dockSignCanvas.width=512; dockSignCanvas.height=128;
+  const dockSignTex=new THREE.CanvasTexture(dockSignCanvas);
+  const drawDockSign=()=>{ const g=dockSignCanvas.getContext('2d');
+    g.fillStyle='#1e7d46'; g.fillRect(0,0,512,128);
+    g.strokeStyle='#fff'; g.lineWidth=6; g.strokeRect(8,8,496,112);
+    g.fillStyle='#fff'; g.textAlign='center'; g.textBaseline='middle';
+    let fs=62; g.font='bold '+fs+'px "PingFang SC","Microsoft YaHei",sans-serif';
+    const txt=ft('bikeDockSign');
+    while(g.measureText(txt).width>470&&fs>24){ fs-=4;
+      g.font='bold '+fs+'px "PingFang SC","Microsoft YaHei",sans-serif'; }
+    g.fillText(txt,256,68); dockSignTex.needsUpdate=true; };
+  drawDockSign(); signRedraws.push(drawDockSign);
+  const padMat=new THREE.MeshLambertMaterial({color:0x2e9e5b});
+  const lineMat=new THREE.MeshLambertMaterial({color:0xffffff});
+  const dockPostMat=new THREE.MeshLambertMaterial({color:0x4a6b52});
   BIKE_DOCKS.forEach(([dx,dz,heading,name],di)=>{
+    { // 绿色停车区地面+白边+车位分隔线+双柱招牌（本地坐标，组随站点朝向）
+      const dock=new THREE.Group();
+      dock.position.set(dx,0,dz); dock.rotation.y=heading; scene.add(dock);
+      const pad=new THREE.Mesh(new THREE.BoxGeometry(6.4,0.06,3.0),padMat);
+      pad.position.set(0,0,-0.2); pad.receiveShadow=true; dock.add(pad);
+      for(const lz of [-1.64,1.24]){ // 长边白线
+        const line=new THREE.Mesh(new THREE.BoxGeometry(6.4,0.02,0.12),lineMat);
+        line.position.set(0,0.04,lz); dock.add(line); }
+      for(const lx of [-3.14,3.14]){ // 短边白线
+        const line=new THREE.Mesh(new THREE.BoxGeometry(0.12,0.02,3.0),lineMat);
+        line.position.set(lx,0.04,-0.2); dock.add(line); }
+      for(const lx of [-0.8,0.8]){ // 车位分隔线（3 个车位）
+        const line=new THREE.Mesh(new THREE.BoxGeometry(0.08,0.02,2.6),lineMat);
+        line.position.set(lx,0.04,-0.2); dock.add(line); }
+      for(const lx of [-1.6,1.6]){ // 招牌双柱（停车区后侧）
+        const post=new THREE.Mesh(
+          new THREE.CylinderGeometry(0.07,0.07,2.3,7),dockPostMat);
+        post.position.set(lx,1.15,-1.55); post.castShadow=true; dock.add(post); }
+      const sign=new THREE.Sprite(
+        new THREE.SpriteMaterial({map:dockSignTex}));
+      sign.scale.set(3.6,0.9,1); sign.position.set(0,2.45,-1.55); dock.add(sign);
+    }
     for(let i=0;i<3;i++){
       const mesh=makeBike(colors[(di+i)%3]);
       const bx=dx+Math.cos(heading)*(i-1)*1.6, bz=dz-Math.sin(heading)*(i-1)*1.6;
@@ -5767,13 +5828,19 @@ function updateNetHud(){
     try{ questOnDisconnect(); }catch(e){}
     try{ wishOnDisconnect(); }catch(e){}
     updateNetHud();
+    // 认证报错（密码错等）优先：服务器随后关连接触发的回退不得覆盖成
+    // 「联机连接失败，已回退单机」——明确报错、停登录页、不静默回退单机
+    const authErr=(Net.authError&&Date.now()-Net.authError.at<30000)
+      ? Net.authError : null;
     if(!started&&resolveServerUrl(location.search)){
       // 进村前连接失败：停登录页显示错误+可重试，不静默回退单机/访客
       Account.pending=null;
-      loginError(I18N[lang].netFail+(Net.lastError?' ['+Net.lastError.code+
+      loginError(authErr?authErr.text
+        :I18N[lang].netFail+(Net.lastError?' ['+Net.lastError.code+
         (Net.lastError.reason?' '+Net.lastError.reason:'')+']':''));
     }else if(started&&!Net.suppressDropToast)
-      toast((failed&&!wasOnline?I18N[lang].netFail:I18N[lang].netDropped)+
+      toast(authErr?authErr.text
+        :(failed&&!wasOnline?I18N[lang].netFail:I18N[lang].netDropped)+
         (Net.lastError?' ['+Net.lastError.code+(Net.lastError.reason?' '+Net.lastError.reason:'')+']':''));
     const suppress=Net.suppressDropToast;
     Net.suppressDropToast=false;
@@ -5817,7 +5884,8 @@ function updateNetHud(){
       Net.sendHello();
     };
     ws.onmessage=e=>{ try{ onMessage(JSON.parse(e.data)); }catch(err){ console.error('[maodou] message error',err,e.data); } };
-    ws.onerror=e=>{ netLog('socket error',e&&e.type); Net.lastError={code:'error',reason:'websocket error'}; };
+    ws.onerror=e=>{ netLog('socket error',e&&e.type);
+      if(!Net.authError) Net.lastError={code:'error',reason:'websocket error'}; };
     ws.onclose=e=>{ netLog('socket close code=',e.code,'reason=',e.reason,'wasConnected=',Net.connected);
       if(!Net.lastError||Net.connected) Net.lastError={code:e.code,reason:e.reason||''};
       clearTimeout(Net.connectTimer); fallbackToSolo(true); };
@@ -7589,6 +7657,7 @@ function handleSocialMessage(msg){
   const t=I18N[lang];
   switch(msg.type){
     case 'auth_ok':
+      Net.authError=null;
       Account.token=msg.token; Account.username=msg.account.username; saveAccountToken();
       Account.uid=(msg.account.uid===undefined?null:msg.account.uid);
       // 昵称同步修复：账号昵称以服务端为准，auth_ok 立即同步，
@@ -7618,7 +7687,12 @@ function handleSocialMessage(msg){
       const authText=FB_I18N[lang]['auth_'+msg.reason]
         ||FB_I18N['zh-CN']['auth_'+msg.reason]
         ||t.acctErr.replace('{r}',msg.reason);
-      if(!started) loginError(authText);
+      // 记为优先报错：之后 socket 关闭/回退/切语言都不得覆盖（见 fallbackToSolo/applyLang）
+      Net.authError={reason:msg.reason,text:authText,at:Date.now()};
+      Net.lastError={code:'auth_error',reason:msg.reason};
+      clearTimeout(Net.connectTimer); // 别让 8 秒连接超时关掉可复用重试的连接
+      if(!started){ loginError(authText);
+        try{ $('acctPass').focus(); }catch(e){} }
       else toast(authText);
       return true;
     case 'account_result':{
@@ -8744,7 +8818,7 @@ function renderBuild(){
   $('t-buildTitle').textContent=t.buildTitle;
   $('buildRotate').textContent=t.rotate;
   $('buildLevel').textContent=t.level+'：'+(Land.level+1);
-  $('buildPlace').textContent=t.place;
+  $('buildPlace').textContent=t.buildPlaceLabel;
   $('buildDemolish').textContent=t.demolish;
   $('buildHint').textContent=t.buildHint;
   grid.innerHTML='';
@@ -10706,7 +10780,7 @@ $('acctEnter').onclick=()=>{ Account.guest=false; Account.pending=null; Account.
 $('acctSwitch').onclick=()=>{ Account.token=null; Account.username=null; saveAccountToken();
   try{ $('acctUser').value=localStorage.getItem(LAST_USER_KEY)||''; }catch(e){}
   refreshLoginConfirm(); $('acctPass').focus(); };
-$('enter').onclick=()=>{ Account.guest=true; Account.pending=null; start(); };
+$('enter').onclick=()=>{ Account.guest=true; Account.pending=null; Net.authError=null; start(); };
 $('nick').addEventListener('keydown',e=>{ if(e.key==='Enter'){ Account.guest=true; start(); } });
 function loginError(text){
   const el=$('netModeHint'); if(el){ el.textContent='🔴 '+text; el.style.color='#ffb3ab'; }
@@ -10724,6 +10798,7 @@ function startWithAccount(type){
   if(!resolveServerUrl(location.search)){
     toast(I18N[lang].acctSoloHint); return; }
   rememberUsername(username);
+  Net.authError=null; // 新一次尝试：旧报错作废
   Account.guest=false;
   Account.pending={type,username,password,
     displayName:$('nick').value.trim()||username};
@@ -11021,6 +11096,7 @@ function animate(){
     drawMinimap();
   }
   updateEnv(dt); // 七期昼夜/天气/动物
+  updateNearSigns();
   renderer.render(scene,camera);
 }
 animate();

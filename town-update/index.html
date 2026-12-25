@@ -85,7 +85,7 @@ body { color: #3d4a2a; background-color: #f6f1e3; overflow: hidden; touch-action
 
 		<script src="index.js"></script>
 		<script>
-const GODOT_CONFIG = {"args":[],"canvasResizePolicy":2,"emscriptenPoolSize":8,"ensureCrossOriginIsolationHeaders":true,"executable":"index","experimentalVK":false,"fileSizes":{"index.pck":3544440,"index.wasm":32012415},"focusCanvas":true,"gdextensionLibs":[],"godotPoolSize":4};
+const GODOT_CONFIG = {"args":[],"canvasResizePolicy":2,"emscriptenPoolSize":8,"ensureCrossOriginIsolationHeaders":true,"executable":"index","experimentalVK":false,"fileSizes":{"index.pck":3552568,"index.wasm":32012415},"focusCanvas":true,"gdextensionLibs":[],"godotPoolSize":4};
 const GODOT_THREADS_ENABLED = false;
 const engine = new Engine(GODOT_CONFIG);
 
@@ -215,6 +215,7 @@ const engine = new Engine(GODOT_CONFIG);
 			},
 		}).then(() => {
 			clearInterval(tipTimer);
+			document.title = '毛豆镇'; // 标签标题钉死，不让引擎运行时改回项目名
 			setStatusMode('hidden');
 		}, (err) => { clearInterval(tipTimer); displayFailureNotice(err); });
 	}
