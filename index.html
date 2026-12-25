@@ -2234,7 +2234,7 @@ for(const k of Object.keys(FISH_METHOD_I18N))
   Object.assign(FISH_I18N[k]||(FISH_I18N[k]={}),FISH_METHOD_I18N[k]);
 function fishT(key){ const d=FISH_I18N[lang]||FISH_I18N['zh-CN'];
   return d[key]||FISH_I18N['zh-CN'][key]||key; }
-const BUILD_VERSION='2026-12-26.2'; // 版本标识：登录页/HUD 显示，排查缓存旧版
+const BUILD_VERSION='2026-12-26.3'; // 版本标识：登录页/HUD 显示，排查缓存旧版
 const DEFAULT_SERVER='wss://1-94-255-126.sslip.io';
 // 默认联机：无 ?server= 也连默认服务器（旧版无参数=单机，互相看不见的根因）；
 // ?server= 覆盖，?solo=1 才单机
@@ -9475,7 +9475,9 @@ function toggleLand(force){
   $('landPanel').style.display=Land.open?'flex':'none';
   if(Land.open){ if(document.pointerLockElement) document.exitPointerLock();
     Sound.ui();
-    if(!Land.selectedId){ const near=nearestPlot(); const mine=myPlot();
+    const near14=nearestPlot(14); // 服务端租地范围：走近打开必选最近地块，覆盖旧选中
+    if(near14) Land.selectedId=near14.plot.id; // 固定「租地」钮打开即可租（ctxBtn 被用户隐藏时也靠此）
+    else if(!Land.selectedId){ const near=nearestPlot(); const mine=myPlot();
       Land.selectedId=(mine||(near&&near.plot)||PLOTS[0]).id; }
     renderLand(); }
 }
@@ -9523,9 +9525,20 @@ function renderLand(){
     d.textContent=t.landNeedAccount; detail.appendChild(d); }
   const row=document.createElement('div'); row.className='row2';
   if(!st.owner){
+    const rentReasons=[]; // 租不了必须明示原因，不让按钮看似消失/无故禁用（复用 lr_* 四语文案）
+    if(guestOnline) rentReasons.push(t.lr_need_account);
+    if(myPlot()) rentReasons.push(t.lr_already_have_plot);
+    if(inventory.coins<Land.rentCoins)
+      rentReasons.push(t.lr_not_enough_coins+'（'+fmtCoins(inventory.coins)
+        +' / '+Land.rentCoins+'）');
+    if(!near) rentReasons.push(t.lr_too_far);
+    if(rentReasons.length){ const d=document.createElement('div');
+      d.className='note'; d.textContent=rentReasons.join(' · ');
+      detail.appendChild(d); }
     row.appendChild(landActBtn(
-      t.plotRent.replace('{n}',Land.rentCoins).replace('{d}',Land.rentDays),'',
-      ()=>landAction('plot_rent',plot),!near||guestOnline||!!myPlot()));
+      t.plotRent.replace('{n}',Land.rentCoins).replace('{d}',Land.rentDays)
+        +(rentReasons.length?'（'+rentReasons[0]+'）':'') ,'',
+      ()=>landAction('plot_rent',plot),rentReasons.length>0));
   }else if(isMyPlot(plot)){
     row.appendChild(landActBtn(
       t.plotRenew.replace('{n}',Land.rentCoins).replace('{d}',Land.rentDays),'',
@@ -9534,6 +9547,10 @@ function renderLand(){
       ()=>mvConfirm(ft('releaseConfirm'),
         ()=>landAction('plot_release',plot),{danger:true}),
       !near||guestOnline));
+  }else{ // 别人地：明确显示主人+已被租的禁用按钮，不留空 detail
+    row.appendChild(landActBtn('🏡 '
+      +t.plotOwner.replace('{name}',st.ownerName||st.owner)
+      +' · '+t.lr_plot_taken,'',()=>{},true));
   }
   if(canBuildPlot(plot)||isMyPlot(plot))
     row.appendChild(landActBtn('🔨 '+t.buildOpen,'alt',
@@ -9908,8 +9925,8 @@ function landOnDisconnect(){ // 回退单机：切回本地租约视图
   refreshAllPlots();
   if(Land.open) renderLand();
 }
-function landHint(){
-  const near=nearestPlot(10);
+function landHint(maxDist){
+  const near=nearestPlot(maxDist===undefined?10:maxDist);
   if(!near) return '';
   const t=I18N[lang], st=landPlotState(near.plot);
   if(st.name) return tx('plotHintNamed',ft('plotHintNamed')).replace('{name}',st.name)
@@ -11818,6 +11835,9 @@ function currentContextAction(){
     if(fishing.phase==='net_aim') return {id:'net',label:ctxLabel('ctxNet'),fn:tryInteract};
     return {id:'reel',label:ctxLabel('ctxReel'),fn:tryInteract};
   }
+  const landInner=landCtxAction(2); if(landInner) return landInner;
+  // 地块内/贴边(<=2m)必现租地/建造/宅基地：仅次于骑行/公交上/钓鱼中，
+  // NPC/动物/公交上车/工作台不得抢占（走进空地却没有租地按键的根因修复）
   const wish=(typeof nearestWish==='function')?nearestWish(3.6):null;
   if(wish&&wish.visible) return {id:'wish:'+wish.def.id,
     label:ctxLabel('ctxTalk',wt('w_'+wish.def.id+'_name')),
@@ -11837,7 +11857,9 @@ function currentContextAction(){
   if(boardableBus()) return {id:'bus',label:ctxLabel('ctxBus'),fn:tryVehicle};
   if(nearWorkbench()) return {id:'craft',label:ctxLabel('ctxCraft'),
     fn:()=>toggleCraft(true)};
-  const landNear=landCtxAction(1); if(landNear) return landNear; // 地块内/贴边
+  const landNear=landCtxAction(14); if(landNear) return landNear;
+  // 走近<=14m(服务端租地范围)租地优先于砍树/钓鱼点/挖矿/骑车/收购；
+  // NPC/动物/上公交/工作台保留在此档之前，但挡不住上面的地块内档
   if(nearestTree()!==null) return {id:'chop',label:ctxLabel('ctxChop'),
     fn:tryInteract,repeat:true};
   if(nearestNode('fish',6)) return {id:'fish',label:ctxLabel('ctxFish'),fn:tryInteract};
@@ -11847,7 +11869,7 @@ function currentContextAction(){
   if(Math.hypot(P.x-Economy.shop.x,P.z-Economy.shop.z)<=8)
     return {id:'shop',label:ctxLabel('ctxShop'),
       fn:()=>{ Sound.ui(); toggleEconomy(true,'shop'); }};
-  return landCtxAction(14); // 走近地块/房屋：租地/建造/宅基地入口
+  return null;
 }
 function updateCtxBtn(){
   if(document.body.classList.contains('layout-editing')) return;
@@ -12292,6 +12314,7 @@ function animate(){
         :tx('struggleHold',fishT('struggleHold')))
       :fishing.phase==='lure'?tx('lureHint',fishT('lureHint'))
       :fishing.phase==='net_aim'?tx('netAimHint',fishT('netAimHint')):I18N[lang].waitBite;
+    else if(landHint(2)) msg=landHint(2); // 地块内/贴边优先 plotHint(按G)，不被砍树等盖住
     else if(typeof nearestWish==='function'&&nearestWish(3.6)&&
         nearestWish(3.6).visible)
       msg=tx('wishTalk',wt('wishTalk')).replace('{name}',
