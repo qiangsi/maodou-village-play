@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
 <meta http-equiv="Pragma" content="no-cache">
-<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, interactive-widget=resizes-content">
 <title>毛豆村 Maodou Village</title>
 <style>
   html,body{margin:0;padding:0;overflow:hidden;background:#87b5d6;font-family:"PingFang SC","Microsoft YaHei",sans-serif}
@@ -948,6 +948,94 @@
     *,*::before,*::after{transition:none!important;animation:none!important;
       scroll-behavior:auto!important}
   }
+
+  /* ============================================================
+     安卓弹窗修复层（2026-12-25.6）：关闭路径/触摸目标/层级/输入聚焦。
+     根因：改名行在社交面板顶部、✕ 在下方页签，账号安全区展开后
+     小屏+软键盘把 ✕ 挤出可视区；多处输入框 14-15px 被 ID 选择器
+     压过 pointer:coarse 的 16px 规则，聚焦触发浏览器缩放错位；
+     body touch-action:none 拦截面板滚动。本层统一修复。
+     ============================================================ */
+  :root{--mv-touch:44px}
+  input:not([type=checkbox]):not([type=radio]):not([type=range]),
+  select,textarea{font-size:16px!important;min-height:44px;
+    touch-action:manipulation;-webkit-user-select:text;user-select:text}
+  input[type=checkbox],input[type=radio]{width:24px;height:24px}
+  input[type=range]{min-height:44px}
+  label:has(>input[type=checkbox]){display:flex!important;align-items:center;
+    gap:8px;min-height:44px;cursor:pointer}
+  button{min-height:44px;touch-action:manipulation}
+  button.act,#chatBar button{min-height:44px;padding:10px 16px}
+  .mvClose,#craftClose,#fishMethodClose,#bagClose,#socialTopClose,
+  #gmClose,#landClose,#questClose,#npcClose,#wishClose,#buildClose,
+  #settingsClose{min-width:44px!important;min-height:44px!important;
+    padding:8px 12px!important;font-size:16px}
+  #socialClose,#economyClose{flex:0 0 48px!important;min-width:48px;
+    min-height:48px;font-size:16px}
+  #renameBtn,#renameCancel{min-height:48px;padding:10px 18px;font-size:15px}
+  #inviteBanner button{min-height:48px}
+  #rotate button,#kickedOverlay button{min-height:52px;padding:14px 32px}
+  .langbar button{min-height:44px}
+  .acctBtns button{min-height:48px}
+  #markerPanel button{min-width:44px;min-height:44px}
+  #chatMsgs .who{display:inline-block;padding:8px 2px}
+  #soundBtn{min-width:44px;min-height:44px}
+  #vol{width:96px}
+  #mapBtn,#bagBtn,#socialBtn,#marketBtn,#landBtn,#questBtn,#settingsBtn,
+  #viewBtn,#hudName,#gmBtn,#teleportBtn{display:inline-flex;align-items:center;
+    min-height:44px;padding:8px 11px}
+  #netState,#resetSave{display:inline-flex;align-items:center;min-height:44px}
+  #questTracker{min-height:44px}
+  .panel,#login,#bigmap,#backpack,#mvModal{touch-action:pan-y;
+    overscroll-behavior:contain}
+  .panel button,.panel input,.panel select,.panel a,.panel label{
+    touch-action:manipulation}
+  #social,#economy,#landPanel,#questPanel,#settingsPanel,#gm{
+    overflow-y:auto;overscroll-behavior:contain}
+  #social>*{flex:0 0 auto}
+  #social .pane.on{flex:1 1 auto;min-height:120px}
+  #myIdBar{position:relative}
+  #socialTopClose{float:right;margin:0 0 6px 8px}
+  #renameRow{gap:8px}
+  #renameInput{flex:1 1 140px;min-height:48px}
+  #hud,#minimapWrap,#questTracker,#langHud,#credit{z-index:5}
+  #hint,#crosshair{z-index:6}
+  #joyBase,#touchBtns,#craftBtn{z-index:7}
+  #fishHud{z-index:12}
+  #login{z-index:15}
+  #toast{z-index:17;pointer-events:none}
+  #social,#economy,#landPanel,#questPanel,#settingsPanel,#gm,#buildBar,
+  #npcDialog,#wishDialog,#craftPanel,#fishMethodPanel{z-index:18}
+  #bigmap,#backpack{z-index:20}
+  #profileCard,#catchCard{z-index:22}
+  #inviteBanner{z-index:23}
+  #reportPanel{z-index:24}
+  #announceBanner{z-index:29;min-height:44px}
+  #announceBanner::after{content:"✕";position:absolute;right:14px;top:50%;
+    transform:translateY(-50%);font-size:16px;opacity:.85}
+  #rotate{z-index:34}
+  #mvModal{z-index:38}
+  #kickedOverlay{z-index:40}
+  body.mv-blocking-open #touchUI,body.mv-blocking-open #craftBtn{
+    pointer-events:none;opacity:.35}
+  #mvModal{position:fixed;inset:0;display:none;align-items:center;
+    justify-content:center;background:rgba(9,20,13,.68);
+    padding:calc(14px + var(--mv-safe-t)) calc(12px + var(--mv-safe-r))
+      calc(14px + var(--mv-safe-b)) calc(12px + var(--mv-safe-l));
+    backdrop-filter:blur(4px);-webkit-backdrop-filter:blur(4px)}
+  #mvModal .box{width:min(420px,94vw);max-height:calc(100dvh - 40px);
+    overflow-y:auto;box-sizing:border-box}
+  #mvModalText{font-size:16px;line-height:1.6;overflow-wrap:anywhere;
+    white-space:pre-wrap;margin:6px 0 12px}
+  #mvModalInput{width:100%;box-sizing:border-box;margin:0 0 12px}
+  .mvModalBtns{display:flex;gap:10px;flex-wrap:wrap}
+  .mvModalBtns button{flex:1 1 120px;min-height:52px;font-size:16px;
+    font-weight:700}
+  #bagClose{float:right;margin:0 0 6px 8px}
+  @media (max-width:820px){
+    #social,#economy,#landPanel,#questPanel,#settingsPanel,#gm{
+      max-height:min(82dvh,680px)}
+  }
 </style>
 <script type="importmap">
 {"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js"}}
@@ -1035,13 +1123,14 @@
   </div>
   <div id="markerPanel" class="panel"><h3 id="t-markers">我的标注</h3><p id="t-mapHint" style="font-size:13px;opacity:.85"></p><div id="markerList"></div></div>
 </div></div>
-<div id="backpack"><div class="box panel"><h3 id="t-backpack">🎒 背包</h3><div id="bagList"></div>
+<div id="backpack"><div class="box panel"><button id="bagClose" class="act danger mvClose" aria-label="close">✕</button><h3 id="t-backpack">🎒 背包</h3><div id="bagList"></div>
   <label style="display:block;margin-top:10px;font-size:14px;cursor:pointer"><input type="checkbox" id="showMyNameChk2"> <span id="t-showMyName2">显示我的名字牌</span></label></div></div>
 <div id="social" class="panel">
-  <div id="myIdBar"><span id="myIdText" title="copy"></span>
+  <div id="myIdBar"><button id="socialTopClose" class="act danger mvClose" aria-label="close">✕</button><span id="myIdText" title="copy"></span>
     <label><input type="checkbox" id="showMyNameChk"> <span id="t-showMyName">显示我的名字牌</span></label>
     <div id="renameRow" style="display:none"><input id="renameInput" maxlength="12">
-      <button class="act" id="renameBtn" style="margin:0;padding:7px 14px;font-size:13px">改名</button>
+      <button class="act" id="renameBtn" style="margin:0">改名</button>
+      <button class="act alt" id="renameCancel" style="margin:0">取消</button>
       <span id="renameHint"></span></div></div>
   <div id="acctSecurity">
     <h4 id="t-acctSecurity">🔐 账号安全</h4>
@@ -1062,7 +1151,7 @@
     <button data-pane="chat" class="on" id="tab-chat">💬 聊天</button>
     <button data-pane="friends" id="tab-friends">👥 好友</button>
     <button data-pane="team" id="tab-team">🚩 组队</button>
-    <button id="socialClose" style="flex:0 0 42px">✕</button>
+    <button id="socialClose" aria-label="close">✕</button>
   </div>
   <div class="pane on" id="pane-chat">
     <div id="chanBar">
@@ -1093,7 +1182,7 @@
     <button data-epane="shop" class="on" id="etab-shop">🏪 收购站</button>
     <button data-epane="trade" id="etab-trade">🤝 交易</button>
     <button data-epane="market" id="etab-market">🛒 交易行</button>
-    <button id="economyClose" style="flex:0 0 42px">✕</button>
+    <button id="economyClose" aria-label="close">✕</button>
   </div>
   <div class="note" id="econNote"></div>
   <div class="pane on" id="epane-shop"><div class="list" id="shopList"></div></div>
@@ -1155,7 +1244,7 @@
 </div>
 <div id="settingsPanel" class="panel">
   <h3>⚙ <span id="t-settingsTitle">设置</span>
-    <button class="act alt" id="settingsClose" style="float:right;margin:0;padding:4px 12px">✕</button></h3>
+    <button class="act alt mvClose" id="settingsClose" style="float:right;margin:0" aria-label="close">✕</button></h3>
   <div id="settingsBody">
     <h4 id="t-sensTitle">灵敏度</h4>
     <div class="sensRow"><label id="t-sensMouse">鼠标视角</label>
@@ -1231,6 +1320,13 @@
   </div>
   <div id="buildHint"></div>
 </div>
+<div id="mvModal" role="dialog" aria-modal="true"><div class="box panel">
+  <h3 id="mvModalTitle"></h3><p id="mvModalText"></p>
+  <input id="mvModalInput" maxlength="24" style="display:none">
+  <div class="mvModalBtns">
+    <button id="mvModalCancel" class="act alt">取消</button>
+    <button id="mvModalOk" class="act">确定</button>
+  </div></div></div>
 <div id="touchUI">
   <div id="joyBase"><div id="joyKnob"></div></div>
   <div id="touchBtns">
@@ -2012,7 +2108,7 @@ for(const k of Object.keys(FISH_METHOD_I18N))
   Object.assign(FISH_I18N[k]||(FISH_I18N[k]={}),FISH_METHOD_I18N[k]);
 function fishT(key){ const d=FISH_I18N[lang]||FISH_I18N['zh-CN'];
   return d[key]||FISH_I18N['zh-CN'][key]||key; }
-const BUILD_VERSION='2026-12-25.5'; // 版本标识：登录页/HUD 显示，排查缓存旧版
+const BUILD_VERSION='2026-12-25.6'; // 版本标识：登录页/HUD 显示，排查缓存旧版
 const DEFAULT_SERVER='wss://1-94-255-126.sslip.io';
 // 默认联机：无 ?server= 也连默认服务器（旧版无参数=单机，互相看不见的根因）；
 // ?server= 覆盖，?solo=1 才单机
@@ -2033,6 +2129,148 @@ try{ const ns=document.getElementById('netState'); ns.style.cursor='pointer';
 }catch(e){}
 let lang = (SAVE&&I18N[SAVE.lang]) ? SAVE.lang : 'zh-CN';
 const $ = id => document.getElementById(id);
+/* ============ 页面内弹窗（2026-12-25.6 安卓弹窗修复） ============
+   原生对话框在安卓 WebView/浏览器可能无取消路径或被拦截，统一改
+   页面内弹窗：明确取消按钮、点遮罩取消（不误确认）、Esc 取消。 */
+const MV_I18N={
+  'zh-CN':{ok:'确定',cancel:'取消',save:'保存',close:'关闭'},
+  'zh-TW':{ok:'確定',cancel:'取消',save:'保存',close:'關閉'},
+  'en':{ok:'OK',cancel:'Cancel',save:'Save',close:'Close'},
+  'ja':{ok:'OK',cancel:'キャンセル',save:'保存',close:'閉じる'}};
+const mvT=()=>MV_I18N[lang]||MV_I18N['zh-CN'];
+let mvModalState=null;
+function mvModalOpen(){ const el=$('mvModal');
+  return !!el&&el.style.display==='flex'; }
+function mvCloseModal(runOk){
+  const st=mvModalState; mvModalState=null;
+  const el=$('mvModal'); if(el) el.style.display='none';
+  const inp=$('mvModalInput'); if(inp) inp.blur();
+  try{ Sound.ui(); }catch(e){}
+  if(!st) return;
+  if(runOk&&st.onOk) st.onOk(st.isPrompt?inp.value:undefined);
+  else if(!runOk&&st.onCancel) st.onCancel();
+}
+function mvShowModal(o){
+  const el=$('mvModal'); if(!el){ return; }
+  mvModalState={onOk:o.onOk||null,onCancel:o.onCancel||null,
+    isPrompt:!!o.isPrompt};
+  $('mvModalTitle').textContent=o.title||'';
+  $('mvModalTitle').style.display=o.title?'':'none';
+  $('mvModalText').textContent=o.text||'';
+  $('mvModalText').style.display=o.text?'':'none';
+  const inp=$('mvModalInput');
+  inp.style.display=o.isPrompt?'block':'none';
+  if(o.isPrompt) inp.value=o.initial||'';
+  const ok=$('mvModalOk'),cancel=$('mvModalCancel');
+  ok.textContent=o.okText||mvT().ok;
+  cancel.textContent=mvT().cancel;
+  ok.className='act'+(o.danger?' danger':'');
+  el.style.display='flex';
+  try{ Sound.ui(); }catch(e){}
+  if(o.isPrompt) setTimeout(()=>{ try{ inp.focus(); inp.select(); }catch(e){} },60);
+}
+function mvConfirm(text,onOk,opts){ opts=opts||{};
+  mvShowModal({title:opts.title||'',text,onOk,danger:!!opts.danger,
+    okText:opts.okText}); }
+function mvPrompt(title,initial,onOk){
+  mvShowModal({title,isPrompt:true,initial,onOk,okText:mvT().save}); }
+try{
+  $('mvModalOk').onclick=()=>mvCloseModal(true);
+  $('mvModalCancel').onclick=()=>mvCloseModal(false);
+  $('mvModal').addEventListener('pointerdown',e=>{
+    if(e.target.id==='mvModal') mvCloseModal(false); });
+  $('mvModalInput').addEventListener('keydown',e=>{
+    e.stopPropagation();
+    if(e.key==='Enter') mvCloseModal(true);
+    else if(e.key==='Escape') mvCloseModal(false); });
+}catch(e){}
+function closeTopPanel(){
+  try{
+    if(mvModalOpen()){ mvCloseModal(false); return true; }
+    const vis=id=>{ const el=$(id);
+      return !!el&&el.style.display&&el.style.display!=='none'; };
+    if(vis('reportPanel')){ $('reportPanel').style.display='none';
+      reportTarget=null; reportCategory=null; return true; }
+    if(vis('profileCard')){ $('profileCard').style.display='none'; return true; }
+    if(vis('catchCard')){ $('catchCard').style.display='none'; return true; }
+    if(typeof mapOpen!=='undefined'&&mapOpen){ toggleBigmap(false); return true; }
+    if(typeof bagOpen!=='undefined'&&bagOpen){ toggleBackpack(false); return true; }
+    if(typeof fishMethodSpot!=='undefined'&&fishMethodSpot){
+      closeFishMethod(); return true; }
+    if(typeof craftOpen!=='undefined'&&craftOpen){ toggleCraft(false); return true; }
+    if(typeof Land!=='undefined'&&Land.buildOpen){ toggleBuild(false); return true; }
+    if(vis('npcDialog')){ closeNpcDialog(); return true; }
+    if(vis('wishDialog')){ closeWishDialog(); return true; }
+    if(typeof settingsOpen!=='undefined'&&settingsOpen){
+      toggleSettings(false); return true; }
+    if(typeof GM!=='undefined'&&GM.open){ toggleGm(false); return true; }
+    if(typeof Quest!=='undefined'&&Quest.open){
+      toggleQuestPanel(false); return true; }
+    if(typeof Land!=='undefined'&&Land.open){ toggleLand(false); return true; }
+    if(typeof Economy!=='undefined'&&Economy.open){
+      toggleEconomy(false); return true; }
+    if(typeof Social!=='undefined'&&Social.open){
+      toggleSocial(false); return true; }
+    if(vis('inviteBanner')){ $('inviteDecline').click(); return true; }
+    if(vis('announceBanner')){ $('announceBanner').style.display='none';
+      return true; }
+  }catch(e){}
+  return false;
+}
+function closeAllPanels(){
+  try{ if(mvModalOpen()) mvCloseModal(false); }catch(e){}
+  for(let i=0;i<16;i++){ if(!closeTopPanel()) break; }
+  try{ $('inviteBanner').style.display='none';
+    $('profileCard').style.display='none';
+    $('reportPanel').style.display='none';
+    $('catchCard').style.display='none'; }catch(e){}
+}
+addEventListener('keydown',e=>{
+  if(e.key!=='Escape') return;
+  try{ if(typeof keybindListening!=='undefined'&&keybindListening) return; }
+  catch(_){ return; }
+  const ae=document.activeElement;
+  const typing=ae&&(ae.tagName==='INPUT'||ae.tagName==='TEXTAREA'||
+    ae.tagName==='SELECT');
+  if(closeTopPanel()){ e.preventDefault(); e.stopPropagation();
+    if(typing) ae.blur(); }
+  else if(typing){ ae.blur(); e.preventDefault(); e.stopPropagation(); }
+},true);
+addEventListener('pointerdown',e=>{
+  try{
+    if(!started) return;
+    if(e.target.closest('#mvModal,#login,#hud,#touchUI,#minimapWrap,'+
+      '#langHud,#questTracker,#announceBanner,#inviteBanner,#kickedOverlay,'+
+      '#rotate,#craftBtn,#bigmap,#backpack,#social,#economy,#landPanel,'+
+      '#questPanel,#settingsPanel,#gm,#buildBar,#npcDialog,#wishDialog,'+
+      '#craftPanel,#fishMethodPanel,#profileCard,#reportPanel,#catchCard'))
+      return;
+    const vis=id=>{ const el=$(id);
+      return !!el&&el.style.display&&el.style.display!=='none'; };
+    if(vis('reportPanel')){ $('reportPanel').style.display='none';
+      reportTarget=null; reportCategory=null; return; }
+    if(vis('profileCard')){ $('profileCard').style.display='none'; return; }
+    if(vis('catchCard')){ $('catchCard').style.display='none'; return; }
+    if(typeof settingsOpen!=='undefined'&&settingsOpen) toggleSettings(false);
+    else if(typeof GM!=='undefined'&&GM.open) toggleGm(false);
+    else if(typeof Quest!=='undefined'&&Quest.open) toggleQuestPanel(false);
+    else if(typeof Land!=='undefined'&&Land.open) toggleLand(false);
+    else if(typeof Economy!=='undefined'&&Economy.open) toggleEconomy(false);
+    else if(typeof Social!=='undefined'&&Social.open) toggleSocial(false);
+  }catch(_){}
+},true);
+try{
+  const blockingIds=['mvModal','backpack','bigmap','profileCard',
+    'reportPanel','catchCard','inviteBanner'];
+  const syncBlocking=()=>{
+    const open=blockingIds.some(id=>{ const el=$(id);
+      return el&&el.style.display&&el.style.display!=='none'; });
+    document.body.classList.toggle('mv-blocking-open',open); };
+  const mo=new MutationObserver(syncBlocking);
+  for(const id of blockingIds){ const el=$(id);
+    if(el) mo.observe(el,{attributes:true,attributeFilter:['style']}); }
+  syncBlocking();
+}catch(e){}
 // 豆币余额一位小数显示（公交票 0.5）；交易行/收购价格保持整数
 const fmtCoins = v => (Math.round((Number(v)||0)*10)/10).toFixed(1);
 const roundCoins = v => Math.round((Number(v)||0)*10)/10;
@@ -6291,12 +6529,7 @@ addEventListener('keydown',e=>{
   if(act==='buildPlace'&&started&&Land.buildOpen) tryPlaceBuilding();
   if(act==='buildDemolish'&&started&&Land.buildOpen) tryDemolishBuilding();
   if(act==='view'&&started&&!e.repeat) toggleView();
-  if(e.code==='Escape'){ if(mapOpen) toggleBigmap(false); if(bagOpen) toggleBackpack(false);
-    if(craftOpen) toggleCraft(false); if(GM.open) toggleGm(false);
-    if(settingsOpen) toggleSettings(false);
-    if(Land.open) toggleLand(false); if(Land.buildOpen) toggleBuild(false);
-    if(Quest.open) toggleQuestPanel(false); if(Quest.dialogNpc) closeNpcDialog();
-    if(typeof Wish!=='undefined'&&Wish.dialogWish) closeWishDialog(); }
+  if(e.code==='Escape') closeTopPanel();
 });
 addEventListener('keyup',e=>{
   const act=actionForCode(e.code,typeof Land!=='undefined'&&Land.buildOpen);
@@ -7226,6 +7459,7 @@ function toggleBackpack(force){
 }
 $('bagBtn').onclick=()=>{ Sound.ui(); toggleBackpack(); };
 $('backpack').addEventListener('pointerdown',e=>{ if(e.target.id==='backpack') toggleBackpack(false); });
+try{ $('bagClose').onclick=()=>{ Sound.ui(); toggleBackpack(false); }; }catch(e){}
 function renderBackpack(){
   const el=$('bagList'); if(!el) return;
   const t=I18N[lang]; let html='';
@@ -7556,10 +7790,11 @@ function renderMarkerList(){
     if(wasTap){ // 轻点加标注
       const [x,z]=mapWorld(px,py);
       if(Math.abs(x)>1000||Math.abs(z)>1000) return;
-      const note=prompt(I18N[lang].markers,I18N[lang].markerDefault+' '+(markers.length+1));
-      if(note===null) return;
-      markers.push({x:Math.round(x),z:Math.round(z),note:note.trim()||I18N[lang].markerDefault,ts:Date.now()});
-      saveGame(); Sound.marker(); drawBigmap(); renderMarkerList();
+      mvPrompt(I18N[lang].markers,
+        I18N[lang].markerDefault+' '+(markers.length+1),note=>{
+        markers.push({x:Math.round(x),z:Math.round(z),
+          note:(note||'').trim()||I18N[lang].markerDefault,ts:Date.now()});
+        saveGame(); Sound.marker(); drawBigmap(); renderMarkerList(); });
     }
   };
   cv.addEventListener('pointerup',up);
@@ -7821,6 +8056,7 @@ function openProfileCard(from){ // 世界聊天点名字：资料卡（昵称/ID
   card.innerHTML='';
   const head=socialEl('h3',(from.name||'?')+(guest?' ('+t.guestTag+')':''));
   const close=actBtn('✕','alt',()=>{ card.style.display='none'; });
+  close.classList.add('mvClose'); close.setAttribute('aria-label',mvT().close);
   close.style.float='right'; close.style.margin='0';
   head.appendChild(close); card.appendChild(head);
   card.appendChild(socialEl('div','🪪 ID：'+(uid!==null&&uid!==undefined?'#'+uid:t.guestTag),'pline'));
@@ -7894,6 +8130,7 @@ function sendChat(){
 document.querySelectorAll('#social .tabs button[data-pane]').forEach(b=>
   b.onclick=()=>{ Sound.ui(); switchSocialPane(b.dataset.pane); renderSocial(); });
 $('socialClose').onclick=()=>toggleSocial(false);
+try{ $('socialTopClose').onclick=()=>{ Sound.ui(); toggleSocial(false); }; }catch(e){}
 $('socialBtn').onclick=()=>{ Sound.ui(); toggleSocial(); };
 document.querySelectorAll('#chanBar button').forEach(b=>
   b.onclick=()=>{ Social.channel=b.dataset.chan; renderSocial(); });
@@ -8130,6 +8367,9 @@ function renderRename(){
   const used=!!Social.account.renameUsed;
   $('renameInput').disabled=used; $('renameBtn').disabled=used;
   $('renameHint').textContent=used?t.renameUsed:t.renameFree;
+  const rc=$('renameCancel');
+  if(rc){ rc.textContent=mvT().cancel; rc.disabled=false; }
+  const st=$('socialTopClose'); if(st) st.title=mvT().close;
 }
 $('renameBtn').onclick=()=>{
   const t=I18N[lang];
@@ -8139,7 +8379,11 @@ $('renameBtn').onclick=()=>{
   Net.send({type:'rename',displayName:name});
 };
 $('renameInput').addEventListener('keydown',e=>{
-  if(e.key==='Enter') $('renameBtn').click(); e.stopPropagation(); });
+  if(e.key==='Enter') $('renameBtn').click();
+  if(e.key!=='Escape') e.stopPropagation(); });
+try{ $('renameCancel').onclick=()=>{
+  $('renameInput').value=''; $('renameInput').blur();
+  Sound.ui(); toggleSocial(false); }; }catch(e){}
 
 /* ============ GM 后台（仅 isGM 显示入口与面板）+ 公告/被踢 ============ */
 const GM={open:false,online:[],reports:[],plots:[],targetUsername:'',targetPlayerId:null};
@@ -8243,9 +8487,9 @@ $('gmResetPasswordBtn').onclick=()=>{ // GM 重置密码（选在线/账号用�
   const newPassword=$('gmNewPassword').value;
   if(newPassword.length<6||newPassword.length>64){
     toast(ft('acc_bad_password_format')); return; }
-  if(!confirm(ft('gmResetPasswordConfirm').replace('{name}',u))) return;
-  Net.send({type:'gm_reset_password',username:u,newPassword});
-  $('gmNewPassword').value=''; };
+  mvConfirm(ft('gmResetPasswordConfirm').replace('{name}',u),()=>{
+    Net.send({type:'gm_reset_password',username:u,newPassword});
+    $('gmNewPassword').value=''; },{danger:true}); };
 $('gmWeatherBtn').onclick=()=>{
   Net.send({type:'gm_set_weather',weather:$('gmWeatherSel').value}); };
 $('gmTimeBtn').onclick=()=>{
@@ -8910,7 +9154,8 @@ function renderLand(){
       t.plotRenew.replace('{n}',Land.rentCoins).replace('{d}',Land.rentDays),'',
       ()=>landAction('plot_renew',plot),!near||guestOnline));
     row.appendChild(landActBtn(t.plotRelease,'danger',
-      ()=>{ if(confirm(ft('releaseConfirm'))) landAction('plot_release',plot); },
+      ()=>mvConfirm(ft('releaseConfirm'),
+        ()=>landAction('plot_release',plot),{danger:true}),
       !near||guestOnline));
   }
   if(canBuildPlot(plot)||isMyPlot(plot))
@@ -8978,9 +9223,9 @@ function renderHouseBox(detail,plot,near,guestOnline){
     ctl.appendChild(landActBtn(ft('housePlace'),'',
       ()=>placeHouseModel(model,plot,parseInt(sel.value,10)|0),!canPlace));
     ctl.appendChild(landActBtn(ft('houseDismantle'),'danger',()=>{
-      if(confirm(ft('houseDismantleConfirm')
-          .replace('{name}',houseModelName(model))))
-        dismantleHouseModel(model);
+      mvConfirm(ft('houseDismantleConfirm')
+          .replace('{name}',houseModelName(model)),
+        ()=>dismantleHouseModel(model),{danger:true});
     },guestOnline));
     row.appendChild(ctl);
     box.appendChild(row);
@@ -11030,18 +11275,21 @@ function updateResetVisibility(){
 updateResetVisibility();
 $('resetSave').onclick=e=>{ e.preventDefault();
   if(resolveServerUrl(location.search)) return; // 联机模式不允许重置
-  if(confirm(I18N[lang].resetConfirm1)&&confirm(I18N[lang].resetConfirm2)){
-    localStorage.removeItem(SAVE_KEY); location.reload(); } };
+  mvConfirm(I18N[lang].resetConfirm1,()=>
+    mvConfirm(I18N[lang].resetConfirm2,()=>{
+      localStorage.removeItem(SAVE_KEY); location.reload(); },
+      {danger:true}),{danger:true}); };
 document.getElementById('partTown').onclick=()=>{location.href='/town/';}; // 镇登录页确认身份后再进
 $('teleportBtn').onclick=()=>{ // 跨区传送：确认→保存位置/账号→跳镇登录确认页（同 token，不自动游客）
   const tp=TP_I18N[lang]||TP_I18N['zh-CN'];
-  if(!confirm(tp.confirm)) return;
+  mvConfirm(tp.confirm,()=>{
   try{ saveGame(); }catch(e){}
   try{ saveAccountToken(); }catch(e){}
   try{ if(Net.connected) Net.send({type:'move',x:Math.round(P.x*100)/100,z:Math.round(P.z*100)/100,
     heading:Math.round(P.heading*1000)/1000,bikeId:P.riding?B.id:null,busId:P.busId}); }catch(e){}
   try{ localStorage.setItem('maodou-last-zone','town'); }catch(e){}
   location.href='/town/';
+  });
 };
 refreshLoginConfirm();
 try{ const le=sessionStorage.getItem('maodou-login-error');
@@ -11088,6 +11336,7 @@ function start(skipConnect){
   playerName=(Social.account&&Social.account.displayName)||
     $('nick').value.trim()||I18N[lang].guest;
   renderMyId(); refreshSelfNameplate(); updateGmVisibility();
+  closeAllPanels();
   $('login').style.display='none';
   document.body.classList.add('started');
   Sound.ensure(); Sound.ui();
