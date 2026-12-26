@@ -1138,6 +1138,40 @@
   #layoutBar #layoutCancel{background:rgba(255,248,231,.16);
     border:1px solid rgba(255,248,231,.5)}
   #layoutEditBtn:disabled{opacity:.4;cursor:default}
+
+  /* ============================================================
+     宅基地面板矮屏修复（2026-12-26.4）：安卓横屏实拍——面板
+     整体滚动+详情嵌套滚动，底部「租地」确认按钮被挤出屏幕。
+     改为：面板本身不滚，地块列表内部滚，规则文案限高可滚，
+     详情/操作按钮区固定在面板底部永远可见；改名/房屋模型包
+     收进限高滚动的 .landExtra，不再顶走确认按钮。
+     ============================================================ */
+  #landPanel{overflow:hidden;
+    max-height:calc(100dvh - 16px - var(--mv-safe-t) - var(--mv-safe-b))}
+  #landPanel>h3{flex:0 0 auto}
+  #landRule{flex:0 1 auto;overflow-y:auto;max-height:20dvh;
+    overscroll-behavior:contain}
+  #landList{flex:1 1 auto;min-height:44px;overflow-y:auto;
+    overscroll-behavior:contain}
+  #landDetail{flex:0 0 auto;max-height:none;overflow:visible}
+  #landDetail .row2 .act{flex:1 1 150px;min-height:52px;
+    font-size:16px;font-weight:800}
+  #landDetail .landExtra{max-height:16dvh;overflow-y:auto;
+    overscroll-behavior:contain;margin-top:4px}
+  @media (max-height:500px){
+    #landPanel{top:calc(8px + var(--mv-safe-t));
+      bottom:calc(8px + var(--mv-safe-b));
+      width:min(520px,56vw);max-height:none;padding:12px 14px}
+    #landPanel h3{font-size:15px;margin-bottom:4px}
+    #landRule{max-height:52px;font-size:11.5px;line-height:1.45}
+    #landList .plotRow{min-height:40px;padding:6px 10px}
+    #landDetail{font-size:13px;line-height:1.5;padding-top:7px;margin-top:6px}
+    #landDetail .row2 .act{min-height:48px}
+    #landDetail .landExtra{max-height:12dvh}
+  }
+  @media (max-width:820px){
+    #landRule{max-height:14dvh}
+  }
 </style>
 <script type="importmap">
 {"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js"}}
@@ -2234,7 +2268,7 @@ for(const k of Object.keys(FISH_METHOD_I18N))
   Object.assign(FISH_I18N[k]||(FISH_I18N[k]={}),FISH_METHOD_I18N[k]);
 function fishT(key){ const d=FISH_I18N[lang]||FISH_I18N['zh-CN'];
   return d[key]||FISH_I18N['zh-CN'][key]||key; }
-const BUILD_VERSION='2026-12-26.3'; // 版本标识：登录页/HUD 显示，排查缓存旧版
+const BUILD_VERSION='2026-12-26.4'; // 版本标识：登录页/HUD 显示，排查缓存旧版
 const DEFAULT_SERVER='wss://1-94-255-126.sslip.io';
 // 默认联机：无 ?server= 也连默认服务器（旧版无参数=单机，互相看不见的根因）；
 // ?server= 覆盖，?solo=1 才单机
@@ -9556,6 +9590,7 @@ function renderLand(){
     row.appendChild(landActBtn('🔨 '+t.buildOpen,'alt',
       ()=>{ toggleLand(false); toggleBuild(true); }));
   detail.appendChild(row);
+  const extra=document.createElement('div'); extra.className='landExtra';
   if(isMyPlot(plot)&&!guestOnline){ // 自己地块改名
     const rrow=document.createElement('div'); rrow.className='row2';
     const input=document.createElement('input');
@@ -9576,9 +9611,10 @@ function renderLand(){
         refreshPlotVisual(plot); renderLand(); saveGame();
       }
     },!near));
-    detail.appendChild(rrow);
+    extra.appendChild(rrow);
   }
-  renderHouseBox(detail,plot,near,guestOnline);
+  renderHouseBox(extra,plot,near,guestOnline);
+  detail.appendChild(extra);
 }
 function renderHouseBox(detail,plot,near,guestOnline){
   const t=I18N[lang];
