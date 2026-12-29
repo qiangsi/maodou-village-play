@@ -20,6 +20,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 
 const WS_GUID = '258EAFA5-E914-47DA-95CA-C5AB0DC85B11';
 const SERVER_VERSION = '2026-12-25.8'; // 与游戏 BUILD_VERSION 对齐（GM 总览展示）
+const UID_SCHEME = 2; // uid 方案标记：2=从 0001 起（旧方案 10001 起，无标记数据启动时一次性重编号）
 const BOUND = 990;                 // 核心区坐标钳制（米）；扩图时放宽并同步资源清单坐标校验
 /* ---- 扩图分片（2026-12-24）：500m chunk + AOI 兴趣区域 ----
    chunk 网格以出生点为中心 chunk 中心：(0,0) 覆盖 [-250,250)^2。
@@ -68,7 +69,7 @@ const MINE_RANGE = 6;
 const MINE_COOLDOWN_MS = 350;
 const ORE_RESPAWN_MS = 90000;
 const ORE_HP = { stone: 3, iron: 4, copper: 4 };   // 敲击次数
-/* 钓鱼图鉴：14 种北方淡水鱼（与客户端 FISH_SPECIES 一致）。
+/* 钓鱼图鉴：18 种北方淡水鱼虾蟹（与客户端 FISH_SPECIES 一致）。
    weight=抽取权重；kg/cm=重量(千克)/长度(厘米)随机范围；
    price=收购价（SELL_PRICES 同步）；传说鱼极低概率+全服公告。 */
 export const FISH_SPECIES = [
@@ -79,10 +80,14 @@ export const FISH_SPECIES = [
   { id:'whitebait',  rarity:'common',    weight:10,   price:3,   kg:[0.01,0.08], cm:[6,14] },
   { id:'gudgeon',    rarity:'common',    weight:8,    price:3,   kg:[0.01,0.06], cm:[5,11] },
   { id:'loach',      rarity:'common',    weight:7,    price:4,   kg:[0.02,0.15], cm:[8,20] },
+  { id:'shrimp',     rarity:'common',    weight:9,    price:6,   kg:[0.01,0.06], cm:[4,9] },
   { id:'catfish',    rarity:'uncommon',  weight:7,    price:12,  kg:[0.30,5.00], cm:[25,80] },
   { id:'bream',      rarity:'uncommon',  weight:6,    price:10,  kg:[0.20,2.00], cm:[18,45] },
   { id:'perch',      rarity:'uncommon',  weight:5,    price:16,  kg:[0.15,1.50], cm:[15,40] },
+  { id:'crab',       rarity:'uncommon',  weight:4,    price:18,  kg:[0.05,0.35], cm:[6,14] },
+  { id:'eel',        rarity:'uncommon',  weight:3.5,  price:22,  kg:[0.10,0.80], cm:[25,60] },
   { id:'yellowhead', rarity:'rare',      weight:3,    price:20,  kg:[0.10,0.80], cm:[15,35] },
+  { id:'river_crab', rarity:'rare',      weight:2.2,  price:35,  kg:[0.08,0.40], cm:[6,15] },
   { id:'mandarin',   rarity:'rare',      weight:1.6,  price:40,  kg:[0.30,2.50], cm:[20,50] },
   { id:'snakehead',  rarity:'rare',      weight:1.2,  price:30,  kg:[0.40,4.00], cm:[25,70] },
   { id:'turtle',     rarity:'legendary', weight:0.15, price:120, kg:[0.50,5.00], cm:[15,40] },
@@ -128,16 +133,19 @@ export const FISH_METHODS = {
 /* 各法鱼种权重倍率（乘基础 weight）：路亚专攻掠食鱼、长钓偏大鱼、
    撒网小鱼群且传说不上网、台钓均衡。未列=1。 */
 export const FISH_METHOD_WEIGHTS = {
-  platform: {},
+  platform: { shrimp:0.8, crab:0.7, river_crab:0.5, eel:0.6 },
   lure: { perch:6, snakehead:6, mandarin:5, catfish:3, yellowhead:1.5,
     bream:0.5, crucian:0.05, carp:0.05, grass:0.05, silver:0.05,
-    whitebait:0.05, gudgeon:0.05, loach:0.05, turtle:0.02 },
+    whitebait:0.05, gudgeon:0.05, loach:0.05, turtle:0.02,
+    shrimp:0.02, crab:0.02, river_crab:0.02, eel:0.3 },
   long: { carp:2.2, grass:2.4, silver:2.0, catfish:1.8, turtle:2.5,
     mandarin:1.5, snakehead:1.5, bream:1.2, crucian:0.7, yellowhead:0.8,
-    perch:0.6, whitebait:0.2, gudgeon:0.2, loach:0.2 },
+    perch:0.6, whitebait:0.2, gudgeon:0.2, loach:1.2,
+    eel:3, river_crab:1.5, crab:0.8, shrimp:0.1 },
   net: { whitebait:5, gudgeon:5, loach:4, crucian:3, bream:1, silver:0.8,
     grass:0.3, carp:0.3, catfish:0.05, yellowhead:0.05, perch:0.05,
-    mandarin:0.05, snakehead:0.05, turtle:0 },
+    mandarin:0.05, snakehead:0.05, turtle:0,
+    shrimp:6, crab:3, river_crab:1.2, eel:0.8 },
 };
 export const NET_COOLDOWN_MS = 20000;   // 撒网冷却（防刷小鱼）
 export const LURE_BEATS = 5;            // 路亚节奏拍数，命中 3 拍咬钩
@@ -773,7 +781,8 @@ export function createWorld() {
     tradeRequests: new Map(), // usernameLower -> {tradeId,from,exp}（内存）
     nextListingSeq: 1,
     nextTradeSeq: 1,
-    nextUid: 10001,       // 数字用户ID分配器（持久化，老账号迁移补发）
+    nextUid: 1,           // 数字用户ID分配器（持久化，从 0001 起）
+    uidScheme: UID_SCHEME, // uid 方案标记（持久化，见 loadData 一次性迁移）
     plots: new Map(),     // plotId -> 租约 {ownerLower,ownerName,uid,name,rentedAt,expiresAt,buildings[]}（持久化）
     nextBuildingSeq: 1,
     nextHouseSeq: 1,      // 房屋打包模型 id 分配器（持久化）
@@ -879,7 +888,7 @@ export function createGameServer({ log = console.log, busSpeed = 13, busDwellMs 
   }
   function freshWishState() { return { active: {}, done: {}, title: null }; }
   /* 钓鱼图鉴：账号 a.fishDex={entries:{sp:{count,bestKg,bestCm,firstAt,lastAt}},
-     title:'fishking'|null,completedAt}；集齐 14 种得称号「浍河渔王」。
+     title:'fishking'|null,completedAt}；集齐 18 种得称号「浍河渔王」。
      访客图鉴只存客户端本地，服务端结果带 entry 供其更新。 */
   function freshFishDex() { return { entries: {}, title: null, completedAt: null }; }
   function ensureFishDex(a) {
@@ -990,6 +999,9 @@ export function createGameServer({ log = console.log, busSpeed = 13, busDwellMs 
           a.inventory = { wood: 0, fish: {}, ores: {}, tools: {} }; migrated = true;
         }
         if (!a.inventory.fish || typeof a.inventory.fish !== 'object') a.inventory.fish = {};
+        { const fish = sanitizeCounts(a.inventory.fish, FISH_SPECIES.map(f => f.id));
+          if (JSON.stringify(a.inventory.fish) !== JSON.stringify(fish)) {
+            a.inventory.fish = fish; migrated = true; } } // 新物种补 0 键
         if (!a.inventory.ores || typeof a.inventory.ores !== 'object') a.inventory.ores = {};
         if (typeof a.renameUsed !== 'boolean') { a.renameUsed = false; migrated = true; } // 体验包：老账号补一次免费改名
         if (!a.quests || typeof a.quests !== 'object') { // 六期：老账号补任务状态并自动接主线第一环
@@ -1021,23 +1033,44 @@ export function createGameServer({ log = console.log, busSpeed = 13, busDwellMs 
           a.inventory.gear = gear; migrated = true;
         }
       }
-      let maxUid = 10000;
-      const seenUid = new Set(), missingUid = [];
-      for (const a of world.accounts.values()) {
-        if (Number.isInteger(a.uid) && a.uid >= 10001 && !seenUid.has(a.uid)) {
-          seenUid.add(a.uid); if (a.uid > maxUid) maxUid = a.uid;
-        } else missingUid.push(a);
-      }
-      let nextUid = Number.isInteger(d.nextUid) && d.nextUid > 10000 ? d.nextUid : 10001;
-      nextUid = Math.max(nextUid, maxUid + 1);
-      missingUid.sort((a, b) => {
+      // uid 迁移（一次性）：无 uidScheme 标记=旧方案（10001 起），按 createdAt
+      // （无则用户名）给现有账号重编号 1,2,3...；好友/队伍/地块/交易按
+      // usernameLower 关联、account.id 独立，改 uid 不丢关系。已有标记时
+      // 只补缺失/重复 uid（从 nextUid 起，>=1），不重排已有号码。
+      const byCreated = (a, b) => {
         const ca = finite(a.createdAt) ? a.createdAt : Infinity;
         const cb = finite(b.createdAt) ? b.createdAt : Infinity;
         return ca - cb ||
           String(a.username || '').toLowerCase().localeCompare(String(b.username || '').toLowerCase());
-      });
-      for (const a of missingUid) { a.uid = nextUid++; migrated = true; }
-      world.nextUid = nextUid;
+      };
+      if (d.uidScheme !== UID_SCHEME) {
+        const ordered = [...world.accounts.values()].sort(byCreated);
+        ordered.forEach((a, i) => { a.uid = i + 1; });
+        world.nextUid = ordered.length + 1;
+        world.uidScheme = UID_SCHEME;
+        migrated = true;
+        log(`[maodou] uid 迁移：${ordered.length} 个账号重编号为 0001 起（旧号搜索兼容）`);
+      } else {
+        world.uidScheme = UID_SCHEME;
+        let maxUid = 0;
+        const seenUid = new Set(), missingUid = [];
+        for (const a of world.accounts.values()) {
+          if (Number.isInteger(a.uid) && a.uid >= 1 && !seenUid.has(a.uid)) {
+            seenUid.add(a.uid); if (a.uid > maxUid) maxUid = a.uid;
+          } else missingUid.push(a);
+        }
+        let nextUid = Number.isInteger(d.nextUid) && d.nextUid >= 1 ? d.nextUid : 1;
+        nextUid = Math.max(nextUid, maxUid + 1);
+        missingUid.sort(byCreated);
+        for (const a of missingUid) { a.uid = nextUid++; migrated = true; }
+        world.nextUid = nextUid;
+      }
+      // 地块 lease.uid 是展示副本，同步到账号当前 uid（主人账号不存在则清掉）
+      for (const lease of world.plots.values()) {
+        const owner = world.accounts.get(lease.ownerLower);
+        const uid = owner ? owner.uid : null;
+        if (lease.uid !== uid) { lease.uid = uid; migrated = true; }
+      }
       if (migrated) saveDataNow();
       log(`[maodou] 已载入账号数据 ${world.accounts.size} 个账号（${dataFile}）`);
     } catch (e) {
@@ -1053,6 +1086,7 @@ export function createGameServer({ log = console.log, busSpeed = 13, busDwellMs 
         listings: Object.fromEntries(world.listings),
         economyLog: world.economyLog.slice(-500),
         nextUid: world.nextUid,
+        uidScheme: world.uidScheme,
         plots: Object.fromEntries(world.plots),
         nextBuildingSeq: world.nextBuildingSeq,
         nextHouseSeq: world.nextHouseSeq,
@@ -2039,12 +2073,14 @@ export function createGameServer({ log = console.log, busSpeed = 13, busDwellMs 
     const me = player.usernameLower;
     if (msg.type === 'friend_search') {
       const q = String(msg.query ?? '').trim().toLowerCase().slice(0, 32);
-      const idMatch = /^#?(\d+)$/.exec(q); // 支持数字ID或 #10001 搜索
+      const idMatch = /^#?(\d+)$/.exec(q); // 支持数字ID或 #0001 搜索
       const uidQuery = idMatch ? parseInt(idMatch[1], 10) : null;
       const results = [];
       if (q) for (const [un, acc] of world.accounts) {
         if (un === me) continue;
-        if ((uidQuery !== null && acc.uid === uidQuery) ||
+        // 旧号兼容：查 10001 也匹配迁移后的新 uid 1
+        if ((uidQuery !== null && (acc.uid === uidQuery ||
+              (uidQuery >= 10001 && acc.uid === uidQuery - 10000))) ||
             un.includes(q) || acc.displayName.toLowerCase().includes(q))
           results.push({ username: acc.username, uid: acc.uid ?? null,
             displayName: acc.displayName,
@@ -3546,7 +3582,7 @@ export function createGameServer({ log = console.log, busSpeed = 13, busDwellMs 
       const target = world.accounts.get(toUn);
       if (!target) return result('set_uid', false, 'no_such_user');
       const newUid = msg.newUid;
-      if (!Number.isInteger(newUid) || newUid < 10001 || newUid > 999999)
+      if (!Number.isInteger(newUid) || newUid < 1 || newUid > 999999)
         return result('set_uid', false, 'bad_uid');
       for (const other of world.accounts.values())
         if (other !== target && other.uid === newUid)

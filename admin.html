@@ -201,12 +201,14 @@ document.getElementById('ver').textContent = ADMIN_VERSION;
 const $ = id => document.getElementById(id);
 const esc = v => String(v ?? '').replace(/[&<>"']/g,
   c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const fmtUid = uid => '#' + String(uid).padStart(4, '0'); // #0001 四位补零，超过 9999 原样
 const fmtT = ts => ts ? new Date(ts).toLocaleString('zh-CN',
   {month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit'}) : '—';
 const ITEMS = { wood:'木头', stone:'石头', iron:'铁矿', copper:'铜矿',
   crucian:'鲫鱼', carp:'鲤鱼', grass:'草鱼', silver:'鲢鱼', whitebait:'白条',
-  gudgeon:'麦穗鱼', loach:'泥鳅', catfish:'鲶鱼', bream:'鳊鱼', perch:'鲈鱼',
-  yellowhead:'黄颡鱼', mandarin:'鳜鱼', snakehead:'黑鱼', turtle:'甲鱼',
+  gudgeon:'麦穗鱼', loach:'泥鳅', shrimp:'河虾', catfish:'鲶鱼', bream:'鳊鱼', perch:'鲈鱼',
+  crab:'螃蟹', eel:'黄鳝', yellowhead:'黄颡鱼', river_crab:'河蟹',
+  mandarin:'鳜鱼', snakehead:'黑鱼', turtle:'甲鱼',
   stone_axe:'石斧', stone_pick:'石镐',
   platform_rod:'简易台钓竿', platform_rod_fine:'精良台钓竿',
   lure_rod:'简易路亚竿', lure_rod_fine:'精良路亚竿',
@@ -225,7 +227,7 @@ const REASONS = { bad_credentials:'用户名或密码错误', bad_username:'用�
   plot_free:'地块未出租', no_such_report:'举报不存在', empty:'内容为空',
   unknown_weather:'未知天气', bad_time:'时间不对',
   uid_taken:'该 ID 已被其他账号占用',
-  bad_uid:'ID 不合法（须为 10001–999999 的整数）',
+  bad_uid:'ID 不合法（须为 1–999999 的整数）',
   bad_password_format:'密码格式不对（须为 6–64 位）' };
 const reasonText = r => REASONS[r] || r || '失败';
 
@@ -334,8 +336,8 @@ function onMsg(m) {
   }
   if (m.type === 'gm_result') {
     if (m.ok && m.action === 'set_uid')
-      toast('✅ 已将 ' + (m.username || '') + ' 的 ID 改为 #' +
-        (m.uid ?? ''));
+      toast('✅ 已将 ' + (m.username || '') + ' 的 ID 改为 ' +
+        (m.uid === null || m.uid === undefined ? '' : fmtUid(m.uid)));
     else if (m.ok && m.action === 'reset_password')
       toast('✅ 已重置 ' + (m.username || '') +
         ' 的密码，旧登录令牌已全部失效');
@@ -406,7 +408,7 @@ function renderOnline() {
     matchQ(q, [p.uid, p.name, p.username]));
   $('onlineCount').textContent = '（' + state.online.length + ' 人）';
   $('tbOnline').innerHTML = rows.map(p => '<tr><td>' +
-    (p.uid ? '#' + p.uid : '<span class="tag grey">访客</span>') +
+    (p.uid ? fmtUid(p.uid) : '<span class="tag grey">访客</span>') +
     '</td><td>' + esc(p.name) + '</td><td>' + esc(p.username || '—') +
     '</td><td>(' + p.x + ', ' + p.z + ')</td><td>' +
     (p.coins === null ? '—' : p.coins) +
@@ -438,7 +440,7 @@ function renderAccounts() {
           .filter(Boolean).join('<br>')
       : '<span class="mut">未绑定</span>';
     const hm = houseModelCount(a);
-    return '<tr><td>#' + (a.uid ?? '—') + '</td><td>' + esc(a.displayName) +
+    return '<tr><td>' + (a.uid === null || a.uid === undefined ? '—' : fmtUid(a.uid)) + '</td><td>' + esc(a.displayName) +
       (a.isGM ? ' <span class="tag blue">GM</span>' : '') +
       '</td><td>' + u + '</td><td>' + contact + '</td><td>' +
       (hm === null ? '<span class="mut">—</span>' : hm + ' 个') +
@@ -589,26 +591,26 @@ document.addEventListener('click', e => {
   else if (act === 'setuid') {
     const curUid = b.dataset.uid || '';
     openModal('改 ID · ' + u,
-      '<p class="mut">当前 ID：' + (curUid ? '#' + esc(curUid) : '—') +
+      '<p class="mut">当前 ID：' + (curUid ? esc(fmtUid(curUid)) : '—') +
       '。好友、队伍等关系按用户名引用，改 ID 不受影响。</p>' +
-      '<label>新 ID（10001–999999 的整数，不能与他人重复）</label>' +
-      '<input id="fNewUid" type="number" inputmode="numeric" min="10001" ' +
-      'max="999999" step="1" placeholder="例如 10088">' +
+      '<label>新 ID（1–999999 的整数，不能与他人重复）</label>' +
+      '<input id="fNewUid" type="number" inputmode="numeric" min="1" ' +
+      'max="999999" step="1" placeholder="例如 88">' +
       '<div class="err" id="mErr"></div>',
       () => {
         const raw = $('fNewUid').value.trim();
         const fail = msg => { $('mErr').textContent = msg; return 'keep'; };
         if (!/^\d+$/.test(raw))
-          return fail('新 ID 须为 10001–999999 的整数');
+          return fail('新 ID 须为 1–999999 的整数');
         const newUid = Number(raw);
-        if (!Number.isInteger(newUid) || newUid < 10001 || newUid > 999999)
-          return fail('新 ID 须为 10001–999999 的整数');
+        if (!Number.isInteger(newUid) || newUid < 1 || newUid > 999999)
+          return fail('新 ID 须为 1–999999 的整数');
         if (String(newUid) === String(curUid))
           return fail('新 ID 与当前 ID 相同，无需修改');
         // 二次确认
         openModal('确认改 ID',
           '<p>把账号「' + esc(u) + '」的 ID 从 ' +
-          (curUid ? '#' + esc(curUid) : '—') + ' 改为 <b>#' + newUid +
+          (curUid ? esc(fmtUid(curUid)) : '—') + ' 改为 <b>' + fmtUid(newUid) +
           '</b>？</p>' +
           '<p class="mut">好友、队伍按用户名引用，不受影响；' +
           '若新 ID 已被占用，服务端会拒绝并保持原 ID。</p>',
