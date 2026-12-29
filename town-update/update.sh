@@ -1,13 +1,13 @@
 #!/usr/bin/env bash
-# 毛豆镇更新（town-2026-12-29.1）：换 index.html（毛豆镇品牌加载页）+ index.pck(+gz)，wasm/js 不动
+# 毛豆镇更新（town-2026-12-29.2）：换 index.html（毛豆镇品牌加载页）+ index.pck(+gz)，wasm/js 不动
 # pck 以分片推送（整包 b64 约 6.1MB 经 GitHub MCP 推会 413）：逐片下载拼接后校验。
 # 缓存头在 Caddy 配置里（html/pck no-cache、wasm immutable），本脚本不改配置
 set -euo pipefail
 DEST="/opt/maodou-village/www/town"
 BASE="https://cdn.jsdelivr.net/gh/qiangsi/maodou-village-play@main/town-update"
-EXPECTED_SIZE=7475196
-EXPECTED_SHA256=757b0f2263f8e0d51eb26d4f86c8ab5b68da6b709b386c835ce460ad56d63391
-HTML_SHA256=2890e58233a2a345dcbea80d726d6d1f49fffb5a70f3f820222f60d93b3538d1
+EXPECTED_SIZE=7477612
+EXPECTED_SHA256=9f3c5270ad1bcbb8dcd2fc71886dc5a0335f6e65076982d8677d3ff8dcdd2d5a
+HTML_SHA256=578203b1e74cbe193fbccd593a6f68d6d722e6e3b4f6149d996c57f79c0e0174
 PARTS="index.pck.b64.part-aa index.pck.b64.part-ab index.pck.b64.part-ac index.pck.b64.part-ad"
 TMP="$(mktemp)"; TMPH="$(mktemp)"; TMPB="$(mktemp)"
 trap 'rm -f "$TMP" "$TMPH" "$TMPB"' EXIT
@@ -34,4 +34,4 @@ for p in town/index.html town/index.pck town/index.wasm; do
   echo "$p $(curl -s -o /dev/null -w '%{http_code}' "http://127.0.0.1/$p")"
 done
 curl -s -I "http://127.0.0.1/town/index.html" | grep -i "cache-control" || true
-echo "Done http://1.94.255.126/town/ (town-2026-12-29.1)"
+echo "Done http://1.94.255.126/town/ (town-2026-12-29.2)"
