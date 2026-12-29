@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# 毛豆镇更新（town-2026-12-29.5）：换 index.html（毛豆镇品牌加载页）+ index.pck(+gz)，wasm/js 不动
+# 毛豆镇更新（town-2026-12-29.6）：换 index.html（毛豆镇品牌加载页）+ index.pck(+gz)，wasm/js 不动
 # pck 以分片推送（整包 b64 约 6.1MB 经 GitHub MCP 推会 413）：逐片下载拼接后校验。
 # 缓存头在 Caddy 配置里（html/pck no-cache、wasm immutable），本脚本不改配置
 set -euo pipefail
@@ -34,4 +34,4 @@ for p in town/index.html town/index.pck town/index.wasm; do
   echo "$p $(curl -s -o /dev/null -w '%{http_code}' "http://127.0.0.1/$p")"
 done
 curl -s -I "http://127.0.0.1/town/index.html" | grep -i "cache-control" || true
-echo "Done http://1.94.255.126/town/ (town-2026-12-29.5)"
+echo "Done http://1.94.255.126/town/ (town-2026-12-29.6)"
