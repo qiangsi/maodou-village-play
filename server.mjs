@@ -19,7 +19,7 @@ import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
 const WS_GUID = '258EAFA5-E914-47DA-95CA-C5AB0DC85B11';
-const SERVER_VERSION = '2026-12-25.8'; // 与游戏 BUILD_VERSION 对齐（GM 总览展示）
+const SERVER_VERSION = '2026-12-30.1'; // 与游戏 BUILD_VERSION 对齐（GM 总览展示）
 const UID_SCHEME = 2; // uid 方案标记：2=从 0001 起（旧方案 10001 起，无标记数据启动时一次性重编号）
 const BOUND = 990;                 // 核心区坐标钳制（米）；扩图时放宽并同步资源清单坐标校验
 /* ---- 扩图分片（2026-12-24）：500m chunk + AOI 兴趣区域 ----
@@ -229,14 +229,44 @@ const sanitizeCounts = (obj, keys) => {
 /* ================= 四期经济：豆币/收购站/玩家交易/交易行 =================
    合规红线：豆币是游戏内货币，只在游戏内循环，不与人民币兑换、不提现、
    不开放真实货币购买。所有扣加服务端权威记账并持久化，客户端只发请求。 */
+/* ================= 种田系统（2026-12-30，村镇共享协议） =================
+   作物 wheat/corn/cabbage/maodou；种子 seed_<crop>、产物 <crop>、肥料 fertilizer。
+   种子/肥料收购站只卖不回收（shop_sell 对其报 unknown_item，界面明示）；
+   产物进 SELL_PRICES 可出售；全部农物品进 TRADE_ITEM_IDS 可交易行/面对面交易。
+   田格：每地块 4x4=16 格，idx 0..15，col=idx%4,row=floor(idx/4)，
+   格中心 x=plot.x-4.5+col*3, z=plot.z-1.5+row*3（田区 12x12 居中偏南，
+   格 2.6x2.6 留垄沟；村/镇两端必须同公式）。 */
+export const FARM_CROPS = {
+  cabbage: { seed:'seed_cabbage', product:'cabbage', seedPrice:4, sellPrice:9,  growMs:5*60*1000 },
+  maodou:  { seed:'seed_maodou',  product:'maodou',  seedPrice:6, sellPrice:14, growMs:8*60*1000 },
+  wheat:   { seed:'seed_wheat',   product:'wheat',   seedPrice:5, sellPrice:11, growMs:12*60*1000 },
+  corn:    { seed:'seed_corn',    product:'corn',    seedPrice:7, sellPrice:16, growMs:18*60*1000 },
+};
+export const FARM_CROP_IDS = Object.keys(FARM_CROPS);
+export const FARM_BUY_PRICES = { // 收购站买入价（种子+肥料）
+  ...Object.fromEntries(FARM_CROP_IDS.map(c=>[FARM_CROPS[c].seed, FARM_CROPS[c].seedPrice])),
+  fertilizer: 5 };
+export const FARM_ITEM_IDS = [...FARM_CROP_IDS.map(c=>FARM_CROPS[c].seed),
+  ...FARM_CROP_IDS.map(c=>FARM_CROPS[c].product), 'fertilizer'];
+export const FARM_CELLS_PER_PLOT = 16;
+export const FARM_CELL_SIZE = 2.6;
+export const FARM_WATER_MS = 3*60*1000; // 浇一次保湿 3 分钟（雨天自动延长）
+export function farmCellCenter(plot, idx) {
+  const col = idx % 4, row = Math.floor(idx / 4);
+  return { x: plot.x - 4.5 + col * 3, z: plot.z - 1.5 + row * 3, col, row };
+}
+export function farmStage(progress) {
+  return progress >= 1 ? 3 : progress >= 0.6 ? 2 : progress >= 0.25 ? 1 : 0;
+}
 const COIN_START = 100;              // 新账号初始赠送豆币（老账号迁移补发一次）
 const COIN_MAX = 10000000;           // 豆币余额上限，防溢出
 const ITEM_MAX = 100000;             // 单种物资上限
 const SHOP = { x: -8, z: -6, range: 12 }; // 村里收购站（乔村出生点旁）
 const SELL_PRICES = { wood: 3, stone: 2, iron: 8, copper: 10,
-  ...Object.fromEntries(FISH_SPECIES.map(f => [f.id, f.price])) };
+  ...Object.fromEntries(FISH_SPECIES.map(f => [f.id, f.price])),
+  ...Object.fromEntries(FARM_CROP_IDS.map(c => [FARM_CROPS[c].product, FARM_CROPS[c].sellPrice])) };
 const ITEM_IDS = Object.keys(SELL_PRICES); // 收购站只收这些（渔具不收）
-const TRADE_ITEM_IDS = [...ITEM_IDS, ...GEAR_IDS]; // 交易行/面对面可交易（含渔具）
+const TRADE_ITEM_IDS = [...new Set([...ITEM_IDS, ...GEAR_IDS, ...FARM_ITEM_IDS])]; // 交易行/面对面可交易（含渔具与农物品：种子/产物/肥料）
 const TRADE_RANGE = 12;              // 面对面交易距离（米）
 const TRADE_REQUEST_TTL_MS = 30000;
 const MARKET_FEE_RATE = 0.05;        // 交易行手续费 5%（向上取整，豆币回收销毁）
@@ -247,8 +277,15 @@ const validCoins = v => Number.isInteger(v) && v >= 0 && v <= COIN_MAX; // 交�
 // 豆币余额可带一位小数（公交票 0.5）；统一四舍五入到 0.1 防浮点漂移
 const roundCoins = v => Math.round((Number(v) || 0) * 10) / 10;
 const validCoinBalance = v => Number.isFinite(v) && v >= 0 && v <= COIN_MAX;
+function ensureFarmInv(inv) {
+  if (!inv.farm || typeof inv.farm !== 'object') inv.farm = {};
+  for (const k of FARM_ITEM_IDS)
+    if (!Number.isInteger(inv.farm[k]) || inv.farm[k] < 0) inv.farm[k] = 0;
+  return inv.farm;
+}
 function itemCount(inv, item) {
   if (!inv) return 0;
+  if (FARM_ITEM_IDS.includes(item)) return ensureFarmInv(inv)[item] | 0;
   if (item === 'wood') return inv.wood | 0;
   if (GEAR_IDS.includes(item)) return (inv.gear && inv.gear[item] || []).length;
   if (FISH_SPECIES.some(f => f.id === item)) return (inv.fish && inv.fish[item]) | 0;
@@ -257,6 +294,7 @@ function itemCount(inv, item) {
 // 渔具按实例转移：加时 durs 给耐久数组（缺省满耐久）；减时先出耐久最低的，
 // 返回被移走的耐久数组（交易/挂单托管据此保留耐久）。
 function addItemTo(inv, item, delta, durs = null) {
+  if (FARM_ITEM_IDS.includes(item)) { ensureFarmInv(inv)[item] += delta; return null; }
   if (item === 'wood') { inv.wood += delta; return null; }
   if (GEAR_IDS.includes(item)) {
     if (!inv.gear) inv.gear = sanitizeGear(null);
@@ -784,6 +822,8 @@ export function createWorld() {
     nextUid: 1,           // 数字用户ID分配器（持久化，从 0001 起）
     uidScheme: UID_SCHEME, // uid 方案标记（持久化，见 loadData 一次性迁移）
     plots: new Map(),     // plotId -> 租约 {ownerLower,ownerName,uid,name,rentedAt,expiresAt,buildings[]}（持久化）
+    farm: {},             // plotId -> {cells:{idx:{state,crop,progress,wateredUntil,fertilized,plantedAt}}}（持久化）
+    lastFarmTick: 0,      // 上次生长结算时间戳（持久化，重启补算离线时长）
     nextBuildingSeq: 1,
     nextHouseSeq: 1,      // 房屋打包模型 id 分配器（持久化）
     gmAudit: [],          // GM 操作审计（持久化，封顶 500）
@@ -809,6 +849,7 @@ function publicResource(r) {
 const publicTree = publicResource; // 一期字段兼容
 function publicInventory(p) {
   return { wood: p.wood, fish: { ...p.fish }, ores: { ...p.ores }, coins: roundCoins(p.coins),
+           farm: { ...ensureFarmInv(p) },
            tools: sanitizeTools(p.tools), gear: sanitizeGear(p.gear) };
 }
 function publicBike(b) {
@@ -839,6 +880,10 @@ export function createGameServer({ log = console.log, busSpeed = 13, busDwellMs 
   netIdealMs = Number(process.env.MAODOU_NET_IDEAL_MS) || NET_IDEAL_MS,
   netCooldownMs = process.env.MAODOU_NET_COOLDOWN_MS !== undefined
     ? Number(process.env.MAODOU_NET_COOLDOWN_MS) : NET_COOLDOWN_MS,
+  // 种田自检旋钮：MAODOU_FARM_GROW_SCALE 缩短生长时长（默认 1，生产勿改）；
+  // MAODOU_FARM_TICK_MS 生长结算间隔（默认 20 秒）
+  farmGrowScale = Number(process.env.MAODOU_FARM_GROW_SCALE) || 1,
+  farmTickMs = Number(process.env.MAODOU_FARM_TICK_MS) || 20000,
   tokenTtlMs = TOKEN_TTL_MS } = {}) {
   // GM 名单只来自环境变量 MAODOU_GM_USERS（逗号分隔用户名），代码不写死任何账号
   const gmUserSet = new Set(
@@ -989,6 +1034,27 @@ export function createGameServer({ log = console.log, busSpeed = 13, busDwellMs 
         world.nextBuildingSeq = d.nextBuildingSeq;
       if (Number.isInteger(d.nextHouseSeq) && d.nextHouseSeq > world.nextHouseSeq)
         world.nextHouseSeq = d.nextHouseSeq;
+      // 种田载入：旧数据无 farm 字段默认空；只认已知地块/作物/格号，坏数据丢弃
+      world.farm = {};
+      for (const [pid, pf] of Object.entries(d.farm || {})) {
+        if (!PLOT_BY_ID.has(pid) || !pf || typeof pf !== 'object') continue;
+        const cells = {};
+        for (const [idxS, cell] of Object.entries(pf.cells || {})) {
+          const idx = Number(idxS);
+          if (!Number.isInteger(idx) || idx < 0 || idx >= FARM_CELLS_PER_PLOT) continue;
+          if (!cell || (cell.state !== 'tilled' && cell.state !== 'growing')) continue;
+          if (cell.state === 'growing' && !FARM_CROPS[cell.crop]) continue;
+          cells[idx] = { state: cell.state,
+            crop: cell.state === 'growing' ? cell.crop : null,
+            progress: cell.state === 'growing'
+              ? Math.max(0, Math.min(1, Number(cell.progress) || 0)) : 0,
+            wateredUntil: finite(cell.wateredUntil) ? cell.wateredUntil : 0,
+            fertilized: !!cell.fertilized,
+            plantedAt: finite(cell.plantedAt) ? cell.plantedAt : null };
+        }
+        if (Object.keys(cells).length) world.farm[pid] = { cells };
+      }
+      world.lastFarmTick = finite(d.lastFarmTick) ? d.lastFarmTick : 0;
       world.gmAudit = Array.isArray(d.gmAudit) ? d.gmAudit.slice(-500) : [];
       // 老账号迁移：补初始豆币一次、补 tools、补数字 uid（按 createdAt，无则用户名顺序）
       let migrated = false;
@@ -1003,6 +1069,9 @@ export function createGameServer({ log = console.log, busSpeed = 13, busDwellMs 
           if (JSON.stringify(a.inventory.fish) !== JSON.stringify(fish)) {
             a.inventory.fish = fish; migrated = true; } } // 新物种补 0 键
         if (!a.inventory.ores || typeof a.inventory.ores !== 'object') a.inventory.ores = {};
+        { const farm = sanitizeCounts(a.inventory.farm, FARM_ITEM_IDS);
+          if (JSON.stringify(a.inventory.farm) !== JSON.stringify(farm)) {
+            a.inventory.farm = farm; migrated = true; } } // 种田：老账号补农物品 0 键
         if (typeof a.renameUsed !== 'boolean') { a.renameUsed = false; migrated = true; } // 体验包：老账号补一次免费改名
         if (!a.quests || typeof a.quests !== 'object') { // 六期：老账号补任务状态并自动接主线第一环
           a.quests = freshQuestState(); migrated = true; }
@@ -1088,6 +1157,7 @@ export function createGameServer({ log = console.log, busSpeed = 13, busDwellMs 
         nextUid: world.nextUid,
         uidScheme: world.uidScheme,
         plots: Object.fromEntries(world.plots),
+        farm: world.farm, lastFarmTick: world.lastFarmTick,
         nextBuildingSeq: world.nextBuildingSeq,
         nextHouseSeq: world.nextHouseSeq,
         gmAudit: world.gmAudit.slice(-500) };
@@ -1106,6 +1176,14 @@ export function createGameServer({ log = console.log, busSpeed = 13, busDwellMs 
     if (saveTimer.unref) saveTimer.unref();
   }
   loadData();
+  // 种田离线补算：服务器重启后按 lastFarmTick 补算停机时长（天气用当前天气近似，
+  // 雨/浇水倍率按补算时点状态估算，明示为近似；progress 封顶 1 不会溢出）
+  if (world.lastFarmTick > 0 && Date.now() > world.lastFarmTick) {
+    const offlineMs = Date.now() - world.lastFarmTick;
+    if (farmAdvance(offlineMs, Date.now())) saveDataNow();
+    log(`[maodou] 种田离线补算 ${Math.round(offlineMs/1000)} 秒（当前天气近似）`);
+  }
+  world.lastFarmTick = Date.now();
   const onlineByUsername = new Map(); // usernameLower -> player
   const authFails = new Map();        // ip -> [失败时间戳]
   function authRateLimited(ip) {
@@ -1280,7 +1358,8 @@ export function createGameServer({ log = console.log, busSpeed = 13, busDwellMs 
       account: { id: a.id, uid: a.uid ?? null, username: a.username,
         displayName: a.displayName, renameUsed: !!a.renameUsed, isGM,
         email: a.email ?? null, phone: a.phone ?? null, // 绑定信息仅本人可见
-        inventory: { ...a.inventory, tools: sanitizeTools(a.inventory && a.inventory.tools),
+        inventory: { ...a.inventory, farm: sanitizeCounts(a.inventory && a.inventory.farm, FARM_ITEM_IDS),
+          tools: sanitizeTools(a.inventory && a.inventory.tools),
           gear: sanitizeGear(a.inventory && a.inventory.gear),
           coins: roundCoins(a.coins) }, coins: roundCoins(a.coins),
         position: a.position }, ...extra });
@@ -1314,6 +1393,7 @@ export function createGameServer({ log = console.log, busSpeed = 13, busDwellMs 
         salt, hash, createdAt: Date.now(), lastSeenAt: Date.now(),
         inventory: { wood: 0, fish: sanitizeCounts(null, FISH_SPECIES.map(f => f.id)),
                      ores: sanitizeCounts(null, Object.keys(ORE_HP)), tools: {},
+                     farm: sanitizeCounts(null, FARM_ITEM_IDS),
                      gear: starterGear() }, // 新手简易台钓竿
         gearGranted: true,
         position: { x: 0, z: 0, heading: Math.PI },
@@ -1435,6 +1515,7 @@ export function createGameServer({ log = console.log, busSpeed = 13, busDwellMs 
         : Number.isInteger(msg.wood) && msg.wood >= 0 && msg.wood <= 100000 ? msg.wood : 0,
       fish: sanitizeCounts(inv0 ? inv0.fish : msg.fish, FISH_SPECIES.map(f => f.id)),
       ores: sanitizeCounts(inv0 ? inv0.ores : msg.ores, Object.keys(ORE_HP)),
+      farm: sanitizeCounts(inv0 ? inv0.farm : msg.farm, FARM_ITEM_IDS),
       coins: account ? roundCoins(account.coins) : 0, // 豆币只认服务端账号，访客无钱包
       title: null, titles: account ? titlesOfAccount(account) : [], // 称号（送行人/浍河渔王）
       chatTokens: CHAT_BURST, chatRefillAt: Date.now(),
@@ -1474,7 +1555,13 @@ export function createGameServer({ log = console.log, busSpeed = 13, busDwellMs 
       isGM: account ? isGMUsername(account.username) : false,
       // 四期经济快照（旧客户端忽略）：豆币/收购价/收购站/手续费
       economy: { coins: player.coins, prices: SELL_PRICES, shop: SHOP,
+        buyPrices: FARM_BUY_PRICES, // 种子/肥料买入价（收购站只卖不回收）
         feeRate: MARKET_FEE_RATE, coinStart: COIN_START },
+      farm: farmSnapshot(), // 种田全量田格（所有地块可见，旧客户端忽略）
+      farmCrops: Object.fromEntries(FARM_CROP_IDS.map(c => [c,
+        { seed:FARM_CROPS[c].seed, product:FARM_CROPS[c].product,
+          seedPrice:FARM_CROPS[c].seedPrice, sellPrice:FARM_CROPS[c].sellPrice,
+          growMs:FARM_CROPS[c].growMs }])),
       workbench: WORKBENCH, recipes: RECIPES,
       land: (expirePlots(), landSnapshot(account)), // 五期地块快照+本人房屋模型包（旧客户端忽略）
       npcs: NPCS, // 六期 NPC 清单（巡逻确定性函数，客户端同公式推算）
@@ -2278,7 +2365,7 @@ export function createGameServer({ log = console.log, busSpeed = 13, busDwellMs 
     if (on) return { inv: on, coinsObj: on, online: on };
     const a = world.accounts.get(usernameLower);
     if (!a) return null;
-    if (!a.inventory) a.inventory = { wood: 0, fish: {}, ores: {}, gear: sanitizeGear(null) };
+    if (!a.inventory) a.inventory = { wood: 0, fish: {}, ores: {}, farm: sanitizeCounts(null, FARM_ITEM_IDS), gear: sanitizeGear(null) };
     if (!a.inventory.gear) a.inventory.gear = sanitizeGear(null);
     return { inv: a.inventory, coinsObj: a, online: null };
   }
@@ -2306,6 +2393,181 @@ export function createGameServer({ log = console.log, busSpeed = 13, busDwellMs 
     player.conn.send({ type: 'shop_result', item, qty: msg.qty, gain, coins: player.coins });
     pushInventory(player); saveData();
     questOnEvent(player, 'sell'); // 六期主线卖货进度
+  }
+
+
+  /* ---- 种田：服务端权威生长 + 离线推进（村镇共享协议） ----
+     world.farm: plotId -> {cells:{idx:{state:'tilled'|'growing',crop,progress,
+     wateredUntil,fertilized,plantedAt}}}，持久化；地块到期/释放清田。
+     生长 tick 每 farmTickMs（默认 20s）推进：rate=dt/(growMs*scale) *
+     (浇水?1.6:0.7) * (雨?1.8:1) * (施肥?1.5:1)；雨天自动浇水延长保湿。
+     scale=MAODOU_FARM_GROW_SCALE（默认 1；自检设小值加速，如 0.01=快100倍）。
+     服务器重启按 lastFarmTick 补算（当前天气近似）。progress 封顶 1。 */
+  function farmSnapshot() {
+    const out = {};
+    for (const [pid, pf] of Object.entries(world.farm || {})) {
+      const cells = {};
+      for (const [idx, cell] of Object.entries(pf.cells || {}))
+        cells[idx] = { state: cell.state, crop: cell.crop || null,
+          progress: Math.round((cell.progress || 0) * 10000) / 10000,
+          stage: cell.state === 'growing' ? farmStage(cell.progress || 0) : null,
+          wateredUntil: cell.wateredUntil || 0,
+          fertilized: !!cell.fertilized, plantedAt: cell.plantedAt || null };
+      if (Object.keys(cells).length) out[pid] = { cells };
+    }
+    return out;
+  }
+  function broadcastFarm() {
+    broadcast({ type: 'farm_state', farm: farmSnapshot(), serverTime: Date.now() });
+  }
+  function farmAdvance(dtMs, now = Date.now()) {
+    if (!(dtMs > 0)) return false;
+    const rain = world.env.weather === 'rain' || world.env.weather === 'heavy_rain';
+    const scale = farmGrowScale > 0 ? farmGrowScale : 1;
+    let changed = false;
+    for (const pf of Object.values(world.farm || {})) {
+      for (const cell of Object.values(pf.cells || {})) {
+        if (cell.state !== 'growing' || !FARM_CROPS[cell.crop]) continue;
+        if (rain && (cell.wateredUntil || 0) < now + FARM_WATER_MS)
+          cell.wateredUntil = now + FARM_WATER_MS; // 雨天自动视为浇水
+        if ((cell.progress || 0) >= 1) continue;
+        const watered = rain || (cell.wateredUntil || 0) > now;
+        const rate = dtMs / (FARM_CROPS[cell.crop].growMs * scale) *
+          (watered ? 1.6 : 0.7) * (rain ? 1.8 : 1) * (cell.fertilized ? 1.5 : 1);
+        const next = Math.min(1, (cell.progress || 0) + rate);
+        if (next !== cell.progress) { cell.progress = next; changed = true; }
+      }
+    }
+    return changed;
+  }
+  function clearFarm(plotId) {
+    if (world.farm && world.farm[plotId]) { delete world.farm[plotId]; return true; }
+    return false;
+  }
+  function isTeammateOf(player, ownerLower) {
+    if (!player.usernameLower || !ownerLower) return false;
+    if (player.usernameLower === ownerLower) return true;
+    for (const team of world.teams.values())
+      if (team.members.includes(ownerLower) &&
+          team.members.includes(player.usernameLower)) return true;
+    const ownerAcc = world.accounts.get(ownerLower);
+    return !!(ownerAcc && ownerAcc.teamId && player.teamId &&
+      player.teamId === ownerAcc.teamId);
+  }
+  function handleShopBuy(player, msg) {
+    const reject = reason => econReject(player, reason, { action: 'shop_buy',
+      item: String(msg.item || '') });
+    const a = accountOf(player);
+    if (!a) return reject('need_account');
+    if (player.busId) return reject('on_bus');
+    const item = String(msg.item || '');
+    if (!(item in FARM_BUY_PRICES)) return reject('unknown_item'); // 只卖种子/肥料
+    if (!validQty(msg.qty)) return reject('bad_qty');
+    if (Math.hypot(player.x - SHOP.x, player.z - SHOP.z) > SHOP.range)
+      return reject('too_far_shop');
+    const cost = FARM_BUY_PRICES[item] * msg.qty;
+    if (player.coins < cost) return reject('not_enough_coins');
+    if (itemCount(player, item) + msg.qty > ITEM_MAX) return reject('item_overflow');
+    player.coins = roundCoins(player.coins - cost);
+    addItemTo(player, item, msg.qty);
+    logEconomy({ kind: 'shop_buy', user: player.usernameLower, item,
+      qty: msg.qty, coins: cost });
+    player.conn.send({ type: 'shop_bought', item, qty: msg.qty, cost,
+      coins: player.coins });
+    pushInventory(player); saveData();
+  }
+  function handleFarm(player, msg) {
+    const action = String(msg.action || '');
+    const fail = reason => player.conn.send({ type: 'farm_result', ok: false,
+      action, plotId: msg.plotId || null,
+      cell: Number.isInteger(msg.cell) ? msg.cell : null, reason });
+    const a = accountOf(player);
+    if (!a) return fail('need_account'); // 访客拒绝（显眼报错，不静默）
+    if (player.busId) return fail('on_bus');
+    if (!['till','plant','water','fertilize','harvest'].includes(action))
+      return fail('unknown_action');
+    expirePlots();
+    const plot = PLOT_BY_ID.get(String(msg.plotId || ''));
+    if (!plot) return fail('unknown_plot');
+    const idx = msg.cell;
+    if (!Number.isInteger(idx) || idx < 0 || idx >= FARM_CELLS_PER_PLOT)
+      return fail('bad_cell');
+    const lease = world.plots.get(plot.id);
+    if (!lease) return fail('plot_free');
+    const me = player.usernameLower;
+    const isOwner = lease.ownerLower === me;
+    // 权限：till/plant/fertilize/harvest 仅主人；water 主人或主人队友
+    if (action === 'water') {
+      if (!isOwner && !isTeammateOf(player, lease.ownerLower))
+        return fail('not_owner_or_teammate');
+    } else if (!isOwner) return fail('not_owner');
+    const center = farmCellCenter(plot, idx);
+    const inPlot = Math.abs(player.x - plot.x) <= plot.size / 2 &&
+                   Math.abs(player.z - plot.z) <= plot.size / 2;
+    if (!inPlot && Math.hypot(player.x - center.x, player.z - center.z) > 6)
+      return fail('too_far');
+    if (!world.farm[plot.id]) world.farm[plot.id] = { cells: {} };
+    const cells = world.farm[plot.id].cells;
+    const cell = cells[idx] || null;
+    const done = (extra = {}) => {
+      player.conn.send({ type: 'farm_result', ok: true, action,
+        plotId: plot.id, cell: idx, ...extra });
+      broadcastFarm(); saveDataNow();
+    };
+    if (action === 'till') {
+      if (cell) return fail('cell_occupied');
+      // 建筑占用冲突：地面层建筑中心压住田格则拒绝（明示，不崩、不静默）
+      const clash = (lease.buildings || []).some(b => {
+        if ((b.level || 0) !== 0) return false;
+        const bx = plot.x - plot.size / 2 + (b.gx + 0.5) * PLOT_CELL;
+        const bz = plot.z - plot.size / 2 + (b.gz + 0.5) * PLOT_CELL;
+        return Math.hypot(bx - center.x, bz - center.z) < 2.0;
+      });
+      if (clash) return fail('cell_occupied_building');
+      cells[idx] = { state: 'tilled', crop: null, progress: 0,
+        wateredUntil: 0, fertilized: false, plantedAt: null };
+      return done();
+    }
+    if (!cell) return fail('not_tilled');
+    if (action === 'plant') {
+      if (cell.state !== 'tilled') return fail('cell_occupied');
+      const crop = String(msg.crop || '');
+      if (!FARM_CROPS[crop]) return fail('unknown_crop');
+      const seed = FARM_CROPS[crop].seed;
+      if (itemCount(player, seed) < 1) return fail('not_enough_seed');
+      addItemTo(player, seed, -1);
+      cell.state = 'growing'; cell.crop = crop; cell.progress = 0;
+      cell.fertilized = false; cell.plantedAt = Date.now();
+      pushInventory(player);
+      return done({ crop });
+    }
+    if (action === 'water') {
+      cell.wateredUntil = Date.now() + FARM_WATER_MS;
+      return done({ wateredUntil: cell.wateredUntil });
+    }
+    if (action === 'fertilize') {
+      if (cell.state !== 'growing') return fail('not_growing');
+      if (cell.fertilized) return fail('already_fertilized');
+      if (itemCount(player, 'fertilizer') < 1) return fail('not_enough_fertilizer');
+      addItemTo(player, 'fertilizer', -1);
+      cell.fertilized = true;
+      pushInventory(player);
+      return done();
+    }
+    // harvest
+    if (cell.state !== 'growing') return fail('not_growing');
+    if ((cell.progress || 0) < 1) return fail('not_mature');
+    const product = FARM_CROPS[cell.crop].product;
+    const qty = 2 + Math.floor(Math.random() * 3) + (cell.fertilized ? 1 : 0); // 2-4，施肥+1
+    if (itemCount(player, product) + qty > ITEM_MAX) return fail('item_overflow');
+    addItemTo(player, product, qty);
+    const cropDone = cell.crop;
+    cells[idx] = { state: 'tilled', crop: null, progress: 0,
+      wateredUntil: cell.wateredUntil || 0, fertilized: false, plantedAt: null };
+    logEconomy({ kind: 'farm_harvest', user: me, plot: plot.id, cell: idx,
+      crop: cropDone, item: product, qty });
+    pushInventory(player);
+    return done({ crop: cropDone, yield: { item: product, qty } });
   }
 
   /* 面对面交易：请求 -> 双方报价 -> 双方确认锁定 -> 原子交换。
@@ -2748,6 +3010,7 @@ export function createGameServer({ log = console.log, busSpeed = 13, busDwellMs 
       const plot = PLOT_BY_ID.get(pid);
       const packed = packHouse(plot, lease, 'expired'); // 到期整栋打包，不丢建筑
       world.plots.delete(pid); changed = true; // 到期释放，不退租金
+      if (clearFarm(pid)) broadcastFarm(); // 到期清田
       broadcast({ type:'plot_update', action:'expired',
         plot:publicPlot(plot), packedHouseId:packed ? packed.id : null });
       log(`[maodou] 地块 ${pid} 到期释放（原主人 ${lease.ownerLower}` +
@@ -2842,6 +3105,7 @@ export function createGameServer({ log = console.log, busSpeed = 13, busDwellMs 
       if (!near(PLOT_RENT_RANGE)) return reject('too_far');
       const packed = packHouse(plot, lease, 'released'); // 整栋打包进模型包
       world.plots.delete(plot.id); // 提前退租不退租金（界面明示）
+      if (clearFarm(plot.id)) broadcastFarm(); // 释放清田
       logEconomy({ kind:'plot_release', user:me, plot:plot.id });
       return done('release',
         { packedHouseId:packed ? packed.id : null,
@@ -3668,6 +3932,8 @@ export function createGameServer({ log = console.log, busSpeed = 13, busDwellMs 
       case 'team_leave': case 'team_disband': handleTeam(player, msg); break;
       case 'report': handleReport(player, msg); break;
       case 'shop_sell': handleShopSell(player, msg); break;
+      case 'shop_buy': handleShopBuy(player, msg); break;
+      case 'farm_action': handleFarm(player, msg); break;
       case 'trade_request': case 'trade_respond': case 'trade_offer':
       case 'trade_confirm': case 'trade_cancel': handleTrade(player, msg); break;
       case 'market_list': case 'market_create': case 'market_buy':
@@ -3799,6 +4065,14 @@ export function createGameServer({ log = console.log, busSpeed = 13, busDwellMs 
     // 钓鱼：咬钩通知/窗口过期/挣扎模拟（服务端权威）
     for (const p of world.players.values()) tickFishing(p, now);
   }, MOVE_TICK_MS);
+  const farmTimer = setInterval(() => { // 种田生长结算（离线玩家照常推进）
+    const now = Date.now();
+    const dt = world.lastFarmTick > 0 ? now - world.lastFarmTick : farmTickMs;
+    world.lastFarmTick = now;
+    if (farmAdvance(dt, now)) broadcastFarm();
+    saveData(); // 持久化 progress + lastFarmTick（防抖写盘）
+  }, Math.max(50, farmTickMs));
+  if (farmTimer.unref) farmTimer.unref();
   const heartbeat = setInterval(() => {
     for (const conn of [...conns]) {
       if (!conn.alive) { conn.close(1001); continue; }
@@ -3812,7 +4086,7 @@ export function createGameServer({ log = console.log, busSpeed = 13, busDwellMs 
       return new Promise(resolve => httpServer.listen(port, host, () => resolve(httpServer.address())));
     },
     close() {
-      clearInterval(tick); clearInterval(heartbeat);
+      clearInterval(tick); clearInterval(heartbeat); clearInterval(farmTimer);
       if (saveTimer) { clearTimeout(saveTimer); saveTimer = null; }
       saveDataNow();
       for (const conn of [...conns]) conn.close(1001);

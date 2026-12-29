@@ -149,6 +149,11 @@
   #economy input,#economy select{padding:7px 8px;border-radius:8px;border:none;font-size:14px;min-width:0}
   #economy .row2{display:flex;gap:6px;align-items:center;margin:4px 0;flex-wrap:wrap}
   #economy .note{font-size:12px;opacity:.85;line-height:1.5}
+  #farmSeedPanel{position:fixed;left:50%;bottom:110px;transform:translateX(-50%);z-index:12;width:min(420px,94vw);display:none}
+  #farmSeedPanel h3{margin:0 0 8px;font-size:16px}
+  #farmSeedPanel .act{padding:7px 12px;border:none;border-radius:8px;background:#e8a33d;color:#fff;cursor:pointer;font-size:13px;margin:3px}
+  #farmSeedPanel .act.alt{background:#3a7bd5}#farmSeedPanel .act:disabled{background:#666;opacity:.55;cursor:not-allowed}
+  #farmSeedPanel .note{font-size:12px;opacity:.88;line-height:1.5}
   @media (max-width:640px){ #economy{right:3vw;bottom:96px;width:94vw;max-height:62vh} }
   #social{position:fixed;right:14px;bottom:14px;z-index:9;width:min(380px,94vw);max-height:min(72vh,640px);
     display:none;flex-direction:column;box-sizing:border-box}
@@ -1325,6 +1330,12 @@
   <div class="pane" id="epane-trade"><div class="list" id="tradeBox"></div></div>
   <div class="pane" id="epane-market"><div class="list" id="marketBox"></div></div>
 </div>
+<div id="farmSeedPanel" class="panel">
+  <h3><span id="t-farmSeedTitle">🌱 选择种子</span>
+    <button class="act alt" id="farmSeedClose" style="float:right">✕</button></h3>
+  <div id="farmSeedList"></div>
+  <div class="note" id="farmSeedNote"></div>
+</div>
 <div id="inviteBanner" class="panel"><div id="inviteText"></div>
   <button id="inviteAccept">接受</button><button id="inviteDecline" class="no">拒绝</button></div>
 <div id="announceBanner"></div>
@@ -2300,7 +2311,96 @@ for(const k of Object.keys(FISH_METHOD_I18N))
   Object.assign(FISH_I18N[k]||(FISH_I18N[k]={}),FISH_METHOD_I18N[k]);
 function fishT(key){ const d=FISH_I18N[lang]||FISH_I18N['zh-CN'];
   return d[key]||FISH_I18N['zh-CN'][key]||key; }
-const BUILD_VERSION='2026-12-26.4'; // 版本标识：登录页/HUD 显示，排查缓存旧版
+
+/* 种田文案（四语）：作物/种子/肥料物品名、田格动作、收购站买种子、失败原因 */
+const FARM_I18N={
+'zh-CN':{crop_wheat:'小麦',crop_corn:'玉米',crop_cabbage:'白菜',crop_maodou:'毛豆',
+ item_wheat:'小麦',item_corn:'玉米',item_cabbage:'白菜',item_maodou:'毛豆',
+ item_seed_wheat:'小麦种子',item_seed_corn:'玉米种子',item_seed_cabbage:'白菜种子',item_seed_maodou:'毛豆种子',
+ item_fertilizer:'肥料',farm:'种田',buySeeds:'买种子/肥料',buy1:'买1',buy10:'买10',
+ shopNoSeedBuyback:'种子/肥料收购站不回收（可在交易行/面对面交易）；作物产物可出售',
+ seedOwned:'持有 ×{n}',growMin:'约{n}分钟成熟',shopBought:'购买成功：{item} ×{n}（-{cost} 豆币）',
+ ctxTill:'⛏ 开垦',ctxPlant:'🌱 播种{crop}',ctxWater:'💧 浇水',ctxFertilize:'🧪 施肥',ctxHarvest:'🧺 收获{crop}',
+ hintTill:'按 F 开垦田格',hintPlant:'按 F 播种{crop}（种子×{n}，按 R 换种子）',
+ hintWater:'按 F 给{crop}浇水（生长 {p}%）',hintFertilize:'按 F 给{crop}施肥（肥料×{n}）',
+ hintHarvest:'按 F 收获{crop}！',hintGrowing:'{crop}生长中 {p}%（浇水/下雨/施肥可加速）',
+ hintWaterTeammate:'按 F 帮队友给{crop}浇水（生长 {p}%）',
+ seedTitle:'🌱 选择种子',seedNote:'种子在收购站购买；浇水、雨天、施肥都能加速生长。',
+ okTill:'田格已开垦',okPlant:'已播种{crop}',okWater:'已浇水，生长加速',okFertilize:'已施肥',
+ okHarvest:'收获{item} ×{n}！',farmFail:'种田失败：{r}',
+ fr_need_account:'注册账号后才能种田',fr_not_owner:'这不是你的地块',fr_not_owner_or_teammate:'只有主人或主人队友能浇水',
+ fr_too_far:'离田格太远，走近再操作',fr_plot_free:'地块还没租',fr_unknown_plot:'地块不存在',fr_bad_cell:'田格不存在',
+ fr_cell_occupied:'这格已经开垦/种上了',fr_cell_occupied_building:'这格被建筑占了，先拆建筑',
+ fr_not_tilled:'这格还没开垦',fr_not_growing:'这格还没种作物',fr_not_mature:'还没成熟，再等等',
+ fr_unknown_crop:'不认识这种作物',fr_not_enough_seed:'种子不够，去收购站买',fr_not_enough_fertilizer:'肥料不够，去收购站买',
+ fr_already_fertilized:'这格已经施过肥了',fr_item_overflow:'背包放不下了',fr_on_bus:'公交上不能种田',
+ fr_unknown_action:'未知操作',seedCycled:'当前种子：{crop}（×{n}）'},
+'zh-TW':{crop_wheat:'小麥',crop_corn:'玉米',crop_cabbage:'白菜',crop_maodou:'毛豆',
+ item_wheat:'小麥',item_corn:'玉米',item_cabbage:'白菜',item_maodou:'毛豆',
+ item_seed_wheat:'小麥種子',item_seed_corn:'玉米種子',item_seed_cabbage:'白菜種子',item_seed_maodou:'毛豆種子',
+ item_fertilizer:'肥料',farm:'種田',buySeeds:'買種子/肥料',buy1:'買1',buy10:'買10',
+ shopNoSeedBuyback:'種子/肥料收購站不回收（可在交易行/面對面交易）；作物產物可出售',
+ seedOwned:'持有 ×{n}',growMin:'約{n}分鐘成熟',shopBought:'購買成功：{item} ×{n}（-{cost} 豆幣）',
+ ctxTill:'⛏ 開墾',ctxPlant:'🌱 播種{crop}',ctxWater:'💧 澆水',ctxFertilize:'🧪 施肥',ctxHarvest:'🧺 收穫{crop}',
+ hintTill:'按 F 開墾田格',hintPlant:'按 F 播種{crop}（種子×{n}，按 R 換種子）',
+ hintWater:'按 F 給{crop}澆水（生長 {p}%）',hintFertilize:'按 F 給{crop}施肥（肥料×{n}）',
+ hintHarvest:'按 F 收穫{crop}！',hintGrowing:'{crop}生長中 {p}%（澆水/下雨/施肥可加速）',
+ hintWaterTeammate:'按 F 幫隊友給{crop}澆水（生長 {p}%）',
+ seedTitle:'🌱 選擇種子',seedNote:'種子在收購站購買；澆水、雨天、施肥都能加速生長。',
+ okTill:'田格已開墾',okPlant:'已播種{crop}',okWater:'已澆水，生長加速',okFertilize:'已施肥',
+ okHarvest:'收穫{item} ×{n}！',farmFail:'種田失敗：{r}',
+ fr_need_account:'註冊帳號後才能種田',fr_not_owner:'這不是你的地塊',fr_not_owner_or_teammate:'只有主人或主人隊友能澆水',
+ fr_too_far:'離田格太遠，走近再操作',fr_plot_free:'地塊還沒租',fr_unknown_plot:'地塊不存在',fr_bad_cell:'田格不存在',
+ fr_cell_occupied:'這格已經開墾/種上了',fr_cell_occupied_building:'這格被建築佔了，先拆建築',
+ fr_not_tilled:'這格還沒開墾',fr_not_growing:'這格還沒種作物',fr_not_mature:'還沒成熟，再等等',
+ fr_unknown_crop:'不認識這種作物',fr_not_enough_seed:'種子不夠，去收購站買',fr_not_enough_fertilizer:'肥料不夠，去收購站買',
+ fr_already_fertilized:'這格已經施過肥了',fr_item_overflow:'背包放不下了',fr_on_bus:'公車上不能種田',
+ fr_unknown_action:'未知操作',seedCycled:'目前種子：{crop}（×{n}）'},
+'en':{crop_wheat:'Wheat',crop_corn:'Corn',crop_cabbage:'Cabbage',crop_maodou:'Maodou beans',
+ item_wheat:'Wheat',item_corn:'Corn',item_cabbage:'Cabbage',item_maodou:'Maodou beans',
+ item_seed_wheat:'Wheat seeds',item_seed_corn:'Corn seeds',item_seed_cabbage:'Cabbage seeds',item_seed_maodou:'Maodou seeds',
+ item_fertilizer:'Fertilizer',farm:'Farming',buySeeds:'Buy seeds/fertilizer',buy1:'Buy 1',buy10:'Buy 10',
+ shopNoSeedBuyback:'The stall does not buy back seeds/fertilizer (trade them on the market or face to face); crops can be sold here',
+ seedOwned:'Owned ×{n}',growMin:'~{n} min to mature',shopBought:'Bought {item} ×{n} (-{cost} coins)',
+ ctxTill:'⛏ Till',ctxPlant:'🌱 Plant {crop}',ctxWater:'💧 Water',ctxFertilize:'🧪 Fertilize',ctxHarvest:'🧺 Harvest {crop}',
+ hintTill:'Press F to till this cell',hintPlant:'Press F to plant {crop} (seeds ×{n}, R to switch seed)',
+ hintWater:'Press F to water {crop} ({p}% grown)',hintFertilize:'Press F to fertilize {crop} (fertilizer ×{n})',
+ hintHarvest:'Press F to harvest {crop}!',hintGrowing:'{crop} growing {p}% (water/rain/fertilizer speeds it up)',
+ hintWaterTeammate:"Press F to water your teammate's {crop} ({p}% grown)",
+ seedTitle:'🌱 Choose a seed',seedNote:'Buy seeds at the stall. Watering, rain and fertilizer speed up growth.',
+ okTill:'Cell tilled',okPlant:'Planted {crop}',okWater:'Watered — growing faster',okFertilize:'Fertilized',
+ okHarvest:'Harvested {item} ×{n}!',farmFail:'Farming failed: {r}',
+ fr_need_account:'Register an account to farm',fr_not_owner:'This is not your plot',fr_not_owner_or_teammate:'Only the owner or their teammates can water',
+ fr_too_far:'Too far from the cell — walk closer',fr_plot_free:'Plot is not rented',fr_unknown_plot:'No such plot',fr_bad_cell:'No such cell',
+ fr_cell_occupied:'This cell is already tilled/planted',fr_cell_occupied_building:'A building occupies this cell — demolish it first',
+ fr_not_tilled:'This cell is not tilled yet',fr_not_growing:'Nothing planted here',fr_not_mature:'Not mature yet — wait a bit',
+ fr_unknown_crop:'Unknown crop',fr_not_enough_seed:'Not enough seeds — buy some at the stall',fr_not_enough_fertilizer:'Not enough fertilizer — buy some at the stall',
+ fr_already_fertilized:'Already fertilized',fr_item_overflow:'Backpack is full',fr_on_bus:'Cannot farm on the bus',
+ fr_unknown_action:'Unknown action',seedCycled:'Current seed: {crop} (×{n})'},
+'ja':{crop_wheat:'小麦',crop_corn:'トウモロコシ',crop_cabbage:'白菜',crop_maodou:'枝豆',
+ item_wheat:'小麦',item_corn:'トウモロコシ',item_cabbage:'白菜',item_maodou:'枝豆',
+ item_seed_wheat:'小麦の種',item_seed_corn:'トウモロコシの種',item_seed_cabbage:'白菜の種',item_seed_maodou:'枝豆の種',
+ item_fertilizer:'肥料',farm:'農業',buySeeds:'種・肥料を買う',buy1:'1個買う',buy10:'10個買う',
+ shopNoSeedBuyback:'買取所では種・肥料は買い取れません（マーケット／対面取引で売買できます）。作物は売却できます',
+ seedOwned:'所持 ×{n}',growMin:'約{n}分で成熟',shopBought:'購入完了：{item} ×{n}（-{cost} 豆コイン）',
+ ctxTill:'⛏ 耕す',ctxPlant:'🌱 {crop}をまく',ctxWater:'💧 水やり',ctxFertilize:'🧪 肥料',ctxHarvest:'🧺 {crop}を収穫',
+ hintTill:'Fキーで畑を耕す',hintPlant:'Fキーで{crop}をまく（種×{n}、Rキーで種を切替）',
+ hintWater:'Fキーで{crop}に水やり（成長 {p}%）',hintFertilize:'Fキーで{crop}に肥料（肥料×{n}）',
+ hintHarvest:'Fキーで{crop}を収穫！',hintGrowing:'{crop}成長中 {p}%（水やり・雨・肥料で加速）',
+ hintWaterTeammate:'Fキーでチームメイトの{crop}に水やり（成長 {p}%）',
+ seedTitle:'🌱 種を選ぶ',seedNote:'種は買取所で買えます。水やり・雨・肥料で成長が速くなります。',
+ okTill:'畑を耕しました',okPlant:'{crop}をまきました',okWater:'水やり完了、成長加速',okFertilize:'肥料をまきました',
+ okHarvest:'{item} ×{n} を収穫！',farmFail:'農業に失敗：{r}',
+ fr_need_account:'農業にはアカウント登録が必要です',fr_not_owner:'あなたの土地ではありません',fr_not_owner_or_teammate:'水やりは所有者かチームメイトのみ',
+ fr_too_far:'畑から遠すぎます。近づいてください',fr_plot_free:'土地が借りられていません',fr_unknown_plot:'土地がありません',fr_bad_cell:'畑のマスがありません',
+ fr_cell_occupied:'このマスは耕し済み／作付け済みです',fr_cell_occupied_building:'建築物が占めています。先に解体してください',
+ fr_not_tilled:'まだ耕していません',fr_not_growing:'作物が植わっていません',fr_not_mature:'まだ成熟していません',
+ fr_unknown_crop:'知らない作物です',fr_not_enough_seed:'種が足りません。買取所で買ってください',fr_not_enough_fertilizer:'肥料が足りません。買取所で買ってください',
+ fr_already_fertilized:'すでに肥料をまいています',fr_item_overflow:'リュックがいっぱいです',fr_on_bus:'バスの中では農業できません',
+ fr_unknown_action:'不明な操作',seedCycled:'現在の種：{crop}（×{n}）'}};
+function farmT(key){ const d=FARM_I18N[lang]||FARM_I18N['zh-CN'];
+  return d[key]||FARM_I18N['zh-CN'][key]||key; }
+const BUILD_VERSION='2026-12-30.1'; // 版本标识：登录页/HUD 显示，排查缓存旧版
 const DEFAULT_SERVER='wss://1-94-255-126.sslip.io';
 // 默认联机：无 ?server= 也连默认服务器（旧版无参数=单机，互相看不见的根因）；
 // ?server= 覆盖，?solo=1 才单机
@@ -2382,6 +2482,7 @@ function closeTopPanel(){
     if(mvModalOpen()){ mvCloseModal(false); return true; }
     const vis=id=>{ const el=$(id);
       return !!el&&el.style.display&&el.style.display!=='none'; };
+    if(vis('farmSeedPanel')){ $('farmSeedPanel').style.display='none'; return true; }
     if(vis('reportPanel')){ $('reportPanel').style.display='none';
       reportTarget=null; reportCategory=null; return true; }
     if(vis('profileCard')){ $('profileCard').style.display='none'; return true; }
@@ -2436,7 +2537,7 @@ addEventListener('pointerdown',e=>{
       '#langHud,#questTracker,#announceBanner,#inviteBanner,#kickedOverlay,'+
       '#rotate,#craftBtn,#bigmap,#backpack,#social,#economy,#landPanel,'+
       '#questPanel,#settingsPanel,#gm,#buildBar,#npcDialog,#wishDialog,'+
-      '#craftPanel,#fishMethodPanel,#profileCard,#reportPanel,#catchCard,'+
+      '#craftPanel,#fishMethodPanel,#profileCard,#reportPanel,#catchCard,#farmSeedPanel,'+
       '#layoutMask,#layoutBar'))
       return;
     const vis=id=>{ const el=$(id);
@@ -2788,6 +2889,7 @@ function applyLang(){
     const k='tb_'+el.dataset.tb; el.textContent=tx(k,el.textContent); });
   }catch(e){}
   try{ renderBackpack(); }catch(e){ /* inventory 未初始化（applyLang 首次调用）时跳过 */ }
+  try{ if($('farmSeedPanel').style.display==='block') renderFarmSeedPanel(); }catch(e){}
   try{ redrawBusSigns(); }catch(e){ /* 公交未初始化时跳过 */ } $('t-markers').textContent=t.markers; $('t-mapHint').textContent=tx('mapHint',t.mapHint); if(SAVE) $('saveHint').textContent=t.continueHint; if(typeof renderMarkerList==='function') renderMarkerList(); if(typeof updateNetHud==='function') updateNetHud();
   try{ $('t-gm').textContent=t.gm; $('t-gmTitle').textContent=t.gm;
     $('t-gmOnline').textContent=t.gmOnline; $('t-gmReports').textContent=t.gmReports;
@@ -2952,9 +3054,23 @@ const FISH_STRUGGLE={common:{needMs:1400,tensionRate:0.55},
   legendary:{needMs:4500,tensionRate:1.00},junk:{needMs:700,tensionRate:0}};
 function fmtKg(kg){ return kg<0.1?Math.round(kg*1000)+' g'
   :(Math.round(kg*100)/100)+' kg'; }
+/* 种田（与服务端共享协议）：作物/种子/产物/肥料、价格、生长分钟、颜色图标 */
+const FARM_CROPS={
+ cabbage:{seed:'seed_cabbage',product:'cabbage',seedPrice:4,sellPrice:9,growMin:5,icon:'🥬',leaf:0x7fbf4d,fruit:0xbfe3a0},
+ maodou:{seed:'seed_maodou',product:'maodou',seedPrice:6,sellPrice:14,growMin:8,icon:'🫛',leaf:0x3f9e4d,fruit:0x69c24a},
+ wheat:{seed:'seed_wheat',product:'wheat',seedPrice:5,sellPrice:11,growMin:12,icon:'🌾',leaf:0xc9a83d,fruit:0xe8c33d},
+ corn:{seed:'seed_corn',product:'corn',seedPrice:7,sellPrice:16,growMin:18,icon:'🌽',leaf:0x4d9e57,fruit:0xffd23d}};
+const FARM_CROP_IDS=Object.keys(FARM_CROPS);
+const FARM_BUY_PRICES={...Object.fromEntries(FARM_CROP_IDS.map(c=>[FARM_CROPS[c].seed,FARM_CROPS[c].seedPrice])),fertilizer:5};
+const FARM_ITEM_IDS=[...FARM_CROP_IDS.map(c=>FARM_CROPS[c].seed),
+  ...FARM_CROP_IDS.map(c=>FARM_CROPS[c].product),'fertilizer'];
+const FARM_ITEM_ICONS={seed_cabbage:'🌱',seed_maodou:'🌱',seed_wheat:'🌱',seed_corn:'🌱',
+  cabbage:'🥬',maodou:'🫛',wheat:'🌾',corn:'🌽',fertilizer:'🧪'};
+function farmStageOf(progress){ return progress>=1?3:progress>=0.6?2:progress>=0.25?1:0; }
 const ORE_KINDS=['stone','iron','copper'];
 const inventory = { items:{ wood:{item_id:'wood',name:'木材',count:0} },
-  fish:{}, ores:{}, coins:100, tools:{stone_axe:0,stone_pick:0},
+  fish:{}, ores:{}, farm:Object.fromEntries(FARM_ITEM_IDS.map(k=>[k,0])),
+  coins:100, tools:{stone_axe:0,stone_pick:0},
   gear:starterGearLocal() }; // 豆币：单机本地钱包（初始100），联机以服务端为准；gear=渔具实例耐久数组
 /* 工作台配方（与服务端一致）：石斧=木3+石2，石镐=木3+石3，耐久100，伤害翻倍 */
 const WORKBENCH={x:6,z:-8,range:5};
@@ -2971,6 +3087,10 @@ const PLOTS=[[-40,-40],[-40,40],[40,40],[50,-30],[-60,0],[0,-60],[60,0],[-20,60]
   [60,-60],[60,60],[-40,80],[-90,0],[0,-90],[-10,90],[90,10],[-90,-50]]
   .map(([x,z],i)=>({id:'plot-'+(i+1),n:i+1,x,z,size:PLOT_SIZE}));
 const PLOT_RENT_COINS=200,PLOT_RENT_DAYS=7,PLOT_MAX_BUILDINGS=200;
+/* 田格公式（与服务端/镇版一致）：idx 0..15，col=idx%4,row=floor(idx/4)，
+   格中心 x=plot.x-4.5+col*3, z=plot.z-1.5+row*3，格 2.6x2.6 */
+function farmCellCenter(plot,idx){ const col=idx%4,row=Math.floor(idx/4);
+  return {x:plot.x-4.5+col*3,z:plot.z-1.5+row*3,col,row}; }
 const BUILD_PIECES={ // 与服务端一致：group=同格同层占用槽，cost 只收木头/石头
   foundation:{group:'base',cost:{wood:2,stone:2},icon:'🧱'},
   floor:{group:'base',cost:{wood:3},icon:'🟫'},
@@ -6510,6 +6630,8 @@ function updateNetHud(){
       if(Number.isInteger(inv.fish[f.id])) inventory.fish[f.id]=inv.fish[f.id];
     if(inv.ores) for(const k of ORE_KINDS)
       if(Number.isInteger(inv.ores[k])) inventory.ores[k]=inv.ores[k];
+    if(inv.farm) for(const k of FARM_ITEM_IDS)
+      if(Number.isInteger(inv.farm[k])) inventory.farm[k]=inv.farm[k];
     if(isFinite(inv.coins)) inventory.coins=roundCoins(inv.coins);
     if(inv.tools) for(const k of ['stone_axe','stone_pick'])
       if(Number.isInteger(inv.tools[k]))
@@ -6543,6 +6665,7 @@ function updateNetHud(){
     if(handleSocialMessage(msg)) return;
     if(handleEconomyMessage(msg)) return;
     if(handleLandMessage(msg)) return;
+    if(handleFarmMessage(msg)) return;
     if(handleQuestMessage(msg)) return;
     if(handleWishMessage(msg)) return;
     switch(msg.type){
@@ -6565,6 +6688,7 @@ function updateNetHud(){
         updateGmVisibility(); renderMyId(); refreshAllNameplates();
         if(msg.economy) Economy.applySnapshot(msg.economy);
         applyLandSnapshot(msg.land); // 五期地块/建筑快照
+        applyFarmSnapshot(msg.farm); // 种田全量田格
         applyQuestSnapshot(msg); // 六期 NPC/任务快照
         applyWishSnapshot(msg); // 心愿v1 快照
         FishDex.server=msg.fishDex||null; refreshFishDexUi(); renderMyId(); refreshSelfNameplate();
@@ -6856,7 +6980,7 @@ function updateNetHud(){
     Net.send({type:'hello',name:playerName,
       token:Account.guest?undefined:(Account.token||undefined),
       x:P.x,z:P.z,heading:P.heading,
-      wood:inventory.items.wood.count, fish:{...inventory.fish}, ores:{...inventory.ores},
+      wood:inventory.items.wood.count, fish:{...inventory.fish}, ores:{...inventory.ores}, farm:{...inventory.farm},
       resources:[
         ...resources.map(r=>({id:r.id,type:'tree',x:Math.round(r.x*10)/10,z:Math.round(r.z*10)/10})),
         ...nodes.map(n=>({id:n.id,type:n.type,kind:n.kind,x:Math.round(n.x*10)/10,z:Math.round(n.z*10)/10})),
@@ -6985,6 +7109,9 @@ addEventListener('keydown',e=>{
   if(act==='quests'&&started) toggleQuestPanel();
   if(act==='chat'&&started&&!Social.open) toggleSocial(true);
   if(act==='buildRotate'&&started&&Land.buildOpen){ Land.rot=(Land.rot+1)%4; }
+  else if(act==='buildRotate'&&started&&!e.repeat){
+    const fi=nearestFarmAction(3);
+    if(fi&&fi.action==='plant') cycleFarmSeed(); } // R 换当前种子（建造时 R 旋转）
   if(act==='buildLevel'&&started&&Land.buildOpen){ Land.level=Land.level?0:1; renderBuild(); }
   if(act==='buildPlace'&&started&&Land.buildOpen) tryPlaceBuilding();
   if(act==='buildDemolish'&&started&&Land.buildOpen) tryDemolishBuilding();
@@ -7185,6 +7312,8 @@ function tryInteract(){
   if(!started||P.riding||P.busId) return; // 公交上不能采集
   if(fishing){ if(fishing.phase==='struggle') setFishHolding(true);
     else hookFish(); return; }
+  const farmInfo=nearestFarmAction(3); // 自己/队友田格 3 米内 F 优先种田
+  if(farmInfo){ doFarmAction(farmInfo); return; }
   const ti=nearestTree(), fish=nearestNode('fish',6), ore=nearestNode('ore',3.4);
   const cands=[];
   const npcNear=nearestNpc(3.6); // 六期：靠近村民按 F 对话
@@ -8023,6 +8152,8 @@ function renderBackpack(){
     row(f.icon,t['sp_'+f.id],inventory.fish[f.id]|0,t['rar_'+f.rarity]);
   for(const k of ORE_KINDS)
     row(k==='stone'?'🪨':k==='iron'?'⛏':'🟢',t['ore_'+k],inventory.ores[k]|0);
+  for(const k of FARM_ITEM_IDS) // 种田：种子/产物/肥料
+    row(FARM_ITEM_ICONS[k],farmT('item_'+k),inventory.farm[k]|0,farmT('farm'));
   try{ // 房屋模型包（名称/建筑数/打包时间）
     const models=houseModels();
     html+='<div class="item"><span>'+escHtml(ft('houseModels'))+
@@ -9101,22 +9232,30 @@ function handleGmMessage(msg){
    豆币只在游戏内循环，不与人民币兑换、不提现、不用真实货币购买。
    联机账号服务端权威记账；单机收购站本地出售；访客经济功能全部受限。 */
 const Economy={open:false,pane:'shop',prices:{wood:3,stone:2,iron:8,copper:10,
-    ...Object.fromEntries(FISH_SPECIES.map(f=>[f.id,f.price]))},
+    ...Object.fromEntries(FISH_SPECIES.map(f=>[f.id,f.price])),
+    ...Object.fromEntries(FARM_CROP_IDS.map(c=>[FARM_CROPS[c].product,FARM_CROPS[c].sellPrice]))},
+  buyPrices:{...FARM_BUY_PRICES}, // 种子/肥料买入价（welcome 可覆盖）
   shop:{x:-8,z:-6,range:12},feeRate:0.05,trade:null,pendingTrade:null,
   listings:[],marketTotal:0,marketPage:0,marketFilter:'',marketMine:false,
   applySnapshot(e){ if(e.prices) this.prices=e.prices; if(e.shop) this.shop=e.shop;
+    if(e.buyPrices) this.buyPrices=e.buyPrices;
     if(isFinite(e.feeRate)) this.feeRate=e.feeRate; }};
 const ECON_ITEMS=['wood',...FISH_SPECIES.map(f=>f.id),'stone','iron','copper',
-  ...GEAR_IDS]; // 交易行/面对面含渔具
-const SHOP_ITEMS=['wood',...FISH_SPECIES.map(f=>f.id),'stone','iron','copper'];
+  ...GEAR_IDS,...FARM_ITEM_IDS]; // 交易行/面对面含渔具与农物品（种子/产物/肥料）
+const SHOP_ITEMS=['wood',...FISH_SPECIES.map(f=>f.id),'stone','iron','copper',
+  ...FARM_CROP_IDS.map(c=>FARM_CROPS[c].product)]; // 收购作物产物；种子/肥料不回收
 function itemName(item){ const t=I18N[lang];
+  if(FARM_ITEM_IDS.includes(item)) return FARM_ITEM_ICONS[item]+' '+farmT('item_'+item);
   if(GEAR_IDS.includes(item)) return fishT('tool_'+item);
   return item==='wood'?t.wood:(t['sp_'+item]||t['ore_'+item]||item); }
-function itemOwned(item){ if(GEAR_IDS.includes(item))
+function itemOwned(item){ if(FARM_ITEM_IDS.includes(item))
+    return (inventory.farm[item]|0);
+  if(GEAR_IDS.includes(item))
     return ((inventory.gear&&inventory.gear[item])||[]).length;
   return item==='wood'?inventory.items.wood.count
   :(inventory.fish[item]!==undefined?inventory.fish[item]:inventory.ores[item])|0; }
-function addOwned(item,delta){ if(item==='wood') inventory.items.wood.count+=delta;
+function addOwned(item,delta){ if(FARM_ITEM_IDS.includes(item)) inventory.farm[item]+=delta;
+  else if(item==='wood') inventory.items.wood.count+=delta;
   else if(GEAR_IDS.includes(item)){ const arr=inventory.gear[item];
     if(delta>0) for(let i=0;i<delta;i++) arr.push(100);
     else arr.splice(0,Math.min(arr.length,-delta)); }
@@ -9155,6 +9294,22 @@ function sellAtShop(item,qty){
   Sound.coin(); toast(t.shopSold.replace('{n}',gain));
   updateHudCounts(); renderBackpack(); renderEconomy(); saveGame();
 }
+function buyAtShop(item,qty){ // 买种子/肥料：联机服务端权威，单机本地同规则
+  const t=I18N[lang];
+  if(!(item in Economy.buyPrices)){ toast(farmT('fr_unknown_action')); return; }
+  if(Math.hypot(P.x-Economy.shop.x,P.z-Economy.shop.z)>Economy.shop.range+4){
+    toast(t.shopFar); return; }
+  const cost=Economy.buyPrices[item]*qty;
+  if(inventory.coins<cost){ toast(t.notEnoughCoins); return; }
+  if(Net.connected){
+    if(!Social.account){ toast(t.needAccountFeature); return; }
+    Net.send({type:'shop_buy',item,qty}); return;
+  }
+  inventory.coins=roundCoins(inventory.coins-cost); addOwned(item,qty);
+  Sound.coin(); toast(farmT('shopBought').replace('{item}',farmT('item_'+item))
+    .replace('{n}',qty).replace('{cost}',cost));
+  updateHudCounts(); renderBackpack(); renderEconomy(); saveGame();
+}
 function offerText(offer){ const t=I18N[lang]; const parts=[];
   for(const [item,qty] of Object.entries(offer.items||{}))
     if(qty>0) parts.push(itemName(item)+'×'+qty);
@@ -9178,6 +9333,19 @@ function renderEconomy(){
     const row=econEl('div',`${itemName(item)} · ${price}🫘 · ×${owned}`);
     if(owned>0){ row.appendChild(econBtn(t.sell,'',()=>sellAtShop(item,1)));
       if(owned>1) row.appendChild(econBtn(t.sellAll,'alt',()=>sellAtShop(item,owned))); }
+    shop.appendChild(row);
+  }
+  // 买种子/肥料（收购站只卖不回收，明示）
+  shop.appendChild(econEl('div','🌱 '+farmT('buySeeds')));
+  shop.appendChild(econEl('div',farmT('shopNoSeedBuyback')));
+  for(const item of Object.keys(Economy.buyPrices)){
+    const owned=itemOwned(item), price=Economy.buyPrices[item];
+    const crop=FARM_CROP_IDS.find(c=>FARM_CROPS[c].seed===item);
+    const row=econEl('div',`${itemName(item)} · ${price}🫘 · `+
+      farmT('seedOwned').replace('{n}',owned)+
+      (crop?' · '+farmT('growMin').replace('{n}',FARM_CROPS[crop].growMin):''));
+    row.appendChild(econBtn(farmT('buy1'),'',()=>buyAtShop(item,1)));
+    row.appendChild(econBtn(farmT('buy10'),'alt',()=>buyAtShop(item,10)));
     shop.appendChild(row);
   }
   // 玩家交易
@@ -9312,11 +9480,17 @@ function handleEconomyMessage(msg){
   switch(msg.type){
     case 'shop_result': Sound.coin();
       toast(t.shopSold.replace('{n}',msg.gain)); renderEconomy(); return true;
+    case 'shop_bought': Sound.coin();
+      toast(farmT('shopBought').replace('{item}',farmT('item_'+msg.item))
+        .replace('{n}',msg.qty).replace('{cost}',msg.cost));
+      renderEconomy(); return true;
     case 'economy_rejected':
       toast(msg.reason==='need_account'?t.needAccountFeature:
         msg.reason==='too_far_shop'?t.shopFar:
         msg.reason==='not_enough_coins'?t.notEnoughCoins:
         msg.reason==='not_enough_item'||msg.reason==='bad_offer'?t.notEnoughItem:
+        msg.reason==='unknown_item'?farmT('shopNoSeedBuyback'):
+        msg.reason==='item_overflow'?farmT('fr_item_overflow'):
         t.tradeClosed+' ('+msg.reason+')');
       return true;
     case 'trade_request_received':
@@ -9524,6 +9698,7 @@ function makePlotSign(plot){
   }
 }
 function refreshPlotVisual(plot){
+  try{ rebuildFarmPlot(plot); }catch(e){ /* Farm 未初始化时跳过 */ }
   const st=landPlotState(plot), pad=Land.pads.get(plot.id);
   if(pad) pad.material.color.set(isMyPlot(plot)?0xe8a33d:(st.owner?0x9a9a92:0x7fbf6a));
   const draw=Land.signs.get(plot.id); if(draw) draw();
@@ -9862,6 +10037,7 @@ function landAction(type,plot){
     Land.local.expiresAt+=Land.rentDays*86400000;
     Sound.coin(); toast(t.landOkRenew);
   }else if(type==='plot_release'){
+    if(typeof Farm!=='undefined'){ delete Farm.local[plot.id]; rebuildFarmPlot(plot); }
     const packed=packLocalHouse(plot);
     Land.local={plotId:null,expiresAt:0,buildings:[],name:null,
       houseModels:Land.local.houseModels||[]};
@@ -10097,6 +10273,7 @@ function handleLandMessage(msg){
 }
 function landOnDisconnect(){ // 回退单机：切回本地租约视图
   Land.serverPlots=new Map(); Land.houseModels=[];
+  try{ Farm.server={}; rebuildAllFarm(); }catch(e){}
   Land.rentCoins=PLOT_RENT_COINS; Land.rentDays=PLOT_RENT_DAYS;
   Land.maxBuildings=PLOT_MAX_BUILDINGS;
   refreshAllPlots();
@@ -10123,6 +10300,7 @@ function updateLand(dt){
     Land.checkTimer=0;
     if(!landOnline()&&Land.local.plotId&&Land.local.expiresAt<=now){
       const plot=PLOTS.find(pl=>pl.id===Land.local.plotId);
+      if(plot&&typeof Farm!=='undefined'){ delete Farm.local[plot.id]; rebuildFarmPlot(plot); }
       const packed=packLocalHouse(plot);
       Land.local={plotId:null,expiresAt:0,buildings:[],name:null,
         houseModels:Land.local.houseModels||[]};
@@ -10169,6 +10347,342 @@ $('buildPlace').onclick=()=>tryPlaceBuilding();
 $('buildDemolish').onclick=()=>tryDemolishBuilding();
 refreshAllPlots();
 
+/* ============ 种田系统（2026-12-30，村镇共享协议） ============
+   田格 4x4/地块，公式 farmCellCenter；联机服务端权威（farm_state 全量广播，
+   生长/离线推进在服务端），单机本地同规则（Env.weather 推进，存 localStorage）。
+   权限：开垦/播种/施肥/收获仅主人，浇水主人或主人队友；访客拒绝并明示。 */
+const Farm={server:{},local:{},seed:'cabbage',groups:new Map(),
+  pendingCell:null,highlight:null,lastTick:Date.now()};
+function farmData(){ return landOnline()?Farm.server:Farm.local; }
+function farmCellsOf(plotId){ const d=farmData()[plotId];
+  return (d&&d.cells)||{}; }
+function isTeammatePlot(plot){
+  const st=landPlotState(plot);
+  if(!st.owner||isMyPlot(plot)) return false;
+  return !!(landOnline()&&typeof Social!=='undefined'&&Social.team&&
+    Social.team.members.some(m=>m.username&&
+      m.username.toLowerCase()===st.owner));
+}
+function farmCellAction(plot,idx){
+  const st=landPlotState(plot);
+  if(!st.owner) return null;
+  const mine=isMyPlot(plot), mate=isTeammatePlot(plot);
+  if(!mine&&!mate) return null;
+  const cell=farmCellsOf(plot.id)[idx]||null;
+  const center=farmCellCenter(plot,idx);
+  const dist=Math.hypot(P.x-center.x,P.z-center.z);
+  const base={plot,idx,cell,center,dist,mine,mate};
+  if(mate&&!mine){ // 队友只能浇水
+    if(!cell) return null;
+    return {...base,action:'water'};
+  }
+  if(!cell) return {...base,action:'till'};
+  if(cell.state==='tilled') return {...base,action:'plant'};
+  if(cell.state==='growing'){
+    if((cell.progress||0)>=1) return {...base,action:'harvest'};
+    const rain=Env.weather==='rain'||Env.weather==='heavy_rain';
+    const wet=rain||(cell.wateredUntil||0)>Date.now();
+    if(!wet) return {...base,action:'water'};
+    if(!cell.fertilized&&(inventory.farm.fertilizer|0)>0)
+      return {...base,action:'fertilize'};
+    return {...base,action:'water'}; // 已湿已施肥：仍可补浇水，hint 显示进度
+  }
+  return null;
+}
+function nearestFarmAction(maxDist){
+  let best=null;
+  for(const plot of PLOTS){
+    const st=landPlotState(plot);
+    if(!st.owner) continue;
+    if(!isMyPlot(plot)&&!isTeammatePlot(plot)) continue;
+    if(plotRectDist(P.x,P.z,plot)>6) continue;
+    for(let idx=0;idx<16;idx++){
+      const info=farmCellAction(plot,idx);
+      if(!info||info.dist>(maxDist===undefined?3:maxDist)) continue;
+      if(!best||info.dist<best.dist) best=info;
+    }
+  }
+  return best;
+}
+function farmActionLabel(info){
+  const crop=info.cell&&info.cell.crop?farmT('crop_'+info.cell.crop):'';
+  if(info.action==='till') return farmT('ctxTill');
+  if(info.action==='plant') return farmT('ctxPlant')
+    .replace('{crop}',farmT('crop_'+Farm.seed));
+  if(info.action==='water') return farmT('ctxWater');
+  if(info.action==='fertilize') return farmT('ctxFertilize');
+  if(info.action==='harvest') return farmT('ctxHarvest').replace('{crop}',crop);
+  return farmT('farm');
+}
+function farmHintText(info){
+  if(!info) return '';
+  if(isTouchUi()){ // 手机 hint 无键名：动作名+进度
+    let extra='';
+    if(info.cell&&info.cell.state==='growing')
+      extra=' · '+farmT('crop_'+info.cell.crop)+' '+
+        Math.floor((info.cell.progress||0)*100)+'%';
+    if(info.action==='plant')
+      extra=' · '+farmT('seedOwned')
+        .replace('{n}',inventory.farm[FARM_CROPS[Farm.seed].seed]|0);
+    return farmActionLabel(info)+extra;
+  }
+  const crop=info.cell&&info.cell.crop?farmT('crop_'+info.cell.crop):'';
+  const p=info.cell?Math.floor((info.cell.progress||0)*100):0;
+  if(info.action==='till') return farmT('hintTill');
+  if(info.action==='plant') return farmT('hintPlant')
+    .replace('{crop}',farmT('crop_'+Farm.seed))
+    .replace('{n}',inventory.farm[FARM_CROPS[Farm.seed].seed]|0);
+  if(info.action==='harvest') return farmT('hintHarvest').replace('{crop}',crop);
+  if(info.mate&&!info.mine) return farmT('hintWaterTeammate')
+    .replace('{crop}',crop).replace('{p}',p);
+  if(info.action==='fertilize') return farmT('hintFertilize')
+    .replace('{crop}',crop).replace('{n}',inventory.farm.fertilizer|0);
+  // water：干了提示浇水，已湿已施肥提示生长进度
+  const rain=Env.weather==='rain'||Env.weather==='heavy_rain';
+  const wet=rain||((info.cell&&info.cell.wateredUntil)||0)>Date.now();
+  if(wet&&info.cell&&info.cell.fertilized)
+    return farmT('hintGrowing').replace('{crop}',crop).replace('{p}',p);
+  return farmT('hintWater').replace('{crop}',crop).replace('{p}',p);
+}
+function cycleFarmSeed(){
+  const i=FARM_CROP_IDS.indexOf(Farm.seed);
+  Farm.seed=FARM_CROP_IDS[(i+1)%FARM_CROP_IDS.length];
+  toast(farmT('seedCycled').replace('{crop}',farmT('crop_'+Farm.seed))
+    .replace('{n}',inventory.farm[FARM_CROPS[Farm.seed].seed]|0));
+  saveGame();
+}
+function renderFarmSeedPanel(){
+  const panel=$('farmSeedPanel'); if(!panel) return;
+  $('t-farmSeedTitle').textContent=farmT('seedTitle');
+  $('farmSeedNote').textContent=farmT('seedNote');
+  const list=$('farmSeedList'); list.innerHTML='';
+  for(const crop of FARM_CROP_IDS){
+    const def=FARM_CROPS[crop], owned=inventory.farm[def.seed]|0;
+    const b=document.createElement('button');
+    b.className='act'+(Farm.seed===crop?'':' alt');
+    b.disabled=owned<1;
+    b.textContent=def.icon+' '+farmT('item_'+def.seed)+' · '+
+      farmT('seedOwned').replace('{n}',owned)+' · '+
+      farmT('growMin').replace('{n}',def.growMin);
+    b.onclick=()=>{ Farm.seed=crop; panel.style.display='none';
+      const pend=Farm.pendingCell; Farm.pendingCell=null;
+      if(pend) doFarmAction(pend,crop); saveGame(); };
+    list.appendChild(b);
+  }
+}
+function openFarmSeedPanel(info){
+  Farm.pendingCell=info;
+  renderFarmSeedPanel();
+  $('farmSeedPanel').style.display='block';
+  if(document.pointerLockElement) document.exitPointerLock();
+  Sound.ui();
+}
+try{ $('farmSeedClose').onclick=()=>{ $('farmSeedPanel').style.display='none';
+  Farm.pendingCell=null; }; }catch(e){}
+function doFarmAction(info,cropOverride){
+  if(!info||!started||P.riding||P.busId) return;
+  if(info.action==='plant'&&!cropOverride){
+    // 手机点播种先选种（小面板显示持有数）；桌面按当前种子直接种，R 换种
+    if(isTouchUi()||(inventory.farm[FARM_CROPS[Farm.seed].seed]|0)<1){
+      openFarmSeedPanel(info); return;
+    }
+    cropOverride=Farm.seed;
+  }
+  if(landOnline()){
+    if(!Social.account){ toast(farmT('fr_need_account')); return; }
+    Net.send({type:'farm_action',action:info.action,plotId:info.plot.id,
+      cell:info.idx,crop:info.action==='plant'?cropOverride:undefined});
+    return;
+  }
+  // 单机本地同规则
+  const plot=info.plot, idx=info.idx;
+  if(!Farm.local[plot.id]) Farm.local[plot.id]={cells:{}};
+  const cells=Farm.local[plot.id].cells, cell=cells[idx]||null;
+  const fail=r=>toast(farmT('farmFail')
+    .replace('{r}',farmT('fr_'+r)||r));
+  if(info.action==='till'){
+    if(cell) return fail('cell_occupied');
+    const clash=(Land.local.buildings||[]).some(b=>{
+      if((b.level||0)!==0) return false;
+      const pos=buildingWorldPos(plot,b);
+      return Math.hypot(pos.x-info.center.x,pos.z-info.center.z)<2.0; });
+    if(clash) return fail('cell_occupied_building');
+    cells[idx]={state:'tilled',crop:null,progress:0,wateredUntil:0,
+      fertilized:false,plantedAt:null};
+    toast(farmT('okTill'));
+  }else if(info.action==='plant'){
+    if(!cell||cell.state!=='tilled') return fail('cell_occupied');
+    const seed=FARM_CROPS[cropOverride].seed;
+    if((inventory.farm[seed]|0)<1) return fail('not_enough_seed');
+    inventory.farm[seed]--;
+    cell.state='growing'; cell.crop=cropOverride; cell.progress=0;
+    cell.fertilized=false; cell.plantedAt=Date.now();
+    toast(farmT('okPlant').replace('{crop}',farmT('crop_'+cropOverride)));
+  }else if(info.action==='water'){
+    if(!cell) return fail('not_tilled');
+    cell.wateredUntil=Date.now()+3*60*1000;
+    toast(farmT('okWater'));
+  }else if(info.action==='fertilize'){
+    if(!cell||cell.state!=='growing') return fail('not_growing');
+    if(cell.fertilized) return fail('already_fertilized');
+    if((inventory.farm.fertilizer|0)<1) return fail('not_enough_fertilizer');
+    inventory.farm.fertilizer--; cell.fertilized=true;
+    toast(farmT('okFertilize'));
+  }else if(info.action==='harvest'){
+    if(!cell||cell.state!=='growing') return fail('not_growing');
+    if((cell.progress||0)<1) return fail('not_mature');
+    const product=FARM_CROPS[cell.crop].product;
+    const qty=2+Math.floor(Math.random()*3)+(cell.fertilized?1:0);
+    inventory.farm[product]+=qty;
+    cells[idx]={state:'tilled',crop:null,progress:0,
+      wateredUntil:cell.wateredUntil||0,fertilized:false,plantedAt:null};
+    Sound.coin();
+    toast(farmT('okHarvest').replace('{item}',farmT('item_'+product))
+      .replace('{n}',qty));
+  }
+  Sound.ui();
+  rebuildFarmPlot(plot); updateHudCounts(); renderBackpack(); saveGame();
+}
+/* ---- 田格 3D 渲染：土垄 + 作物按阶段（种子包/芽/苗/成熟果实），所有地块可见 ---- */
+const _farmMats=new Map();
+function farmMat(color){
+  if(!_farmMats.has(color))
+    _farmMats.set(color,new THREE.MeshLambertMaterial({color}));
+  return _farmMats.get(color);
+}
+function farmBox(w,h,d,color,x,y,z){
+  const m=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),farmMat(color));
+  m.position.set(x,y,z); m.castShadow=true; m.receiveShadow=true; return m;
+}
+function makeFarmCellMesh(plot,idx,cell){
+  const c=farmCellCenter(plot,idx);
+  const g=new THREE.Group(); g.position.set(c.x,0.02,c.z);
+  const rain=Env.weather==='rain'||Env.weather==='heavy_rain';
+  const wet=cell&&(rain||(cell.wateredUntil||0)>Date.now());
+  g.add(farmBox(2.6,0.14,2.6,wet?0x5a3d28:0x8a6a48,0,0.07,0)); // 土床（湿深干浅）
+  for(const oz of [-0.85,0,0.85]) // 土垄
+    g.add(farmBox(2.6,0.12,0.34,wet?0x4a3220:0x75552f,0,0.16,oz));
+  if(cell&&cell.fertilized) // 施肥标记：白色小粒
+    for(const [ox,oz] of [[-1,-1],[1,-1],[-1,1],[1,1]])
+      g.add(farmBox(0.16,0.08,0.16,0xf2f5ee,ox,0.2,oz));
+  if(!cell||cell.state!=='growing') return g;
+  const def=FARM_CROPS[cell.crop]; if(!def) return g;
+  const stage=farmStageOf(cell.progress||0);
+  for(const ox of [-0.55,0.55]) for(const oz of [-0.55,0.55]){
+    if(stage===0){ // 种子小土包
+      const mound=new THREE.Mesh(new THREE.SphereGeometry(0.22,8,6),
+        farmMat(0x6e4f30));
+      mound.scale.y=0.55; mound.position.set(ox,0.2,oz);
+      mound.castShadow=true; g.add(mound);
+      continue;
+    }
+    const h=stage===1?0.35:stage===2?0.75:1.05;
+    const stem=new THREE.Mesh(new THREE.CylinderGeometry(0.035,0.05,h,6),
+      farmMat(0x3f7d3a));
+    stem.position.set(ox,0.18+h/2,oz); stem.castShadow=true; g.add(stem);
+    const leaf=new THREE.Mesh(new THREE.SphereGeometry(
+      stage===1?0.16:stage===2?0.3:0.36,8,6),farmMat(def.leaf));
+    leaf.scale.y=0.72; leaf.position.set(ox,0.22+h,oz);
+    leaf.castShadow=true; g.add(leaf);
+    if(stage===3){ // 成熟果实：颜色区分四作物
+      const fruit=new THREE.Mesh(new THREE.SphereGeometry(0.2,9,7),
+        farmMat(def.fruit));
+      if(cell.crop==='corn') fruit.scale.set(0.65,1.5,0.65);
+      else if(cell.crop==='maodou') fruit.scale.set(1.5,0.55,0.55);
+      else if(cell.crop==='wheat') fruit.scale.set(0.6,1.4,0.6);
+      fruit.position.set(ox+0.22,0.3+h,oz+0.1);
+      fruit.castShadow=true; g.add(fruit);
+    }
+  }
+  return g;
+}
+function rebuildFarmPlot(plot){
+  let grp=Farm.groups.get(plot.id);
+  if(!grp){ grp=new THREE.Group(); scene.add(grp);
+    Farm.groups.set(plot.id,grp); }
+  while(grp.children.length) grp.remove(grp.children[0]);
+  const cells=farmCellsOf(plot.id);
+  const showGrid=isMyPlot(plot)||isTeammatePlot(plot);
+  for(let idx=0;idx<16;idx++){
+    const cell=cells[idx]||null;
+    if(cell){ grp.add(makeFarmCellMesh(plot,idx,cell)); continue; }
+    if(showGrid){ // 自己/队友地块空田格淡显，知道在哪开垦
+      const c=farmCellCenter(plot,idx);
+      const pad=new THREE.Mesh(new THREE.PlaneGeometry(2.6,2.6),
+        new THREE.MeshLambertMaterial({color:0x8a6a48,transparent:true,
+          opacity:0.16,depthWrite:false}));
+      pad.rotation.x=-Math.PI/2; pad.position.set(c.x,0.06,c.z);
+      grp.add(pad);
+    }
+  }
+}
+function rebuildAllFarm(){ for(const pl of PLOTS) rebuildFarmPlot(pl); }
+function applyFarmSnapshot(farm){
+  Farm.server=(farm&&typeof farm==='object')?farm:{};
+  rebuildAllFarm();
+}
+function handleFarmMessage(msg){
+  if(msg.type==='farm_state'){ applyFarmSnapshot(msg.farm); return true; }
+  if(msg.type==='farm_result'){
+    if(msg.ok){
+      if(msg.action==='till') toast(farmT('okTill'));
+      else if(msg.action==='plant') toast(farmT('okPlant')
+        .replace('{crop}',farmT('crop_'+msg.crop)));
+      else if(msg.action==='water') toast(farmT('okWater'));
+      else if(msg.action==='fertilize') toast(farmT('okFertilize'));
+      else if(msg.action==='harvest'){ Sound.coin();
+        toast(farmT('okHarvest')
+          .replace('{item}',farmT('item_'+(msg.yield&&msg.yield.item)))
+          .replace('{n}',msg.yield?msg.yield.qty:0)); }
+      Sound.ui();
+    }else{
+      toast(farmT('farmFail').replace('{r}',
+        farmT('fr_'+msg.reason)||String(msg.reason||'')));
+    }
+    return true;
+  }
+  return false;
+}
+function updateFarm(dt){
+  // 单机生长推进（联机以服务端 farm_state 为准，不本地推算）
+  const now=Date.now();
+  if(!landOnline()&&started){
+    const dtMs=Math.min(5000,now-Farm.lastTick);
+    if(dtMs>0){
+      const rain=Env.weather==='rain'||Env.weather==='heavy_rain';
+      let stageChanged=false;
+      for(const [pid,pf] of Object.entries(Farm.local)){
+        for(const cell of Object.values(pf.cells||{})){
+          if(cell.state!=='growing'||!FARM_CROPS[cell.crop]) continue;
+          if(rain) cell.wateredUntil=Math.max(cell.wateredUntil||0,now+180000);
+          if((cell.progress||0)>=1) continue;
+          const wet=rain||(cell.wateredUntil||0)>now;
+          const before=farmStageOf(cell.progress||0);
+          cell.progress=Math.min(1,(cell.progress||0)+
+            dtMs/(FARM_CROPS[cell.crop].growMin*60000)*
+            (wet?1.6:0.7)*(rain?1.8:1)*(cell.fertilized?1.5:1));
+          if(farmStageOf(cell.progress)!==before) stageChanged=true;
+        }
+      }
+      if(stageChanged) rebuildAllFarm();
+    }
+  }
+  Farm.lastTick=now;
+  // 最近可操作田格高亮框
+  if(!Farm.highlight){
+    Farm.highlight=new THREE.Mesh(new THREE.RingGeometry(1.45,1.62,4),
+      new THREE.MeshBasicMaterial({color:0xffd23d,transparent:true,
+        opacity:0.9,side:THREE.DoubleSide,depthWrite:false}));
+    Farm.highlight.rotation.x=-Math.PI/2;
+    Farm.highlight.rotation.z=Math.PI/4;
+    Farm.highlight.visible=false; scene.add(Farm.highlight);
+  }
+  const info=started&&!P.riding&&!P.busId?nearestFarmAction(3):null;
+  if(info){ Farm.highlight.visible=true;
+    Farm.highlight.position.set(info.center.x,0.24,info.center.z); }
+  else Farm.highlight.visible=false;
+}
+rebuildAllFarm();
 
 /* ============ 六期：NPC村民 + 任务系统 ============
    NPC 巡逻确定性函数与服务端一致（welcome 下发清单+serverTime 校准时钟；
@@ -11823,13 +12337,15 @@ function saveGame(){
       : {x:P.x,z:P.z};
     localStorage.setItem(SAVE_KEY,JSON.stringify({v:1,name:playerName,lang,
       x:savePos.x,z:savePos.z,heading:P.heading,yaw:P.yaw,wood:inventory.items.wood.count,
-      fish:{...inventory.fish},ores:{...inventory.ores},coins:roundCoins(inventory.coins),
+      fish:{...inventory.fish},ores:{...inventory.ores},farm:{...inventory.farm},coins:roundCoins(inventory.coins),
       tools:{...inventory.tools},gear:sanitizeGearLocal(inventory.gear),
       showMyName,camDist:P.camDist,nodes:nodeSave,
       bikes:bikes.map(b=>({id:b.id,x:b.x,z:b.z,heading:b.heading})),trees,markers,audio:{...audioSettings},
       land:{plotId:Land.local.plotId,expiresAt:Land.local.expiresAt,
         buildings:Land.local.buildings,name:Land.local.name||null,
         houseModels:Land.local.houseModels||[]},
+      farmLocal:(typeof Farm!=='undefined'?Farm.local:{}),
+      farmSeed:(typeof Farm!=='undefined'?Farm.seed:'cabbage'),
       quests:Quest.local,wishes:Wish.local,
       fishDex:fishDexEnsureLocal(),saved_at:Date.now()}));
     $('saveState').textContent=I18N[lang].saved+' '+new Date().toLocaleTimeString();
@@ -11924,6 +12440,12 @@ function start(skipConnect){
       FishDex.local=SAVE.fishDex; fishDexEnsureLocal(); refreshFishDexUi();
     if(SAVE.ores) for(const k of ORE_KINDS)
       if(Number.isInteger(SAVE.ores[k])) inventory.ores[k]=SAVE.ores[k];
+    if(SAVE.farm) for(const k of FARM_ITEM_IDS)
+      if(Number.isInteger(SAVE.farm[k])) inventory.farm[k]=SAVE.farm[k];
+    if(SAVE.farmLocal&&typeof Farm!=='undefined') Farm.local=SAVE.farmLocal;
+    if(SAVE.farmSeed&&FARM_CROPS[SAVE.farmSeed]&&typeof Farm!=='undefined')
+      Farm.seed=SAVE.farmSeed;
+    try{ rebuildAllFarm(); }catch(e){}
     if(isFinite(SAVE.coins)&&SAVE.coins>=0) inventory.coins=roundCoins(SAVE.coins);
     if(SAVE.tools) for(const k of ['stone_axe','stone_pick']) // 旧存档无 tools 时保持 0
       if(Number.isInteger(SAVE.tools[k]))
@@ -12012,6 +12534,11 @@ function currentContextAction(){
     if(fishing.phase==='net_aim') return {id:'net',label:ctxLabel('ctxNet'),fn:tryInteract};
     return {id:'reel',label:ctxLabel('ctxReel'),fn:tryInteract};
   }
+  const farmInfo=nearestFarmAction(3); // 田格<=3m 优先于租地/建造按钮
+  if(farmInfo) return {id:'farm:'+farmInfo.plot.id+':'+farmInfo.idx+':'+
+      farmInfo.action+':'+Farm.seed+':'+
+      (inventory.farm[FARM_CROPS[Farm.seed].seed]|0),
+    label:farmActionLabel(farmInfo),fn:()=>doFarmAction(farmInfo)};
   const landInner=landCtxAction(2); if(landInner) return landInner;
   // 地块内/贴边(<=2m)必现租地/建造/宅基地：仅次于骑行/公交上/钓鱼中，
   // NPC/动物/公交上车/工作台不得抢占（走进空地却没有租地按键的根因修复）
@@ -12389,6 +12916,7 @@ function animate(){
   Net.tick(dt);
   ChunkManager.tick(dt,P.x,P.z); // chunk 3×3 加载/卸载+分帧构建队列
   updateLand(dt);
+  updateFarm(dt); // 种田单机生长+田格高亮
   updateNpcs(dt); // 六期 NPC 巡逻/面向玩家/追踪条
   if(typeof updateWishes==='function') updateWishes(dt); // 心愿可见性/送别粒子
   for(const b of bikes) if(!(P.riding&&B===b)){
@@ -12492,6 +13020,7 @@ function animate(){
         :tx('struggleHold',fishT('struggleHold')))
       :fishing.phase==='lure'?tx('lureHint',fishT('lureHint'))
       :fishing.phase==='net_aim'?tx('netAimHint',fishT('netAimHint')):I18N[lang].waitBite;
+    else if(nearestFarmAction(3)) msg=farmHintText(nearestFarmAction(3)); // 田格提示优先
     else if(landHint(2)) msg=landHint(2); // 地块内/贴边优先 plotHint(按G)，不被砍树等盖住
     else if(typeof nearestWish==='function'&&nearestWish(3.6)&&
         nearestWish(3.6).visible)
@@ -12543,6 +13072,8 @@ window.__maodou={resources,nodes,houses,colliders,inventory,player:P,bikes,Sound
   get TouchLayout(){return TouchLayout;},
   renderRename,updateResetVisibility,View,toggleView,setViewMode,isFirstPerson,renderViewUi,
   landPlotState,canBuildPlot,buildTarget,tryPlaceBuilding,tryDemolishBuilding,
+  Farm,FARM_CROPS,FARM_ITEM_IDS,farmCellCenter,nearestFarmAction,doFarmAction,
+  farmHintText,cycleFarmSeed,buyAtShop,itemName,itemOwned,
   plotDisplayName,houseModels,rotateBuildings,houseRefund,openProfileCard,
   renderAccountSecurity,applyHudExpanded,compassText,
   Quest,NPCS,QUEST_DEFS,npcPosAtClient,nearestNpc,openNpcDialog,toggleQuestPanel,
