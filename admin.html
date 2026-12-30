@@ -119,6 +119,23 @@
             <option value="fog">雾</option>
           </select></label>
         <button id="weatherBtn">切天气</button>
+        <label>季节
+          <select id="seasonSel">
+            <option value="auto">自动（真实日期）</option>
+            <option value="spring">春季</option><option value="summer">夏季</option>
+            <option value="autumn">秋季</option><option value="winter">冬季</option>
+          </select></label>
+        <button id="seasonBtn">设季节</button>
+        <label>节日
+          <select id="festivalSel">
+            <option value="auto">自动（真实日期）</option>
+            <option value="none">无节日</option>
+            <option value="new_year">元旦</option>
+            <option value="spring_festival">春节</option>
+            <option value="dragon_boat">端午</option>
+            <option value="mid_autumn">中秋</option>
+          </select></label>
+        <button id="festivalBtn">设节日</button>
         <label>游戏时间
           <input id="timeHour" type="number" min="0" max="23" value="8" style="width:64px"> 时
           <input id="timeMin" type="number" min="0" max="59" value="0" style="width:64px"> 分</label>
@@ -233,6 +250,7 @@ const REASONS = { bad_credentials:'用户名或密码错误', bad_username:'用�
   nothing_to_grant:'没有要发的东西', unknown_plot:'地块不存在',
   plot_free:'地块未出租', no_such_report:'举报不存在', empty:'内容为空',
   unknown_weather:'未知天气', bad_time:'时间不对',
+  unknown_season:'未知季节', unknown_festival:'未知节日',
   uid_taken:'该 ID 已被其他账号占用',
   bad_uid:'ID 不合法（须为 1–999999 的整数）',
   bad_password_format:'密码格式不对（须为 6–64 位）' };
@@ -384,10 +402,16 @@ function renderOverview() {
     '<div class="stat"><b>' + esc(v) + '</b><span>' + esc(k) + '</span></div>').join('');
   const hh = String(o.gameHour).padStart(2, '0');
   const mm = String(o.gameMinute).padStart(2, '0');
+  const SEASON = { spring:'春季', summer:'夏季', autumn:'秋季', winter:'冬季' };
+  const FESTIVAL = { new_year:'元旦', spring_festival:'春节',
+    dragon_boat:'端午', mid_autumn:'中秋' };
   $('envLine').textContent = '服务器时间 ' +
     new Date(o.serverTime).toLocaleString('zh-CN') +
     ' · 游戏内 ' + hh + ':' + mm +
-    ' · 天气 ' + (WEATHER[o.env && o.env.weather] || '—');
+    ' · 天气 ' + (WEATHER[o.env && o.env.weather] || '—') +
+    ' · 季节 ' + (SEASON[o.env && o.env.season] || '—') +
+    ' · 节日 ' + (o.env && o.env.festival
+      ? (FESTIVAL[o.env.festival] || o.env.festival) : '无');
   if (o.env && o.env.weather) $('weatherSel').value = o.env.weather;
 }
 const matchQ = (q, parts) => !q ||
@@ -690,6 +714,10 @@ $('announceBtn').onclick = () => {
 };
 $('weatherBtn').onclick = () =>
   send({ type:'gm_set_weather', weather:$('weatherSel').value });
+$('seasonBtn').onclick = () =>
+  send({ type:'gm_set_season', season:$('seasonSel').value });
+$('festivalBtn').onclick = () =>
+  send({ type:'gm_set_festival', festival:$('festivalSel').value });
 $('timeBtn').onclick = () => send({ type:'gm_set_time',
   minutes:(Number($('timeHour').value) || 0) * 60 +
           (Number($('timeMin').value) || 0) });

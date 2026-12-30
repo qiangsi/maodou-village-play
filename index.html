@@ -1409,6 +1409,10 @@
     <button class="act alt" id="gmWeatherBtn">切天气</button>
     <input id="gmHour" type="number" min="0" max="23" step="1" value="10" style="width:70px">
     <button class="act alt" id="gmTimeBtn">设时间</button></div>
+  <div class="row2"><select id="gmSeasonSel"></select>
+    <button class="act alt" id="gmSeasonBtn">设季节</button>
+    <select id="gmFestivalSel"></select>
+    <button class="act alt" id="gmFestivalBtn">设节日</button></div>
   <h4 id="t-gmPlots">地块</h4><div class="list" id="gmPlotList"></div>
   <h4 id="t-gmReports">举报列表</h4><div class="list" id="gmReportList"></div>
 </div>
@@ -1743,6 +1747,59 @@ const ENV_I18N={
   npcNight:'夜も更けました。村民は休んでいます。また明日どうぞ。'}};
 function et(key){ const d=ENV_I18N[lang]||ENV_I18N['zh-CN'];
   return d[key]||ENV_I18N['zh-CN'][key]||key; }
+
+/* 季节节日文案（四语，2026-12-30）：HUD 季节/节日、节日任务、GM 控件 */
+const SEASON_I18N={
+'zh-CN':{season_spring:'春季',season_summer:'夏季',season_autumn:'秋季',season_winter:'冬季',
+ festival_new_year:'元旦',festival_spring_festival:'春节',festival_dragon_boat:'端午',festival_mid_autumn:'中秋',
+ festivalTag:'🎉 {festival}限定',festivalNotNow:'现在不是{festival}，做不了',
+ taskTitle:'🎉 节日任务',taskAvailable:'{festival}期间烹饪任一节日食谱，可领 {reward} 豆币',
+ taskReady:'节日食谱已完成，奖励可领取！',taskClaimed:'本节日奖励已领取，明年再来',
+ taskClaimBtn:'领取 {reward} 豆币',taskGuest:'访客不能领取节日奖励，注册账号后烹饪节日食谱可领',
+ taskSolo:'节日任务奖励需联机账号领取（单机可烹饪节日食谱）',
+ claimOk:'节日奖励到账 +{n} 豆币',claimFail:'领取失败：{r}',
+ claim_need_account:'访客不能领取，注册账号后再来',claim_not_ready:'还没完成：先烹饪一道节日食谱',
+ claim_already_claimed:'本节日已领取过',claim_no_festival:'现在没有节日',claim_coin_overflow:'豆币已满',
+ seasonCropNote:'{season}生长倍率（叠加浇水/雨/施肥）',
+ gmSeason:'设季节',gmFestival:'设节日',gmAuto:'自动（真实日期）',gmNone:'无节日'},
+'zh-TW':{season_spring:'春季',season_summer:'夏季',season_autumn:'秋季',season_winter:'冬季',
+ festival_new_year:'元旦',festival_spring_festival:'春節',festival_dragon_boat:'端午',festival_mid_autumn:'中秋',
+ festivalTag:'🎉 {festival}限定',festivalNotNow:'現在不是{festival}，做不了',
+ taskTitle:'🎉 節日任務',taskAvailable:'{festival}期間烹飪任一節日食譜，可領 {reward} 豆幣',
+ taskReady:'節日食譜已完成，獎勵可領取！',taskClaimed:'本節日獎勵已領取，明年再來',
+ taskClaimBtn:'領取 {reward} 豆幣',taskGuest:'訪客不能領取節日獎勵，註冊帳號後烹飪節日食譜可領',
+ taskSolo:'節日任務獎勵需聯機帳號領取（單機可烹飪節日食譜）',
+ claimOk:'節日獎勵到帳 +{n} 豆幣',claimFail:'領取失敗：{r}',
+ claim_need_account:'訪客不能領取，註冊帳號後再來',claim_not_ready:'還沒完成：先烹飪一道節日食譜',
+ claim_already_claimed:'本節日已領取過',claim_no_festival:'現在沒有節日',claim_coin_overflow:'豆幣已滿',
+ seasonCropNote:'{season}生長倍率（疊加澆水/雨/施肥）',
+ gmSeason:'設季節',gmFestival:'設節日',gmAuto:'自動（真實日期）',gmNone:'無節日'},
+'en':{season_spring:'Spring',season_summer:'Summer',season_autumn:'Autumn',season_winter:'Winter',
+ festival_new_year:'New Year',festival_spring_festival:'Spring Festival',festival_dragon_boat:'Dragon Boat Festival',festival_mid_autumn:'Mid-Autumn Festival',
+ festivalTag:'🎉 {festival} only',festivalNotNow:'Not {festival} right now — cannot cook this',
+ taskTitle:'🎉 Festival task',taskAvailable:'Cook any festival dish during {festival} to claim {reward} bean coins',
+ taskReady:'Festival dish done — reward ready to claim!',taskClaimed:'Reward claimed for this festival; see you next year',
+ taskClaimBtn:'Claim {reward} coins',taskGuest:'Guests cannot claim the festival reward — register, then cook a festival dish',
+ taskSolo:'Festival rewards need an online account (solo you can still cook festival dishes)',
+ claimOk:'Festival reward +{n} bean coins',claimFail:'Claim failed: {r}',
+ claim_need_account:'Guests cannot claim — register first',claim_not_ready:'Not done yet: cook a festival dish first',
+ claim_already_claimed:'Already claimed this festival',claim_no_festival:'No festival right now',claim_coin_overflow:'Coin wallet is full',
+ seasonCropNote:'{season} growth factor (stacks with watering/rain/fertilizer)',
+ gmSeason:'Set season',gmFestival:'Set festival',gmAuto:'Auto (real date)',gmNone:'No festival'},
+'ja':{season_spring:'春',season_summer:'夏',season_autumn:'秋',season_winter:'冬',
+ festival_new_year:'元日',festival_spring_festival:'春節',festival_dragon_boat:'端午',festival_mid_autumn:'中秋',
+ festivalTag:'🎉 {festival}限定',festivalNotNow:'今は{festival}ではないので作れません',
+ taskTitle:'🎉 お祭り任務',taskAvailable:'{festival}の間にお祭り料理を1品作ると {reward} 豆コインもらえます',
+ taskReady:'お祭り料理完成！報酬を受け取れます',taskClaimed:'今年の報酬は受取済みです。また来年',
+ taskClaimBtn:'{reward} 豆コインを受け取る',taskGuest:'ゲストは報酬を受け取れません。登録してお祭り料理を作りましょう',
+ taskSolo:'お祭り報酬はオンラインアカウントが必要です（ソロでも料理はできます）',
+ claimOk:'お祭り報酬 +{n} 豆コイン',claimFail:'受取に失敗：{r}',
+ claim_need_account:'ゲストは受け取れません。先に登録してください',claim_not_ready:'まだ未完了：先にお祭り料理を作りましょう',
+ claim_already_claimed:'今年は受取済みです',claim_no_festival:'今はお祭りではありません',claim_coin_overflow:'豆コインがいっぱいです',
+ seasonCropNote:'{season}の成長倍率（水やり・雨・肥料と重なります）',
+ gmSeason:'季節を設定',gmFestival:'お祭りを設定',gmAuto:'自動（実際の日付）',gmNone:'お祭りなし'}};
+function st(key){ const d=SEASON_I18N[lang]||SEASON_I18N['zh-CN'];
+  return d[key]||SEASON_I18N['zh-CN'][key]||key; }
 
 /* 反馈包文案（四语，沿用 et() 扩展键方式）：地块改名/房屋模型包/账号安全/
    HUD 精简/资料卡/虚拟地名。真实地名只保留乔村、浍河，其余虚拟化。 */
@@ -2544,9 +2601,11 @@ const COOK_I18N={
  cr_too_far:'离灶台/篝火太远，走近再烹饪',cr_not_enough_materials:'材料不足',
  cr_item_overflow:'背包放不下了',cr_on_bus:'公交上不能烹饪/吃东西',
  cr_not_food:'这不是食物',cr_not_enough_item:'背包里没有这道菜',
+ cr_festival_only:'节日限定食谱，现在不是这个节日，做不了',
  item_grilled_fish:'烤鱼',item_fish_soup:'鱼汤',item_stir_maodou:'炒毛豆',
  item_egg_pancake:'鸡蛋饼',item_corn_porridge:'玉米粥',item_cabbage_fish_stew:'白菜炖鱼',
- item_shrimp_egg:'虾仁炒蛋',item_steamed_crab:'蒸螃蟹',item_crab_noodles:'蟹黄面'},
+ item_shrimp_egg:'虾仁炒蛋',item_steamed_crab:'蒸螃蟹',item_crab_noodles:'蟹黄面',
+ item_jiaozi:'饺子',item_niangao:'年糕',item_zongzi:'粽子',item_mooncake:'月饼',item_tangyuan:'汤圆'},
 'zh-TW':{cook:'烹飪',cookOpen:'🍳 烹飪',ctxCook:'🍳 烹飪 · 工作台',
  hintCook:'按 F 打開烹飪（灶台/篝火旁）',panelTitle:'🍳 烹飪',
  panelNote:'在工作台旁的灶台或自家篝火旁烹飪：材料開始時扣除，一次一鍋，到時自動進背包。成品可在背包吃（移速/採集加速）、賣給收購站或交易。',
@@ -2560,9 +2619,11 @@ const COOK_I18N={
  cr_too_far:'離灶台/篝火太遠，走近再烹飪',cr_not_enough_materials:'材料不足',
  cr_item_overflow:'背包放不下了',cr_on_bus:'公車上不能烹飪/吃東西',
  cr_not_food:'這不是食物',cr_not_enough_item:'背包裡沒有這道菜',
+ cr_festival_only:'節日限定食譜，現在不是這個節日，做不了',
  item_grilled_fish:'烤魚',item_fish_soup:'魚湯',item_stir_maodou:'炒毛豆',
  item_egg_pancake:'雞蛋餅',item_corn_porridge:'玉米粥',item_cabbage_fish_stew:'白菜燉魚',
- item_shrimp_egg:'蝦仁炒蛋',item_steamed_crab:'蒸螃蟹',item_crab_noodles:'蟹黃麵'},
+ item_shrimp_egg:'蝦仁炒蛋',item_steamed_crab:'蒸螃蟹',item_crab_noodles:'蟹黃麵',
+ item_jiaozi:'餃子',item_niangao:'年糕',item_zongzi:'粽子',item_mooncake:'月餅',item_tangyuan:'湯圓'},
 'en':{cook:'Cooking',cookOpen:'🍳 Cook',ctxCook:'🍳 Cook · Workbench',
  hintCook:'Press F to cook (at the stove / campfire)',panelTitle:'🍳 Cooking',
  panelNote:'Cook at the stove by the workbench or at your campfire: ingredients are taken when you start, one pot at a time, and the dish lands in your backpack when done. Eat it from the backpack (speed / gathering boost), sell it at the stall, or trade it.',
@@ -2576,9 +2637,11 @@ const COOK_I18N={
  cr_too_far:'Too far from the stove/campfire — walk closer',cr_not_enough_materials:'Not enough ingredients',
  cr_item_overflow:'Backpack is full',cr_on_bus:'Cannot cook/eat on the bus',
  cr_not_food:'That is not food',cr_not_enough_item:'You do not have that dish',
+ cr_festival_only:'Festival-only recipe — that festival is not on right now',
  item_grilled_fish:'Grilled fish',item_fish_soup:'Fish soup',item_stir_maodou:'Stir-fried maodou beans',
  item_egg_pancake:'Egg pancake',item_corn_porridge:'Corn porridge',item_cabbage_fish_stew:'Cabbage & fish stew',
- item_shrimp_egg:'Shrimp & egg stir-fry',item_steamed_crab:'Steamed crab',item_crab_noodles:'Crab roe noodles'},
+ item_shrimp_egg:'Shrimp & egg stir-fry',item_steamed_crab:'Steamed crab',item_crab_noodles:'Crab roe noodles',
+ item_jiaozi:'Dumplings',item_niangao:'New Year rice cake',item_zongzi:'Zongzi',item_mooncake:'Mooncake',item_tangyuan:'Tangyuan'},
 'ja':{cook:'料理',cookOpen:'🍳 料理',ctxCook:'🍳 料理 · 作業台',
  hintCook:'Fキーで料理（かまど／焚き火のそば）',panelTitle:'🍳 料理',
  panelNote:'作業台横のかまど、または自分の焚き火で料理できます。材料は開始時に消費、一度に一鍋、完成すると自動でリュックに入ります。リュックから食べる（移動／採集加速）、買取所で売る、取引もできます。',
@@ -2592,12 +2655,14 @@ const COOK_I18N={
  cr_too_far:'かまど／焚き火から遠すぎます。近づいてください',cr_not_enough_materials:'材料不足',
  cr_item_overflow:'リュックがいっぱいです',cr_on_bus:'バスの中では料理／食事できません',
  cr_not_food:'食べ物ではありません',cr_not_enough_item:'その料理を持っていません',
+ cr_festival_only:'お祭り限定レシピです。今はそのお祭りではありません',
  item_grilled_fish:'焼き魚',item_fish_soup:'魚のスープ',item_stir_maodou:'枝豆炒め',
  item_egg_pancake:'卵焼き餅',item_corn_porridge:'トウモロコシ粥',item_cabbage_fish_stew:'白菜と魚の煮込み',
- item_shrimp_egg:'エビと卵の炒め物',item_steamed_crab:'蒸しガニ',item_crab_noodles:'蟹味噌麺'}};
+ item_shrimp_egg:'エビと卵の炒め物',item_steamed_crab:'蒸しガニ',item_crab_noodles:'蟹味噌麺',
+ item_jiaozi:'餃子',item_niangao:'ニエンガオ',item_zongzi:'ちまき',item_mooncake:'月餅',item_tangyuan:'湯圓'}};
 function cookT(key){ const d=COOK_I18N[lang]||COOK_I18N['zh-CN'];
   return d[key]||COOK_I18N['zh-CN'][key]||key; }
-const BUILD_VERSION='2026-12-30.3'; // 版本标识：登录页/HUD 显示，排查缓存旧版
+const BUILD_VERSION='2026-12-30.4'; // 版本标识：登录页/HUD 显示，排查缓存旧版
 const DEFAULT_SERVER='wss://1-94-255-126.sslip.io';
 // 默认联机：无 ?server= 也连默认服务器（旧版无参数=单机，互相看不见的根因）；
 // ?server= 覆盖，?solo=1 才单机
@@ -3139,6 +3204,17 @@ function applyLang(){
     $('t-detailNote').textContent=et('detailNote');
     $('t-gmEnv').textContent=et('gmEnv'); $('gmWeatherBtn').textContent=et('gmWeather');
     $('gmTimeBtn').textContent=et('gmTime'); $('gmHour').placeholder=et('gmTimePh');
+    const ss=$('gmSeasonSel'); if(ss){ const curS=ss.value; ss.innerHTML='';
+      for(const v of ['auto','spring','summer','autumn','winter']){
+        const o=document.createElement('option'); o.value=v;
+        o.textContent=v==='auto'?st('gmAuto'):st('season_'+v); ss.appendChild(o); }
+      ss.value=curS||'auto'; $('gmSeasonBtn').textContent=st('gmSeason'); }
+    const fs2=$('gmFestivalSel'); if(fs2){ const curF=fs2.value; fs2.innerHTML='';
+      for(const v of ['auto','none','new_year','spring_festival','dragon_boat','mid_autumn']){
+        const o=document.createElement('option'); o.value=v;
+        o.textContent=v==='auto'?st('gmAuto'):v==='none'?st('gmNone')
+          :st('festival_'+v); fs2.appendChild(o); }
+      fs2.value=curF||'auto'; $('gmFestivalBtn').textContent=st('gmFestival'); }
     const ws=$('gmWeatherSel'), cur=ws.value; ws.innerHTML='';
     for(const w of ['sunny','cloudy','rain','heavy_rain','fog']){
       const o=document.createElement('option'); o.value=w;
@@ -3304,7 +3380,12 @@ const COOK_RECIPES={
  cabbage_fish_stew:{icon:'🍲',mats:{cabbage:2,carp:1},cookMs:14000,sellPrice:34,buff:{kind:'gather',mul:1.40,durMs:240000}},
  shrimp_egg:{icon:'🍤',mats:{shrimp:2,egg:1},cookMs:12000,sellPrice:30,buff:{kind:'speed',mul:1.25,durMs:180000}},
  steamed_crab:{icon:'🦀',mats:{crab:1},cookMs:10000,sellPrice:28,buff:{kind:'speed',mul:1.20,durMs:150000}},
- crab_noodles:{icon:'🍜',mats:{river_crab:1,wheat:1},cookMs:16000,sellPrice:62,buff:{kind:'gather',mul:1.50,durMs:300000}}};
+ crab_noodles:{icon:'🍜',mats:{river_crab:1,wheat:1},cookMs:16000,sellPrice:62,buff:{kind:'gather',mul:1.50,durMs:300000}},
+ jiaozi:{icon:'🥟',mats:{wheat:2,cabbage:1},cookMs:14000,sellPrice:52,festival:'spring_festival',buff:{kind:'gather',mul:1.45,durMs:300000}},
+ niangao:{icon:'🍡',mats:{wheat:1,corn:1},cookMs:12000,sellPrice:48,festival:'spring_festival',buff:{kind:'speed',mul:1.25,durMs:240000}},
+ zongzi:{icon:'🍙',mats:{wheat:1,maodou:1},cookMs:12000,sellPrice:50,festival:'dragon_boat',buff:{kind:'gather',mul:1.40,durMs:300000}},
+ mooncake:{icon:'🥮',mats:{wheat:2,egg:1},cookMs:14000,sellPrice:58,festival:'mid_autumn',buff:{kind:'speed',mul:1.30,durMs:300000}},
+ tangyuan:{icon:'🍥',mats:{wheat:1,egg:1},cookMs:10000,sellPrice:44,festival:'new_year',buff:{kind:'speed',mul:1.20,durMs:240000}}};
 const FOOD_IDS=Object.keys(COOK_RECIPES);
 const COOK_STATION={x:6,z:-8,range:5}; // 村灶台=工作台旁（客户端走近判定，服务端放宽 12m）
 const inventory = { items:{ wood:{item_id:'wood',name:'木材',count:0} },
@@ -4446,6 +4527,7 @@ const TREE_TOP_LOCAL=_treeLocal(0.35,4.85,0.2,0,0.6,0,1);
 const TREE_FRUIT_LOCAL=[_treeLocal(1.25,3.35,0.7,0,0,0,1),
   _treeLocal(-1.15,3.8,0.55,0,0,0,1),_treeLocal(0.45,3.05,-1.25,0,0,0,1)];
 const _tm=new THREE.Matrix4(),_tz=new THREE.Matrix4().makeScale(0,0,0);
+let seasonCanopyK=1,seasonFruitVisible=true; // 季节视觉：冬树冠收缩成雪顶、果实隐藏（applySeasonVisuals 改）
 const _m4=new THREE.Matrix4(),_q=new THREE.Quaternion(),_e=new THREE.Euler(),_v=new THREE.Vector3(),_s=new THREE.Vector3();
 function updateTreeMatrix(i){
   const r=resources[i];
@@ -4458,12 +4540,17 @@ function updateTreeMatrix(i){
   _e.set(Math.cos(r.fallDir)*tilt+shake,r.rot,Math.sin(r.fallDir)*tilt); _q.setFromEuler(_e);
   const sc=r.scale*grow;
   _m4.compose(_v.set(r.x,0,r.z),_q,_s.set(sc,sc,sc));
-  trunks.setMatrixAt(i,_m4); canopies.setMatrixAt(i,_m4);
+  trunks.setMatrixAt(i,_m4);
+  if(seasonCanopyK!==1){ // 树冠绕 y=3.4 收缩（冬 bare/雪顶），不重建场景
+    _tm.makeScale(seasonCanopyK,seasonCanopyK,seasonCanopyK)
+      .setPosition(0,3.4*(1-seasonCanopyK),0);
+    _tm.premultiply(_m4); canopies.setMatrixAt(i,_tm);
+  }else canopies.setMatrixAt(i,_m4);
   for(let k=0;k<2;k++){ _tm.multiplyMatrices(_m4,TREE_BRANCH_LOCAL[k]);
     treeBranches.setMatrixAt(i*2+k,_tm); }
   _tm.multiplyMatrices(_m4,TREE_TOP_LOCAL);
   treeTopCanopy.setMatrixAt(i,_tm);
-  const hasFruit=hash01(i*3.1)>0.45; // 约半数树结果
+  const hasFruit=seasonFruitVisible&&hash01(i*3.1)>0.45; // 约半数树结果（冬季隐藏）
   for(let k=0;k<3;k++){
     if(hasFruit){ _tm.multiplyMatrices(_m4,TREE_FRUIT_LOCAL[k]);
       treeFruit.setMatrixAt(i*3+k,_tm); }
@@ -5745,9 +5832,56 @@ try{ $('viewBtn').onclick=()=>toggleView();
    动物：确定性游荡（服务端时间函数，两边同位置，不广播），
    本地躲闪/亲近只是视觉偏移。性能：雨粒子单 Points、云/星星单
    Instanced/Points、动物 30 只低模且 120 米外不渲染。 */
+/* 季节节日（2026-12-30，与服务端共享协议）：联机以服务端 envSnapshot
+   的 season/festival 为准（规则与视觉同源）；单机按真实日期本地同公式
+   计算。URL ?season=&festival= 仅本地视觉预览覆盖（截图验收用，
+   festival=none 表示无节日），不影响烹饪/生长等规则判定。 */
+const SEASON_IDS=['spring','summer','autumn','winter'];
+const FESTIVAL_IDS=['new_year','spring_festival','dragon_boat','mid_autumn'];
+const FESTIVAL_DATES_CLIENT={spring_festival:{2026:'2026-02-17',2027:'2027-02-06',2028:'2028-01-26'},
+  dragon_boat:{2026:'2026-06-19',2027:'2027-06-09',2028:'2028-05-28'},
+  mid_autumn:{2026:'2026-09-25',2027:'2027-09-15',2028:'2028-10-03'}};
+const FESTIVAL_WINDOW_CLIENT={spring_festival:[-2,4],dragon_boat:[-1,1],mid_autumn:[-1,1]};
+const SEASON_CROP_FACTORS_CLIENT={spring:{maodou:1.5,cabbage:1.3},
+  summer:{corn:1.5,maodou:1.2},autumn:{wheat:1.5,corn:1.2},
+  winter:{cabbage:1.0,maodou:0.6,wheat:0.6,corn:0.6}};
+function seasonCropFactorClient(season,crop){
+  const t=SEASON_CROP_FACTORS_CLIENT[season];
+  return t&&typeof t[crop]==='number'?t[crop]:1; }
+function seasonFestivalAtClient(now){ // Asia/Shanghai 真实日期映射（同服务端）
+  const d=new Date(now+8*3600*1000);
+  const y=d.getUTCFullYear(),m=d.getUTCMonth()+1,dd=d.getUTCDate();
+  const season=m>=3&&m<=5?'spring':m>=6&&m<=8?'summer':m>=9&&m<=11?'autumn':'winter';
+  if((m===12&&dd===31)||(m===1&&dd<=2)) return {season,festival:'new_year'};
+  const todayMs=Date.UTC(y,m-1,dd);
+  for(const [festival,table] of Object.entries(FESTIVAL_DATES_CLIENT))
+    for(const dateS of Object.values(table)){
+      const [yy,mm,ddd]=dateS.split('-').map(Number);
+      const diff=Math.round((todayMs-Date.UTC(yy,mm-1,ddd))/86400000);
+      const [before,after]=FESTIVAL_WINDOW_CLIENT[festival];
+      if(diff>=before&&diff<=after) return {season,festival};
+    }
+  return {season,festival:null};
+}
+const SeasonPreview=(()=>{ // ?season=&festival= 视觉预览（非法值忽略并打日志，不静默）
+  try{ const q=new URLSearchParams(location.search);
+    const season=q.get('season'),festival=q.get('festival');
+    const out={season:null,festival:undefined};
+    if(season){ if(SEASON_IDS.includes(season)) out.season=season;
+      else console.warn('[maodou] ?season='+season+' 不合法，已忽略'); }
+    if(festival!==null){ if(festival==='none') out.festival=null;
+      else if(FESTIVAL_IDS.includes(festival)) out.festival=festival;
+      else console.warn('[maodou] ?festival='+festival+' 不合法，已忽略'); }
+    return out;
+  }catch(e){ return {season:null,festival:undefined}; } })();
+const _sfInit=seasonFestivalAtClient(Date.now());
 const Env={dayMs:24*60*1000,dayOffsetMs:0,clockOffset:0,
   weather:'sunny',weatherUntil:0,soloNextWeather:0,
+  season:_sfInit.season,festival:_sfInit.festival, // 规则值（服务端/单机真实日期）
   wet:0,hudTimer:0,rainLevel:0};
+function visualSeason(){ return SeasonPreview.season||Env.season; }
+function visualFestival(){ return SeasonPreview.festival!==undefined
+  ?SeasonPreview.festival:Env.festival; }
 function envNow(){ return Date.now()+Env.clockOffset; } // 服务端时间（单机=本地）
 function gameTimeAtClient(serverNow){
   const ms=((serverNow+Env.dayOffsetMs)%Env.dayMs+Env.dayMs)%Env.dayMs;
@@ -5770,6 +5904,15 @@ function applyEnvSnapshot(env,announce){
     Env.weather=env.weather; // 天气直接变，不弹提示（HUD 图标照常更新）
   }
   if(isFinite(env.weatherUntil)) Env.weatherUntil=env.weatherUntil;
+  let sfChanged=false;
+  if(env.season&&SEASON_IDS.includes(env.season)&&env.season!==Env.season){
+    Env.season=env.season; sfChanged=true; }
+  if('festival' in env&&(env.festival===null||FESTIVAL_IDS.includes(env.festival))&&
+      env.festival!==Env.festival){ Env.festival=env.festival; sfChanged=true; }
+  if(sfChanged){ applySeasonVisuals();
+    try{ if(cookOpen) renderCook(); }catch(e){}
+    try{ if(Net.connected) Net.send({type:'cook_state'}); }catch(e){} // 刷新节日任务
+  }
   renderEnvHud();
 }
 function compassText(){ // 方位文字（左上角 HUD 精简行 + 小地图下罗盘共用）
@@ -5782,8 +5925,11 @@ function renderEnvHud(){
   const gt=envGameTime();
   const icon=gt.isNight?'🌙':(gt.hour<8||gt.hour>=17?'🌇':'☀️');
   const wIcon={sunny:'☀️',cloudy:'⛅',rain:'🌧',heavy_rain:'⛈',fog:'🌫'}[Env.weather]||'';
+  const sIcon={spring:'🌸',summer:'🌻',autumn:'🍂',winter:'❄️'}[visualSeason()]||'';
   let txt=icon+' '+String(gt.hour).padStart(2,'0')+':'+
-    String(gt.minute).padStart(2,'0')+' · '+wIcon+' '+et('w_'+Env.weather);
+    String(gt.minute).padStart(2,'0')+' · '+wIcon+' '+et('w_'+Env.weather)+
+    ' · '+sIcon+' '+st('season_'+visualSeason());
+  if(visualFestival()) txt+=' · 🎉 '+st('festival_'+visualFestival());
   el.textContent=txt; // HUD 精简行只留天气+时间（+方向），长提示不占行
   let full=txt;
   if(Env.weather==='rain'||Env.weather==='heavy_rain') full+=' · '+et('rainFish');
@@ -5844,6 +5990,179 @@ rainGeo.setAttribute('position',new THREE.BufferAttribute(rainPos,3));
 const rainPts=new THREE.Points(rainGeo,new THREE.PointsMaterial({color:0xaac8e8,
   size:0.16,transparent:true,opacity:0.75}));
 rainPts.visible=false; rainPts.frustumCulled=false; scene.add(rainPts);
+/* ---- 季节视觉 + 节日装饰（2026-12-30）：复用现有材质改色/实例色，
+   不重建场景；粒子单 Points 克制数量。视觉季节/节日走 visualSeason()/
+   visualFestival()（含 ?season=&festival= 预览覆盖），规则判定不用预览值。 ---- */
+const SEASON_GROUND={spring:0x8fbf6a,summer:0x9db877,autumn:0xb3a05e,winter:0xe9eff3};
+const SEASON_CANOPY={spring:[0x7fbf5a,0x93cc66,0x6db356,0xa8d47c],
+  summer:[0x3f7031,0x4e7d3a,0x35632c,0x5d8f42],
+  autumn:[0xd98a2b,0xc96a24,0xe0a83d,0xb85c2e],
+  winter:[0xeef3f6,0xe2ebf0,0xf4f8fa,0xd8e4ea]}; // 冬=雪顶
+const SEASON_FRUIT={spring:[0xf6b8d0,0xffffff,0xf28bb4], // 春花点缀
+  summer:[0xd23b2e,0xe67e22,0xf5b301],autumn:[0xe67e22,0xd35400,0xf5b301],
+  winter:[0xffffff,0xffffff,0xffffff]};
+const SEASON_PTS_N=320;
+const seasonGeo=new THREE.BufferGeometry();
+const seasonPos=new Float32Array(SEASON_PTS_N*3);
+for(let i=0;i<SEASON_PTS_N;i++){ seasonPos[i*3]=(Math.random()-0.5)*56;
+  seasonPos[i*3+1]=Math.random()*26; seasonPos[i*3+2]=(Math.random()-0.5)*56; }
+seasonGeo.setAttribute('position',new THREE.BufferAttribute(seasonPos,3));
+const seasonPts=new THREE.Points(seasonGeo,new THREE.PointsMaterial({
+  color:0xffffff,size:0.2,transparent:true,opacity:0.85}));
+seasonPts.visible=false; seasonPts.frustumCulled=false; scene.add(seasonPts);
+const flowerPatch=(()=>{ // 春季花丛：出生点周边实例化小花，单 draw call
+  const N=140;
+  const m=new THREE.InstancedMesh(new THREE.SphereGeometry(0.15,7,6),
+    new THREE.MeshLambertMaterial({color:0xffffff}),N);
+  const cols=[0xf6b8d0,0xffffff,0xffd23d,0xf28bb4].map(c=>new THREE.Color(c));
+  const m4=new THREE.Matrix4();
+  for(let i=0;i<N;i++){ const a=hash01(i*3.7)*Math.PI*2,r=6+hash01(i*7.1)*38;
+    m4.makeTranslation(Math.cos(a)*r,0.22,Math.sin(a)*r-4);
+    m.setMatrixAt(i,m4); m.setColorAt(i,cols[i%cols.length]); }
+  m.visible=false; scene.add(m); return m; })();
+const lanternMat=new THREE.MeshBasicMaterial({color:0xd23b2e});
+function festivalString(x1,z1,x2,z2,kind){ // 灯笼串/粽子串：双杆+垂线+挂饰
+  const g=new THREE.Group();
+  const poleMat=new THREE.MeshLambertMaterial({color:0x5f4630});
+  for(const [x,z] of [[x1,z1],[x2,z2]]){
+    const pole=new THREE.Mesh(new THREE.CylinderGeometry(0.07,0.09,4.4,6),poleMat);
+    pole.position.set(x,2.2,z); pole.castShadow=true; g.add(pole); }
+  const lineMat=new THREE.MeshBasicMaterial({color:0x333333});
+  let prev=null;
+  for(let i=0;i<=14;i++){ const t=i/14;
+    const x=x1+(x2-x1)*t,z=z1+(z2-z1)*t,y=4.35-Math.sin(t*Math.PI)*0.55;
+    if(prev){ const a=new THREE.Vector3(...prev),b=new THREE.Vector3(x,y,z);
+      const len=a.distanceTo(b);
+      const seg=new THREE.Mesh(new THREE.CylinderGeometry(0.015,0.015,len,4),lineMat);
+      seg.position.copy(a).add(b).multiplyScalar(0.5);
+      seg.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),
+        b.sub(a).normalize()); g.add(seg); }
+    prev=[x,y,z];
+    if(i%2===1){ // 挂饰
+      if(kind==='zongzi'){
+        const cone=new THREE.Mesh(new THREE.ConeGeometry(0.24,0.55,7),
+          new THREE.MeshLambertMaterial({color:i%4===1?0x3f9e4d:0x2e7d4f}));
+        cone.rotation.x=Math.PI; cone.position.set(x,y-0.42,z); g.add(cone);
+        const herb=new THREE.Mesh(new THREE.ConeGeometry(0.13,0.5,6),
+          new THREE.MeshLambertMaterial({color:0x57b87a}));
+        herb.position.set(x+0.3,y-0.35,z); g.add(herb); // 艾草绿饰
+      }else{
+        const lamp=new THREE.Mesh(new THREE.SphereGeometry(0.27,12,9),lanternMat);
+        lamp.scale.y=0.82; lamp.position.set(x,y-0.38,z); g.add(lamp);
+        const cap=new THREE.Mesh(new THREE.CylinderGeometry(0.1,0.1,0.09,8),
+          new THREE.MeshBasicMaterial({color:0xf5b301}));
+        cap.position.set(x,y-0.13,z); g.add(cap);
+        const tassel=new THREE.Mesh(new THREE.CylinderGeometry(0.02,0.05,0.3,5),
+          new THREE.MeshBasicMaterial({color:0xf5b301}));
+        tassel.position.set(x,y-0.72,z); g.add(tassel);
+      }
+    } }
+  scene.add(g); return g;
+}
+const lanternGroup=new THREE.Group(); scene.add(lanternGroup);
+const zongziGroup=new THREE.Group(); scene.add(zongziGroup);
+for(const [x1,z1,x2,z2] of [[-7,4,7,4],[-13,-6,-3,-6],[1,-8,11,-8]]){
+  lanternGroup.add(festivalString(x1,z1,x2,z2,'lantern')); // 出生点/收购站/工作台
+  zongziGroup.add(festivalString(x1,z1,x2,z2,'zongzi')); }
+lanternGroup.visible=zongziGroup.visible=false;
+const festivalMoon=new THREE.Mesh(new THREE.CircleGeometry(58,32),
+  new THREE.MeshBasicMaterial({color:0xffe9b0,fog:false,transparent:true,opacity:0.95}));
+festivalMoon.visible=false; scene.add(festivalMoon); // 中秋大月亮（夜间）
+const FW_N=240; // 夜间烟花（春节/元旦）：单 Points，一次一发
+const fwGeo=new THREE.BufferGeometry();
+const fwPos=new Float32Array(FW_N*3),fwVel=new Float32Array(FW_N*3),
+  fwCol=new Float32Array(FW_N*3);
+fwGeo.setAttribute('position',new THREE.BufferAttribute(fwPos,3));
+fwGeo.setAttribute('color',new THREE.BufferAttribute(fwCol,3));
+const fireworks=new THREE.Points(fwGeo,new THREE.PointsMaterial({size:0.55,
+  vertexColors:true,transparent:true,opacity:0,fog:false}));
+fireworks.visible=false; fireworks.frustumCulled=false; scene.add(fireworks);
+const Firework={age:99,next:0,cx:0,cy:44,cz:0};
+function applySeasonVisuals(){
+  const season=visualSeason(),festival=visualFestival();
+  const canopy=SEASON_CANOPY[season].map(c=>new THREE.Color(c));
+  const fruit=SEASON_FRUIT[season].map(c=>new THREE.Color(c));
+  resources.forEach((r,i)=>{
+    canopies.setColorAt(i,canopy[i%canopy.length]);
+    treeTopCanopy.setColorAt(i,canopy[(i+1)%canopy.length]);
+    for(let k=0;k<3;k++) treeFruit.setColorAt(i*3+k,fruit[(i+k)%fruit.length]);
+  });
+  if(canopies.instanceColor) canopies.instanceColor.needsUpdate=true;
+  if(treeTopCanopy.instanceColor) treeTopCanopy.instanceColor.needsUpdate=true;
+  if(treeFruit.instanceColor) treeFruit.instanceColor.needsUpdate=true;
+  seasonCanopyK=season==='winter'?0.38:season==='autumn'?0.92:
+    season==='summer'?1.05:1; // 冬 bare/雪顶、秋略疏、夏茂盛
+  seasonFruitVisible=season!=='winter';
+  resources.forEach((_,i)=>updateTreeMatrix(i));
+  trunks.instanceMatrix.needsUpdate=canopies.instanceMatrix.needsUpdate=true;
+  treeBranches.instanceMatrix.needsUpdate=true;
+  treeTopCanopy.instanceMatrix.needsUpdate=true;
+  treeFruit.instanceMatrix.needsUpdate=true;
+  flowerPatch.visible=season==='spring';
+  seasonPts.material.color.setHex(season==='winter'?0xffffff:
+    season==='spring'?0xf6b8d0:0xe08a3c); // 雪/花瓣/落叶
+  seasonPts.material.size=season==='autumn'?0.26:0.2;
+  lanternGroup.visible=['spring_festival','new_year','mid_autumn'].includes(festival);
+  lanternMat.color.setHex(festival==='mid_autumn'?0xffb84d:0xd23b2e);
+  zongziGroup.visible=festival==='dragon_boat';
+  try{ renderEnvHud(); }catch(e){}
+}
+function updateSeasonFx(dt,hour){
+  const season=visualSeason(),festival=visualFestival();
+  const showPts=Settings.env.particles&&season!=='summer';
+  seasonPts.visible=showPts;
+  if(showPts){ // 冬飘雪/春花瓣/秋落叶：玩家周围缓慢飘落回绕
+    const fall=(season==='winter'?2.2:season==='spring'?1.4:2.8)*dt;
+    const sway=season==='winter'?1.2:2.4;
+    for(let i=0;i<SEASON_PTS_N;i++){
+      seasonPos[i*3+1]-=fall;
+      seasonPos[i*3]+=Math.sin(performance.now()/900+i)*sway*dt;
+      if(seasonPos[i*3+1]<0){ seasonPos[i*3+1]=24+Math.random()*4;
+        seasonPos[i*3]=(Math.random()-0.5)*56;
+        seasonPos[i*3+2]=(Math.random()-0.5)*56; }
+      if(seasonPos[i*3]>28) seasonPos[i*3]-=56;
+      if(seasonPos[i*3]<-28) seasonPos[i*3]+=56;
+    }
+    seasonGeo.attributes.position.needsUpdate=true;
+    seasonPts.position.set(P.x,0,P.z);
+  }
+  const night=hour>=19||hour<5;
+  festivalMoon.visible=festival==='mid_autumn'&&night;
+  if(festivalMoon.visible){ festivalMoon.position.set(P.x-420,300,P.z-640);
+    festivalMoon.lookAt(camera.position); }
+  const fwOn=Settings.env.particles&&night&&
+    (festival==='spring_festival'||festival==='new_year');
+  fireworks.visible=fwOn;
+  if(fwOn){
+    Firework.next-=dt; Firework.age+=dt;
+    if(Firework.next<=0){ // 新一发
+      Firework.age=0; Firework.next=2.2+Math.random()*1.4;
+      Firework.cx=P.x+(Math.random()-0.5)*70;
+      Firework.cy=38+Math.random()*18;
+      Firework.cz=P.z-30-Math.random()*50;
+      const pal=[[1,0.35,0.25],[1,0.8,0.3],[0.5,0.9,0.5],[0.45,0.7,1],[1,0.55,0.8]];
+      const col=pal[Math.floor(Math.random()*pal.length)];
+      for(let i=0;i<FW_N;i++){
+        const th=Math.random()*Math.PI*2,ph=Math.acos(Math.random()*2-1),
+          sp=7+Math.random()*6;
+        fwVel[i*3]=Math.sin(ph)*Math.cos(th)*sp;
+        fwVel[i*3+1]=Math.cos(ph)*sp;
+        fwVel[i*3+2]=Math.sin(ph)*Math.sin(th)*sp;
+        fwCol[i*3]=col[0]; fwCol[i*3+1]=col[1]; fwCol[i*3+2]=col[2];
+      }
+      fwGeo.attributes.color.needsUpdate=true;
+    }
+    const age=Firework.age;
+    fireworks.material.opacity=Math.max(0,1-age/1.7);
+    for(let i=0;i<FW_N;i++){
+      fwPos[i*3]=Firework.cx+fwVel[i*3]*age;
+      fwPos[i*3+1]=Firework.cy+fwVel[i*3+1]*age-3.2*age*age;
+      fwPos[i*3+2]=Firework.cz+fwVel[i*3+2]*age;
+    }
+    fwGeo.attributes.position.needsUpdate=true;
+  }
+}
+applySeasonVisuals(); // 初始按真实日期（或预览参数）上色
 /* ---- 路灯 + 民房窗光（夜晚显眼，实例化） ---- */
 const LAMP_POS=[[4,2],[14,-12],[-8,-4],[8,-10],[-24,14],[30,20],[-40,-30],
   [44,-60],[-90,58],[16,-15],[-191,-501],[448,546],[648,-274],[-728,-950],[249,486]];
@@ -6284,8 +6603,9 @@ function updateEnv(dt){
   if(Sound.ctx) Sound.setRain(Env.rainLevel);
   // 地面湿润变暗
   Env.wet+=((rainTarget>0?1:0)-Env.wet)*Math.min(1,dt*0.25);
-  ground.material.color.setHex(0x9db877)
-    .lerp(new THREE.Color(0x66784e),Env.wet*0.75);
+  ground.material.color.setHex(SEASON_GROUND[visualSeason()])
+    .lerp(new THREE.Color(visualSeason()==='winter'?0xc9d6de:0x66784e),
+      Env.wet*(visualSeason()==='winter'?0.35:0.75));
   // 夜晚灯光：路灯/窗光/篝火更显眼
   const lampF=clamp(nightF+ (hour>17.5&&hour<19.5?0.6:0),0,1);
   lampBulbs.material.color.setHex(0x8a8a7a)
@@ -6295,9 +6615,18 @@ function updateEnv(dt){
     .lerp(new THREE.Color(0xffc37a),lampF*0.92);
   try{ for(const f of Land.flames)
     f.mesh.material.opacity=0.55+lampF*0.45; }catch(e){}
+  updateSeasonFx(dt,hour);
   updateAnimals(dt);
   Env.hudTimer+=dt;
-  if(Env.hudTimer>0.5){ Env.hudTimer=0; if(started) renderEnvHud(); }
+  if(Env.hudTimer>0.5){ Env.hudTimer=0;
+    try{ if(!Net.connected){ // 单机按真实日期本地计算季节节日（跨日自动切换）
+      const sf=seasonFestivalAtClient(Date.now());
+      if(sf.season!==Env.season||sf.festival!==Env.festival){
+        Env.season=sf.season; Env.festival=sf.festival;
+        applySeasonVisuals();
+        try{ if(cookOpen) renderCook(); }catch(e){}
+      } } }catch(e){}
+    if(started) renderEnvHud(); }
 }
 
 
@@ -8373,7 +8702,7 @@ $('craftClose').onclick=()=>toggleCraft(false);
    材料开始时扣、到时成品自动入包；背包吃成品得 buff（移速/采集，
    不叠加、新覆盖旧），buff 显示在 HUD。成品可收购/交易（经济表）。 */
 let cookOpen=false;
-const Cook={cooking:null,buff:null,recipes:null}; // recipes=welcome 覆盖（图鉴）
+const Cook={cooking:null,buff:null,recipes:null,festivalTask:null}; // recipes=welcome 覆盖（图鉴）
 function cookRecipes(){ return Cook.recipes||COOK_RECIPES; }
 function campfirePositions(){ // 所有地块篝火世界坐标（联机快照/单机本地同视图）
   const out=[];
@@ -8431,6 +8760,31 @@ function renderCook(){
   el.innerHTML='';
   const note=document.createElement('div'); note.className='desc';
   note.textContent=cookT('panelNote'); el.appendChild(note);
+  { // 节日任务横幅：状态/领取按钮（服务端权威，访客/单机明示不可领）
+    const task=Cook.festivalTask;
+    const festName=Env.festival?st('festival_'+Env.festival):'';
+    if(Env.festival){
+      const div=document.createElement('div'); div.className='recipe';
+      const b=document.createElement('b');
+      b.textContent=st('taskTitle')+' · '+festName; div.appendChild(b);
+      const d=document.createElement('div'); d.className='desc';
+      const guest=Net.connected&&!(typeof Social!=='undefined'&&Social.account);
+      if(!Net.connected) d.textContent=st('taskSolo');
+      else if(guest) d.textContent=st('taskGuest');
+      else if(task&&task.state==='ready') d.textContent=st('taskReady');
+      else if(task&&task.state==='claimed') d.textContent=st('taskClaimed');
+      else d.textContent=st('taskAvailable').replace('{festival}',festName)
+        .replace('{reward}',task?task.reward:50);
+      div.appendChild(d);
+      if(Net.connected&&!guest&&task&&task.state==='ready'){
+        const btn=document.createElement('button'); btn.className='craftGo';
+        btn.textContent=st('taskClaimBtn').replace('{reward}',task.reward);
+        btn.onclick=()=>{ Net.send({type:'festival_claim'}); };
+        div.appendChild(btn);
+      }
+      el.appendChild(div);
+    }
+  }
   const near=typeof P!=='undefined'&&nearCookStation();
   const recipes=cookRecipes();
   for(const id of FOOD_IDS){
@@ -8440,7 +8794,9 @@ function renderCook(){
     const div=document.createElement('div'); div.className='recipe';
     const b=document.createElement('b');
     b.textContent=(def.icon||'🍳')+' '+cookT('item_'+id)+
-      ' ×'+(inventory.food[id]|0);
+      ' ×'+(inventory.food[id]|0)+
+      (def.festival?' · '+st('festivalTag')
+        .replace('{festival}',st('festival_'+def.festival)):'');
     div.appendChild(b);
     const d=document.createElement('div'); d.className='desc';
     d.textContent=buffDesc(def.buff)+' · '+
@@ -8461,7 +8817,13 @@ function renderCook(){
     div.appendChild(mats);
     const btn=document.createElement('button'); btn.className='craftGo';
     btn.textContent=cookT('cookGo');
-    btn.disabled=!enough||!near||!!Cook.cooking;
+    const festBlocked=!!def.festival&&Env.festival!==def.festival;
+    if(festBlocked){ const sp=document.createElement('span');
+      sp.className='lack';
+      sp.textContent=st('festivalNotNow')
+        .replace('{festival}',st('festival_'+def.festival));
+      mats.appendChild(sp); }
+    btn.disabled=!enough||!near||!!Cook.cooking||festBlocked;
     btn.onclick=()=>tryCook(id);
     div.appendChild(btn);
     el.appendChild(div);
@@ -8488,6 +8850,8 @@ function tryCook(recipeId){
   if(Cook.cooking){ toast(cookT('cr_already_cooking')); return; }
   if(Net.connected){ Net.send({type:'cook',recipeId}); return; } // 等 cook_started
   const def=COOK_RECIPES[recipeId]; if(!def) return;
+  if(def.festival&&Env.festival!==def.festival){
+    toast(cookT('cr_festival_only')); renderCook(); return; }
   for(const [k,v] of Object.entries(def.mats))
     if(matHaveCook(k)<v){ toast(cookT('needMats')); renderCook(); return; }
   for(const [k,v] of Object.entries(def.mats)) addOwned(k,-v); // 单机开始扣料
@@ -8524,6 +8888,8 @@ function tickCook(){
 }
 function applyCookSnapshot(msg){
   if(msg.cookRecipes) Cook.recipes=msg.cookRecipes;
+  if(msg.festivalTask) Cook.festivalTask=msg.festivalTask;
+  if(msg.seasonCropFactors) Farm.seasonCropFactors=msg.seasonCropFactors;
   Cook.cooking=msg.cooking||null;
   Cook.buff=msg.buff||null;
   buffHudSec=-1; updateBuffHud();
@@ -8541,6 +8907,7 @@ function handleCookMessage(msg){
       Sound.ui(); if(cookOpen) renderCook(); saveGame(); return true;
     case 'cook_done':
       Cook.cooking=null; Sound.coin();
+      if(msg.festivalTask) Cook.festivalTask=msg.festivalTask;
       toast(cookT('cookDone').replace('{name}',cookT('item_'+msg.recipeId)));
       if(cookOpen) renderCook(); return true;
     case 'cook_rejected':
@@ -8561,6 +8928,15 @@ function handleCookMessage(msg){
           ?cookT('cr_'+msg.reason):String(msg.reason||'')));
       return true;
     case 'cook_state': applyCookSnapshot(msg); return true;
+    case 'festival_claim_result':
+      if(msg.festivalTask) Cook.festivalTask=msg.festivalTask;
+      if(msg.ok){ Sound.coin();
+        toast(st('claimOk').replace('{n}',msg.reward)); }
+      else toast(st('claimFail').replace('{r}',
+        st('claim_'+msg.reason)!=='claim_'+msg.reason
+          ?st('claim_'+msg.reason):String(msg.reason||'')));
+      if(cookOpen) renderCook();
+      return true;
     case 'player_buff':{
       if(msg.id===Net.myId){ Cook.buff=msg.buff||null;
         buffHudSec=-1; updateBuffHud(); }
@@ -9651,6 +10027,10 @@ $('gmWeatherBtn').onclick=()=>{
 $('gmTimeBtn').onclick=()=>{
   const hour=clamp(parseFloat($('gmHour').value)||0,0,23.99);
   Net.send({type:'gm_set_time',hour}); };
+$('gmSeasonBtn').onclick=()=>{
+  Net.send({type:'gm_set_season',season:$('gmSeasonSel').value}); };
+$('gmFestivalBtn').onclick=()=>{
+  Net.send({type:'gm_set_festival',festival:$('gmFestivalSel').value}); };
 $('gmAnnounceBtn').onclick=()=>{
   const text=$('gmAnnounceText').value.trim(); if(!text) return;
   Net.send({type:'gm_announce',text}); $('gmAnnounceText').value=''; };
@@ -10859,9 +11239,14 @@ refreshAllPlots();
    田格 4x4/地块，公式 farmCellCenter；联机服务端权威（farm_state 全量广播，
    生长/离线推进在服务端），单机本地同规则（Env.weather 推进，存 localStorage）。
    权限：开垦/播种/施肥/收获仅主人，浇水主人或主人队友；访客拒绝并明示。 */
-const Farm={server:{},local:{},seed:'cabbage',groups:new Map(),
+const Farm={server:{},local:{},seed:'cabbage',groups:new Map(),seasonCropFactors:null,
   pendingCell:null,highlight:null,lastTick:Date.now()};
 function farmData(){ return landOnline()?Farm.server:Farm.local; }
+function seasonFactorOf(crop){ // 联机优先服务端 welcome 倍率，单机本地同表
+  try{ if(Net.connected&&Farm.seasonCropFactors&&
+      typeof Farm.seasonCropFactors[crop]==='number')
+    return Farm.seasonCropFactors[crop]; }catch(e){}
+  return seasonCropFactorClient(Env.season,crop); }
 function farmCellsOf(plotId){ const d=farmData()[plotId];
   return (d&&d.cells)||{}; }
 function isTeammatePlot(plot){
@@ -10962,7 +11347,8 @@ function cycleFarmSeed(){
 function renderFarmSeedPanel(){
   const panel=$('farmSeedPanel'); if(!panel) return;
   $('t-farmSeedTitle').textContent=farmT('seedTitle');
-  $('farmSeedNote').textContent=farmT('seedNote');
+  $('farmSeedNote').textContent=farmT('seedNote')+' · '+
+    st('seasonCropNote').replace('{season}',st('season_'+Env.season));
   const list=$('farmSeedList'); list.innerHTML='';
   for(const crop of FARM_CROP_IDS){
     const def=FARM_CROPS[crop], owned=inventory.farm[def.seed]|0;
@@ -10971,7 +11357,8 @@ function renderFarmSeedPanel(){
     b.disabled=owned<1;
     b.textContent=def.icon+' '+farmT('item_'+def.seed)+' · '+
       farmT('seedOwned').replace('{n}',owned)+' · '+
-      farmT('growMin').replace('{n}',def.growMin);
+      farmT('growMin').replace('{n}',def.growMin)+
+      ' · ×'+seasonFactorOf(crop);
     b.onclick=()=>{ Farm.seed=crop; panel.style.display='none';
       const pend=Farm.pendingCell; Farm.pendingCell=null;
       if(pend) doFarmAction(pend,crop); saveGame(); };
@@ -11168,7 +11555,8 @@ function updateFarm(dt){
           const before=farmStageOf(cell.progress||0);
           cell.progress=Math.min(1,(cell.progress||0)+
             dtMs/(FARM_CROPS[cell.crop].growMin*60000)*
-            (wet?1.6:0.7)*(rain?1.8:1)*(cell.fertilized?1.5:1));
+            (wet?1.6:0.7)*(rain?1.8:1)*(cell.fertilized?1.5:1)*
+            seasonCropFactorClient(Env.season,cell.crop));
           if(farmStageOf(cell.progress)!==before) stageChanged=true;
         }
       }

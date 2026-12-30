@@ -19,7 +19,7 @@ import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
 const WS_GUID = '258EAFA5-E914-47DA-95CA-C5AB0DC85B11';
-const SERVER_VERSION = '2026-12-30.3'; // 与游戏 BUILD_VERSION 对齐（GM 总览展示）
+const SERVER_VERSION = '2026-12-30.4'; // 与游戏 BUILD_VERSION 对齐（GM 总览展示）
 const UID_SCHEME = 2; // uid 方案标记：2=从 0001 起（旧方案 10001 起，无标记数据启动时一次性重编号）
 const BOUND = 990;                 // 核心区坐标钳制（米）；扩图时放宽并同步资源清单坐标校验
 /* ---- 扩图分片（2026-12-24）：500m chunk + AOI 兴趣区域 ----
@@ -328,6 +328,29 @@ export const COOK_RECIPES = {
   crab_noodles:      { icon:'🍜', mats:{ river_crab:1, wheat:1 }, cookMs:16000,
     sellPrice:62, buff:{ kind:'gather', mul:1.50, durMs:300000 },
     names:{ 'zh-CN':'蟹黄面', 'zh-TW':'蟹黃麵', en:'Crab roe noodles', ja:'蟹味噌麺' } },
+  // 节日限定食谱（2026-12-30 季节节日）：festival 字段标所属节日，非节日
+  // 烹饪服务端拒绝 festival_only；buff/收购价高于普通菜。成品照常进
+  // FOOD_IDS/SELL_PRICES/TRADE_ITEM_IDS，可吃可卖可交易（吃/卖不限节日）。
+  jiaozi:            { icon:'🥟', mats:{ wheat:2, cabbage:1 }, cookMs:14000,
+    sellPrice:52, festival:'spring_festival',
+    buff:{ kind:'gather', mul:1.45, durMs:300000 },
+    names:{ 'zh-CN':'饺子', 'zh-TW':'餃子', en:'Dumplings', ja:'餃子' } },
+  niangao:           { icon:'🍡', mats:{ wheat:1, corn:1 }, cookMs:12000,
+    sellPrice:48, festival:'spring_festival',
+    buff:{ kind:'speed',  mul:1.25, durMs:240000 },
+    names:{ 'zh-CN':'年糕', 'zh-TW':'年糕', en:'New Year rice cake', ja:'ニエンガオ' } },
+  zongzi:            { icon:'🍙', mats:{ wheat:1, maodou:1 }, cookMs:12000,
+    sellPrice:50, festival:'dragon_boat',
+    buff:{ kind:'gather', mul:1.40, durMs:300000 },
+    names:{ 'zh-CN':'粽子', 'zh-TW':'粽子', en:'Zongzi', ja:'ちまき' } },
+  mooncake:          { icon:'🥮', mats:{ wheat:2, egg:1 }, cookMs:14000,
+    sellPrice:58, festival:'mid_autumn',
+    buff:{ kind:'speed',  mul:1.30, durMs:300000 },
+    names:{ 'zh-CN':'月饼', 'zh-TW':'月餅', en:'Mooncake', ja:'月餅' } },
+  tangyuan:          { icon:'🍥', mats:{ wheat:1, egg:1 }, cookMs:10000,
+    sellPrice:44, festival:'new_year',
+    buff:{ kind:'speed',  mul:1.20, durMs:240000 },
+    names:{ 'zh-CN':'汤圆', 'zh-TW':'湯圓', en:'Tangyuan', ja:'湯圓' } },
 };
 export const FOOD_IDS = Object.keys(COOK_RECIPES);
 export const COOK_STATION = { x: 6, z: -8, range: 12 }; // 村里灶台=工作台旁（与 WORKBENCH 同址）
@@ -521,6 +544,75 @@ export function gameTimeAt(now, dayMs = DAY_MS_DEFAULT, dayOffsetMs = 0) {
 }
 export function weatherFishFactor(weather) {
   return weather === 'heavy_rain' ? 0.55 : weather === 'rain' ? 0.7 : 1;
+}
+
+/* ================= 季节与节日（2026-12-30，村镇共享协议） =================
+   真实日期映射（Asia/Shanghai、北半球），服务端权威：envSnapshot 带
+   season/festival，welcome 与 weather 广播自动带上，季节/节日变化时
+   广播 type:'env'。season: spring(3-5月)/summer(6-8)/autumn(9-11)/
+   winter(12-2)。festival: null | new_year(12/31-1/2) |
+   spring_festival(农历正月初一前2天至后4天) | dragon_boat(端午±1天) |
+   mid_autumn(中秋±1天)；农历节日日期表 2026-2028（表外年份无农历
+   节日，明示不猜）。覆盖优先级：GM 临时覆盖 > 环境变量
+   MAODOU_SEASON_OVERRIDE / MAODOU_FESTIVAL_OVERRIDE（'none'=无节日）
+   > 真实日期；GM 传 'auto' 清除临时覆盖。作物季节倍率叠加浇水/雨/
+   施肥（farmAdvance）；节日食谱见 COOK_RECIPES 的 festival 字段；
+   节日任务每账号每节日一次（账号 festivalTasks 按 festival:年份键）。 */
+export const SEASONS = ['spring', 'summer', 'autumn', 'winter'];
+export const FESTIVALS = ['new_year', 'spring_festival', 'dragon_boat', 'mid_autumn'];
+export const FESTIVAL_DATES = { // 农历节日正日（Asia/Shanghai 日期）
+  spring_festival: { 2026:'2026-02-17', 2027:'2027-02-06', 2028:'2028-01-26' },
+  dragon_boat:     { 2026:'2026-06-19', 2027:'2027-06-09', 2028:'2028-05-28' },
+  mid_autumn:      { 2026:'2026-09-25', 2027:'2027-09-15', 2028:'2028-10-03' },
+};
+const FESTIVAL_WINDOW = { spring_festival:[-2,4], dragon_boat:[-1,1],
+  mid_autumn:[-1,1] }; // [正日前天数, 正日后天数]（含正日）
+export const FESTIVAL_TASK_REWARD = 50; // 节日任务奖励豆币
+export const SEASON_CROP_FACTORS = { // 未列作物=1；winter 全体 0.6 但 cabbage=1
+  spring: { maodou:1.5, cabbage:1.3 },
+  summer: { corn:1.5, maodou:1.2 },
+  autumn: { wheat:1.5, corn:1.2 },
+  winter: { cabbage:1.0, maodou:0.6, wheat:0.6, corn:0.6 },
+};
+export function seasonCropFactor(season, crop) {
+  const t = SEASON_CROP_FACTORS[season];
+  return t && typeof t[crop] === 'number' ? t[crop] : 1;
+}
+export function seasonCropFactors(season) { // 当前季节四作物倍率（welcome 下发）
+  return Object.fromEntries(FARM_CROP_IDS.map(c => [c, seasonCropFactor(season, c)]));
+}
+function shanghaiParts(now) { // Asia/Shanghai（UTC+8 无夏令时）年月日
+  const d = new Date(now + 8 * 3600 * 1000);
+  return { y:d.getUTCFullYear(), m:d.getUTCMonth() + 1, d:d.getUTCDate() };
+}
+export function seasonAt(now = Date.now()) {
+  const { m } = shanghaiParts(now);
+  return m >= 3 && m <= 5 ? 'spring' : m >= 6 && m <= 8 ? 'summer'
+    : m >= 9 && m <= 11 ? 'autumn' : 'winter';
+}
+// 节日实例：{festival, year, key:'festival:year'} 或 null。new_year 跨年
+// 窗口 12/31-1/2 归次年（12/31/2026 与 1/1/2027 同一节日实例）。
+export function festivalInfoAt(now = Date.now()) {
+  const { y, m, d } = shanghaiParts(now);
+  if ((m === 12 && d === 31) || (m === 1 && d <= 2)) {
+    const year = m === 12 ? y + 1 : y;
+    return { festival:'new_year', year, key:'new_year:' + year };
+  }
+  const todayMs = Date.UTC(y, m - 1, d);
+  for (const [festival, table] of Object.entries(FESTIVAL_DATES)) {
+    for (const [yearS, dateS] of Object.entries(table)) {
+      const [yy, mm, dd] = dateS.split('-').map(Number);
+      const diff = Math.round((todayMs - Date.UTC(yy, mm - 1, dd)) / 86400000);
+      const [before, after] = FESTIVAL_WINDOW[festival];
+      if (diff >= before && diff <= after)
+        return { festival, year:Number(yearS), key:festival + ':' + yearS };
+    }
+  }
+  return null;
+}
+export function festivalAt(now = Date.now()) {
+  const info = festivalInfoAt(now);
+  return info ? info.festival : null;
 }
 
 /* ================= 六期：NPC村民 + 任务系统 =================
@@ -985,6 +1077,9 @@ export function createGameServer({ log = console.log, busSpeed = 13, busDwellMs 
   ranchGrowScale = Number(process.env.MAODOU_RANCH_GROW_SCALE) || 1,
   // 烹饪自检旋钮：MAODOU_COOK_SCALE 缩短烹饪时长（默认 1，生产勿改）
   cookScale = Number(process.env.MAODOU_COOK_SCALE) || 1,
+  // 季节/节日覆盖（自检/活动用，生产默认真实日期）：'none'=无节日
+  seasonOverride = process.env.MAODOU_SEASON_OVERRIDE || null,
+  festivalOverride = process.env.MAODOU_FESTIVAL_OVERRIDE || null,
   tokenTtlMs = TOKEN_TTL_MS } = {}) {
   // GM 名单只来自环境变量 MAODOU_GM_USERS（逗号分隔用户名），代码不写死任何账号
   const gmUserSet = new Set(
@@ -1011,9 +1106,47 @@ export function createGameServer({ log = console.log, busSpeed = 13, busDwellMs 
   const busSnapshot = (group = 'account') => ({ type: 'bus', serverTime: Date.now(),
     busEpoch: world.busEpoch, fareCoins: BUS_FARE_COINS,
     buses: world.buses.map(b => publicBus(b, Date.now(), group)) });
-  const envSnapshot = () => ({ serverTime: Date.now(), dayMs,
-    dayOffsetMs: world.env.dayOffsetMs, weather: world.env.weather,
-    weatherSince: world.env.weatherSince, weatherUntil: world.env.weatherUntil });
+  // 季节/节日：GM 临时覆盖（world.env.*Override，undefined=未设）>
+  // 环境变量覆盖 > 真实日期（Asia/Shanghai）。非法覆盖值显眼打日志并忽略。
+  if (seasonOverride && !SEASONS.includes(seasonOverride)) {
+    log(`[maodou] 警告：MAODOU_SEASON_OVERRIDE=${seasonOverride} 不合法，已忽略（合法值 ${SEASONS.join('/')}）`);
+    seasonOverride = null;
+  }
+  if (festivalOverride && festivalOverride !== 'none' &&
+      !FESTIVALS.includes(festivalOverride)) {
+    log(`[maodou] 警告：MAODOU_FESTIVAL_OVERRIDE=${festivalOverride} 不合法，已忽略（合法值 ${FESTIVALS.join('/')}/none）`);
+    festivalOverride = null;
+  }
+  function currentSeasonFestival(now = Date.now()) {
+    const season = world.env.seasonOverride || seasonOverride || seasonAt(now);
+    const festOv = world.env.festivalOverride !== undefined
+      ? world.env.festivalOverride : festivalOverride;
+    if (festOv !== null && festOv !== undefined) {
+      if (festOv === 'none') return { season, festival:null, festivalKey:null };
+      const { y, m } = shanghaiParts(now);
+      const year = festOv === 'new_year' && m === 12 ? y + 1 : y;
+      return { season, festival:festOv, festivalKey:festOv + ':' + year };
+    }
+    const info = festivalInfoAt(now);
+    return { season, festival:info ? info.festival : null,
+             festivalKey:info ? info.key : null };
+  }
+  const envSnapshot = () => { const sf = currentSeasonFestival();
+    return { serverTime: Date.now(), dayMs,
+      dayOffsetMs: world.env.dayOffsetMs, weather: world.env.weather,
+      weatherSince: world.env.weatherSince, weatherUntil: world.env.weatherUntil,
+      season: sf.season, festival: sf.festival }; };
+  let lastSeasonFestival = (() => { const sf = currentSeasonFestival();
+    return sf.season + '|' + (sf.festival || ''); })();
+  function checkSeasonFestivalChange(by = 'auto') { // 变化时广播 env（全服）
+    const sf = currentSeasonFestival();
+    const key = sf.season + '|' + (sf.festival || '');
+    if (key === lastSeasonFestival) return false;
+    lastSeasonFestival = key;
+    broadcast({ type:'env', ...envSnapshot(), by });
+    log(`[maodou] 季节/节日切换为 ${sf.season}/${sf.festival || '无节日'}（${by}）`);
+    return true;
+  }
   const weatherSpan = () => weatherMinMs +
     Math.random() * Math.max(0, weatherMaxMs - weatherMinMs);
   if (!world.env.weatherUntil)
@@ -1076,6 +1209,68 @@ export function createGameServer({ log = console.log, busSpeed = 13, busDwellMs 
     if (announce) broadcast({ type:'player_title', id:player.id,
       title:player.title, titles:[...player.titles] }, player.id);
     return player.titles;
+  }
+  /* 节日任务：每账号每节日一次，节内烹饪任一节日食谱完成 -> ready，
+     领取 +50 豆币 -> claimed。账号 festivalTasks 按 'festival:年份' 键
+     持久化（跨年新键自动重置）。访客 state=available 但领取显眼拒绝。 */
+  function ensureFestivalTasks(a) {
+    if (!a.festivalTasks || typeof a.festivalTasks !== 'object')
+      a.festivalTasks = {};
+    for (const [k, v] of Object.entries(a.festivalTasks)) {
+      if (!/^(new_year|spring_festival|dragon_boat|mid_autumn):\d{4}$/.test(k) ||
+          !v || (v.state !== 'ready' && v.state !== 'claimed'))
+        delete a.festivalTasks[k];
+    }
+    return a.festivalTasks;
+  }
+  function festivalTaskFor(player, now = Date.now()) {
+    const sf = currentSeasonFestival(now);
+    if (!sf.festival)
+      return { festival:null, state:'none', reward:FESTIVAL_TASK_REWARD };
+    const a = accountOf(player);
+    let state = 'available';
+    if (a) {
+      const entry = ensureFestivalTasks(a)[sf.festivalKey];
+      if (entry) state = entry.state; // ready | claimed
+    }
+    return { festival:sf.festival, state, reward:FESTIVAL_TASK_REWARD };
+  }
+  function festivalTaskOnCookDone(player, recipeId) {
+    const def = COOK_RECIPES[recipeId];
+    if (!def || !def.festival) return;
+    const sf = currentSeasonFestival();
+    if (sf.festival !== def.festival) return; // 完成时已不在该节日不记
+    const a = accountOf(player); if (!a) return; // 访客不记任务
+    const tasks = ensureFestivalTasks(a);
+    if (!tasks[sf.festivalKey]) {
+      tasks[sf.festivalKey] = { state:'ready', cookedAt:Date.now() };
+      saveData();
+    }
+  }
+  function handleFestivalClaim(player) {
+    const fail = reason => player.conn.send(
+      { type:'festival_claim_result', ok:false, reason,
+        festivalTask:festivalTaskFor(player) });
+    const a = accountOf(player);
+    if (!a) return fail('need_account'); // 访客不可领，显眼拒绝
+    const sf = currentSeasonFestival();
+    if (!sf.festival) return fail('no_festival');
+    const tasks = ensureFestivalTasks(a);
+    const entry = tasks[sf.festivalKey];
+    if (!entry || entry.state !== 'ready')
+      return fail(entry && entry.state === 'claimed'
+        ? 'already_claimed' : 'not_ready');
+    if (player.coins + FESTIVAL_TASK_REWARD > COIN_MAX)
+      return fail('coin_overflow');
+    entry.state = 'claimed'; entry.claimedAt = Date.now();
+    player.coins = roundCoins(player.coins + FESTIVAL_TASK_REWARD);
+    logEconomy({ kind:'festival_task', user:player.usernameLower,
+      festival:sf.festival, coins:FESTIVAL_TASK_REWARD });
+    player.conn.send({ type:'festival_claim_result', ok:true,
+      reward:FESTIVAL_TASK_REWARD, coins:player.coins,
+      festivalTask:festivalTaskFor(player) });
+    pushInventory(player); // 余额同步（inventory.coins）+ 落盘
+    saveDataNow();
   }
   function dailyKeyNow(now = Date.now()) {
     return dailyResetMs > 0 ? 'ms:' + Math.floor(now / dailyResetMs) : shanghaiDayKey(now);
@@ -1206,6 +1401,9 @@ export function createGameServer({ log = console.log, busSpeed = 13, busDwellMs 
           a.wishes = freshWishState(); migrated = true; }
         if (!a.fishDex || typeof a.fishDex !== 'object') { // 钓鱼图鉴：老账号补空图鉴
           a.fishDex = freshFishDex(); migrated = true; } else ensureFishDex(a);
+        if (!a.festivalTasks || typeof a.festivalTasks !== 'object') {
+          a.festivalTasks = {}; migrated = true; } // 节日任务：老账号补空表
+        else ensureFestivalTasks(a);
         // 反馈包：老账号补绑定字段与房屋模型包
         if (a.email === undefined) { a.email = null; migrated = true; }
         if (a.phone === undefined) { a.phone = null; migrated = true; }
@@ -1536,6 +1734,7 @@ export function createGameServer({ log = console.log, busSpeed = 13, busDwellMs 
         quests: freshQuestState(), // 六期：自动接主线第一环
         wishes: freshWishState(), // 心愿v1
         fishDex: freshFishDex(), // 钓鱼图鉴
+        festivalTasks: {}, // 节日任务（festival:年份 -> ready/claimed）
         email: null, phone: null, // 反馈包：账号绑定（注册时为空）
         houseModels: [], // 反馈包：打包房屋模型包
         coins: COIN_START };
@@ -1725,6 +1924,9 @@ export function createGameServer({ log = console.log, busSpeed = 13, busDwellMs 
       cookRecipes: COOK_RECIPES, cookStation: COOK_STATION,
       campfireCookRange: CAMPFIRE_COOK_RANGE,
       cooking: player.cooking, buff: publicBuff(player.buff),
+      // 季节节日：当前季节作物倍率 + 节日任务状态（旧客户端忽略）
+      seasonCropFactors: seasonCropFactors(currentSeasonFestival().season),
+      festivalTask: festivalTaskFor(player),
       land: (expirePlots(), landSnapshot(account)), // 五期地块快照+本人房屋模型包（旧客户端忽略）
       npcs: NPCS, // 六期 NPC 清单（巡逻确定性函数，客户端同公式推算）
       env: envSnapshot(), // 七期昼夜/天气（旧客户端忽略）
@@ -1740,8 +1942,10 @@ export function createGameServer({ log = console.log, busSpeed = 13, busDwellMs 
       if (player.teamId) pushTeamState(world.teams.get(player.teamId));
     }
     if (cookDoneOffline) { // 离线期间烹饪完成：welcome 后补推完成+背包
+      festivalTaskOnCookDone(player, cookDoneOffline);
       conn.send({ type: 'cook_done', recipeId: cookDoneOffline,
-        item: cookDoneOffline, qty: 1, offline: true });
+        item: cookDoneOffline, qty: 1, offline: true,
+        festivalTask: festivalTaskFor(player) });
       conn.send({ type: 'inventory', ...publicInventory(player) });
       persistPlayer(player);
     }
@@ -2602,7 +2806,8 @@ export function createGameServer({ log = console.log, busSpeed = 13, busDwellMs 
         if ((cell.progress || 0) >= 1) continue;
         const watered = rain || (cell.wateredUntil || 0) > now;
         const rate = dtMs / (FARM_CROPS[cell.crop].growMs * scale) *
-          (watered ? 1.6 : 0.7) * (rain ? 1.8 : 1) * (cell.fertilized ? 1.5 : 1);
+          (watered ? 1.6 : 0.7) * (rain ? 1.8 : 1) * (cell.fertilized ? 1.5 : 1) *
+          seasonCropFactor(currentSeasonFestival(now).season, cell.crop);
         const next = Math.min(1, (cell.progress || 0) + rate);
         if (next !== cell.progress) { cell.progress = next; changed = true; }
       }
@@ -3229,9 +3434,13 @@ export function createGameServer({ log = console.log, busSpeed = 13, busDwellMs 
     return false;
   }
   function cookStateMsg(player) {
+    const sf = currentSeasonFestival();
     return { type: 'cook_state', cookRecipes: COOK_RECIPES,
       cookStation: COOK_STATION, campfireCookRange: CAMPFIRE_COOK_RANGE,
       cooking: player.cooking || null, buff: publicBuff(player.buff),
+      season: sf.season, festival: sf.festival,
+      seasonCropFactors: seasonCropFactors(sf.season),
+      festivalTask: festivalTaskFor(player),
       serverTime: Date.now() };
   }
   function handleCook(player, msg) {
@@ -3240,6 +3449,9 @@ export function createGameServer({ log = console.log, busSpeed = 13, busDwellMs 
       { type: 'cook_rejected', recipeId, reason, ...extra });
     const def = COOK_RECIPES[recipeId];
     if (!def) return reject('unknown_recipe');
+    if (def.festival && currentSeasonFestival().festival !== def.festival)
+      return reject('festival_only', { festival: def.festival,
+        currentFestival: currentSeasonFestival().festival }); // 节日限定，显眼拒绝
     if (player.busId) return reject('on_bus');
     if (player.cooking) return reject('already_cooking',
       { cooking: player.cooking });
@@ -3264,7 +3476,9 @@ export function createGameServer({ log = console.log, busSpeed = 13, busDwellMs 
     const recipeId = player.cooking.recipeId;
     player.cooking = null;
     addItemTo(player, recipeId, 1); // 成品自动入包
-    player.conn.send({ type: 'cook_done', recipeId, item: recipeId, qty: 1 });
+    festivalTaskOnCookDone(player, recipeId); // 节日食谱完成 -> 任务可领
+    player.conn.send({ type: 'cook_done', recipeId, item: recipeId, qty: 1,
+      festivalTask: festivalTaskFor(player) });
     pushInventory(player);
     return true;
   }
@@ -4239,6 +4453,32 @@ export function createGameServer({ log = console.log, busSpeed = 13, busDwellMs 
       return result('set_time', true,
         `time=${hh}:${String(mm).padStart(2, '0')}`, { env: envSnapshot() });
     }
+    if (msg.type === 'gm_set_season') {
+      const season = String(msg.season || '');
+      if (season !== 'auto' && !SEASONS.includes(season))
+        return result('set_season', false, 'unknown_season');
+      if (season === 'auto') delete world.env.seasonOverride;
+      else world.env.seasonOverride = season; // 临时覆盖，重启失效
+      auditGM(player, 'set_season', null, season);
+      checkSeasonFestivalChange('gm');
+      broadcast({ type: 'env', ...envSnapshot(), by: 'gm' });
+      return result('set_season', true,
+        `season=${currentSeasonFestival().season}`, { env: envSnapshot() });
+    }
+    if (msg.type === 'gm_set_festival') {
+      const festival = String(msg.festival || '');
+      if (festival !== 'auto' && festival !== 'none' &&
+          !FESTIVALS.includes(festival))
+        return result('set_festival', false, 'unknown_festival');
+      if (festival === 'auto') delete world.env.festivalOverride;
+      else world.env.festivalOverride = festival; // 'none'=临时无节日
+      auditGM(player, 'set_festival', null, festival);
+      checkSeasonFestivalChange('gm');
+      broadcast({ type: 'env', ...envSnapshot(), by: 'gm' });
+      return result('set_festival', true,
+        `festival=${currentSeasonFestival().festival || 'none'}`,
+        { env: envSnapshot() });
+    }
     if (msg.type === 'gm_announce') {
       const text = filterChat(String(msg.text || '').replace(/\s+/g, ' ').trim().slice(0, 200));
       if (!text) return result('announce', false, 'empty');
@@ -4324,6 +4564,7 @@ export function createGameServer({ log = console.log, busSpeed = 13, busDwellMs 
       case 'cook': handleCook(player, msg); break;
       case 'eat': handleEat(player, msg); break;
       case 'cook_state': player.conn.send(cookStateMsg(player)); break;
+      case 'festival_claim': handleFestivalClaim(player); break;
       case 'plot_rent': case 'plot_renew': case 'plot_release':
       case 'plot_rename': case 'plot_place_house': case 'plot_dismantle_house':
       case 'build_place': case 'build_remove': handleLand(player, msg); break;
@@ -4450,6 +4691,7 @@ export function createGameServer({ log = console.log, busSpeed = 13, busDwellMs 
     }
     if (tickCount % 10 === 0 && now0 >= world.env.weatherUntil)
       setWeather(nextWeather(world.env.weather)); // 七期天气状态机
+    if (tickCount % 100 === 0) checkSeasonFestivalChange(); // 季节/节日跨日广播 env
     if (dirtyMoves.size) {
       // AOI：移动只广播给 300m 内（同+邻接 chunk）玩家，远处靠 presence
       for (const m of dirtyMoves.values()) broadcastAoi(m, m.x, m.z, m.id);
