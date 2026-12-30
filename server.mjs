@@ -19,7 +19,7 @@ import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
 const WS_GUID = '258EAFA5-E914-47DA-95CA-C5AB0DC85B11';
-const SERVER_VERSION = '2026-12-30.4'; // 与游戏 BUILD_VERSION 对齐（GM 总览展示）
+const SERVER_VERSION = '2026-12-31.1'; // 与游戏 BUILD_VERSION 对齐（GM 总览展示）
 const UID_SCHEME = 2; // uid 方案标记：2=从 0001 起（旧方案 10001 起，无标记数据启动时一次性重编号）
 const BOUND = 990;                 // 核心区坐标钳制（米）；扩图时放宽并同步资源清单坐标校验
 /* ---- 扩图分片（2026-12-24）：500m chunk + AOI 兴趣区域 ----
@@ -231,7 +231,7 @@ const sanitizeCounts = (obj, keys) => {
    不开放真实货币购买。所有扣加服务端权威记账并持久化，客户端只发请求。 */
 /* ================= 种田系统（2026-12-30，村镇共享协议） =================
    作物 wheat/corn/cabbage/maodou；种子 seed_<crop>、产物 <crop>、肥料 fertilizer。
-   种子/肥料收购站只卖不回收（shop_sell 对其报 unknown_item，界面明示）；
+   种子/肥料收购站只卖不回收（shop_sell 对其报专用码 not_buyback，界面四语明示）；
    产物进 SELL_PRICES 可出售；全部农物品进 TRADE_ITEM_IDS 可交易行/面对面交易。
    田格：每地块 4x4=16 格，idx 0..15，col=idx%4,row=floor(idx/4)，
    格中心 x=plot.x-4.5+col*3, z=plot.z-1.5+row*3（田区 12x12 居中偏南，
@@ -312,7 +312,7 @@ export const COOK_RECIPES = {
     names:{ 'zh-CN':'炒毛豆', 'zh-TW':'炒毛豆', en:'Stir-fried maodou beans', ja:'枝豆炒め' } },
   egg_pancake:       { icon:'🥞', mats:{ egg:1, duck_egg:1, wheat:1 }, cookMs:10000,
     sellPrice:40, buff:{ kind:'gather', mul:1.25, durMs:180000 },
-    names:{ 'zh-CN':'鸡蛋饼', 'zh-TW':'雞蛋餅', en:'Egg pancake', ja:'卵焼き餅' } },
+    names:{ 'zh-CN':'鸡蛋饼', 'zh-TW':'雞蛋餅', en:'Egg pancake', ja:'卵入り薄焼き餅' } },
   corn_porridge:     { icon:'🥣', mats:{ corn:1, wheat:1 },     cookMs:10000,
     sellPrice:34, buff:{ kind:'speed',  mul:1.20, durMs:180000 },
     names:{ 'zh-CN':'玉米粥', 'zh-TW':'玉米粥', en:'Corn porridge', ja:'トウモロコシ粥' } },
@@ -327,7 +327,7 @@ export const COOK_RECIPES = {
     names:{ 'zh-CN':'蒸螃蟹', 'zh-TW':'蒸螃蟹', en:'Steamed crab', ja:'蒸しガニ' } },
   crab_noodles:      { icon:'🍜', mats:{ river_crab:1, wheat:1 }, cookMs:16000,
     sellPrice:62, buff:{ kind:'gather', mul:1.50, durMs:300000 },
-    names:{ 'zh-CN':'蟹黄面', 'zh-TW':'蟹黃麵', en:'Crab roe noodles', ja:'蟹味噌麺' } },
+    names:{ 'zh-CN':'蟹黄面', 'zh-TW':'蟹黃麵', en:'Crab roe noodles', ja:'蟹黄（シェホアン）麺' } },
   // 节日限定食谱（2026-12-30 季节节日）：festival 字段标所属节日，非节日
   // 烹饪服务端拒绝 festival_only；buff/收购价高于普通菜。成品照常进
   // FOOD_IDS/SELL_PRICES/TRADE_ITEM_IDS，可吃可卖可交易（吃/卖不限节日）。
@@ -338,7 +338,7 @@ export const COOK_RECIPES = {
   niangao:           { icon:'🍡', mats:{ wheat:1, corn:1 }, cookMs:12000,
     sellPrice:48, festival:'spring_festival',
     buff:{ kind:'speed',  mul:1.25, durMs:240000 },
-    names:{ 'zh-CN':'年糕', 'zh-TW':'年糕', en:'New Year rice cake', ja:'ニエンガオ' } },
+    names:{ 'zh-CN':'年糕', 'zh-TW':'年糕', en:'New Year rice cake', ja:'ニエンガオ（年糕）' } },
   zongzi:            { icon:'🍙', mats:{ wheat:1, maodou:1 }, cookMs:12000,
     sellPrice:50, festival:'dragon_boat',
     buff:{ kind:'gather', mul:1.40, durMs:300000 },
@@ -350,7 +350,7 @@ export const COOK_RECIPES = {
   tangyuan:          { icon:'🍥', mats:{ wheat:1, egg:1 }, cookMs:10000,
     sellPrice:44, festival:'new_year',
     buff:{ kind:'speed',  mul:1.20, durMs:240000 },
-    names:{ 'zh-CN':'汤圆', 'zh-TW':'湯圓', en:'Tangyuan', ja:'湯圓' } },
+    names:{ 'zh-CN':'汤圆', 'zh-TW':'湯圓', en:'Tangyuan', ja:'タンユエン（湯圓）' } },
 };
 export const FOOD_IDS = Object.keys(COOK_RECIPES);
 export const COOK_STATION = { x: 6, z: -8, range: 12 }; // 村里灶台=工作台旁（与 WORKBENCH 同址）
@@ -2753,6 +2753,8 @@ export function createGameServer({ log = console.log, busSpeed = 13, busDwellMs 
     if (!a) return econReject(player, 'need_account');
     if (player.busId) return econReject(player, 'on_bus');
     const item = String(msg.item || '');
+    if (item === 'fertilizer' || item.startsWith('seed_'))
+      return econReject(player, 'not_buyback', { item });
     if (!ITEM_IDS.includes(item)) return econReject(player, 'unknown_item');
     if (!validQty(msg.qty)) return econReject(player, 'bad_qty');
     if (Math.hypot(player.x - SHOP.x, player.z - SHOP.z) > SHOP.range)

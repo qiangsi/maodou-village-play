@@ -2500,7 +2500,7 @@ const RANCH_I18N={
  placeYoung:'放入幼崽',placeBtn:'放入',feedBtn:'喂食',collectBtn:'收获',sellBtn:'出售',
  adult:'成年',young:'幼崽',growing:'成长 {p}%',fedTag:'已喂',hungryTag:'未喂',
  productReadyTag:'可收获',penCount:'圈舍 {n}/{max}',sellPrice:'卖 {n} 豆币',
- confirmSell:'确定出售这只成年的{animal}吗？出售后不能找回。',
+ confirmSell:'确定出售这只成年的{animal}吗？得 {n} 豆币，出售后不能找回。',
  feedWith:'喂{item}（×{n}）',noFeed:'没有作物可喂（种白菜/小麦/毛豆/玉米）',
  mateNote:'队友的圈舍：只能帮忙喂食',guestNote:'注册账号后才能养殖',
  okPlace:'已放入{item}',okFeed:'已喂食，生长加速',okCollect:'收获{item} ×{n}！',
@@ -2523,7 +2523,7 @@ const RANCH_I18N={
  placeYoung:'放入幼崽',placeBtn:'放入',feedBtn:'餵食',collectBtn:'收穫',sellBtn:'出售',
  adult:'成年',young:'幼崽',growing:'成長 {p}%',fedTag:'已餵',hungryTag:'未餵',
  productReadyTag:'可收穫',penCount:'圈舍 {n}/{max}',sellPrice:'賣 {n} 豆幣',
- confirmSell:'確定出售這隻成年的{animal}嗎？出售後不能找回。',
+ confirmSell:'確定出售這隻成年的{animal}嗎？得 {n} 豆幣，出售後不能找回。',
  feedWith:'餵{item}（×{n}）',noFeed:'沒有作物可餵（種白菜/小麥/毛豆/玉米）',
  mateNote:'隊友的圈舍：只能幫忙餵食',guestNote:'註冊帳號後才能養殖',
  okPlace:'已放入{item}',okFeed:'已餵食，成長加速',okCollect:'收穫{item} ×{n}！',
@@ -2546,7 +2546,7 @@ const RANCH_I18N={
  placeYoung:'Place a young animal',placeBtn:'Place',feedBtn:'Feed',collectBtn:'Collect',sellBtn:'Sell',
  adult:'Adult',young:'Young',growing:'Growing {p}%',fedTag:'Fed',hungryTag:'Unfed',
  productReadyTag:'Ready to collect',penCount:'Pen {n}/{max}',sellPrice:'Sells for {n} coins',
- confirmSell:'Sell this adult {animal}? This cannot be undone.',
+ confirmSell:'Sell this adult {animal} for {n} coins? This cannot be undone.',
  feedWith:'Feed {item} (×{n})',noFeed:'No crops to feed (grow cabbage/wheat/maodou/corn)',
  mateNote:"Teammate's pen: you can only help feed",guestNote:'Register an account to ranch',
  okPlace:'Placed a {item}',okFeed:'Fed — growing faster',okCollect:'Collected {item} ×{n}!',
@@ -2562,14 +2562,14 @@ const RANCH_I18N={
  rr_on_bus:'Cannot ranch on the bus',rr_unknown_action:'Unknown action'},
 'ja':{ranch:'畜産',animal_chicken:'ニワトリ',animal_duck:'アヒル',animal_sheep:'ヒツジ',
  buyYoung:'子動物を買う',shopNoYoungBuyback:'買取所では子動物は買い取れません（マーケット／対面取引で売買できます）。卵・アヒルの卵・羊毛は売却できます',
- ctxRanch:'🐔 畜産',ctxRanchReady:'🐔 畜産 · 卵／毛が収穫できます',ctxRanchHungry:'🐔 畜産 · お腹を空かせた動物がいます',
+ ctxRanch:'🐔 飼育',ctxRanchReady:'🐔 飼育 · 卵／毛が収穫できます',ctxRanchHungry:'🐔 飼育 · お腹を空かせた動物がいます',
  hintRanch:'Fキーで畜産パネルを開く',hintRanchReady:'Fキーで畜産パネルを開く（卵／毛が収穫できます！）',
  hintRanchHungry:'Fキーで畜産パネルを開く（餌をあげていない動物がいます）',
  panelTitle:'🐔 畜舎',panelNote:'作物をあげると（白菜・小麦優先）早く育ちます。大人になると卵／毛が取れ、丸ごと売却もできます。子動物は買取所で買えます。',
  placeYoung:'子動物を入れる',placeBtn:'入れる',feedBtn:'餌をあげる',collectBtn:'収穫',sellBtn:'売却',
- adult:'大人',young:'子ども',growing:'成長 {p}%',fedTag:'餌やり済み',hungryTag:'餌なし',
+ adult:'成体',young:'幼体',growing:'成長 {p}%',fedTag:'餌やり済み',hungryTag:'餌なし',
  productReadyTag:'収穫できます',penCount:'畜舎 {n}/{max}',sellPrice:'{n} 豆コインで売却',
- confirmSell:'この大人の{animal}を売却しますか？取り戻せません。',
+ confirmSell:'この成体の{animal}を {n} 豆コインで売却しますか？取り戻せません。',
  feedWith:'{item}をあげる（×{n}）',noFeed:'あげられる作物がありません（白菜／小麦／枝豆／トウモロコシを育てよう）',
  mateNote:'チームメイトの畜舎：餌やりだけ手伝えます',guestNote:'畜産にはアカウント登録が必要です',
  okPlace:'{item}を入れました',okFeed:'餌をあげました。成長加速',okCollect:'{item} ×{n} を収穫！',
@@ -2580,7 +2580,7 @@ const RANCH_I18N={
  rr_plot_free:'土地が借りられていません',rr_unknown_plot:'土地がありません',rr_unknown_kind:'知らない動物です',
  rr_unknown_animal:'その動物はいません',rr_pen_full:'畜舎がいっぱいです（最大 {max} 匹）',
  rr_not_enough_young:'その子動物がいません。買取所で買ってください',rr_no_feed:'あげられる作物がありません',
- rr_already_fed:'すでに餌をあげています',rr_not_adult:'まだ大人ではありません。売却／収穫できません',
+ rr_already_fed:'すでに餌をあげています',rr_not_adult:'まだ成体ではありません。売却／収穫できません',
  rr_no_product:'まだ卵／毛が取れません',rr_item_overflow:'リュックがいっぱいです',
  rr_on_bus:'バスの中では畜産できません',rr_unknown_action:'不明な操作'}};
 function ranchT(key){ const d=RANCH_I18N[lang]||RANCH_I18N['zh-CN'];
@@ -2657,12 +2657,12 @@ const COOK_I18N={
  cr_not_food:'食べ物ではありません',cr_not_enough_item:'その料理を持っていません',
  cr_festival_only:'お祭り限定レシピです。今はそのお祭りではありません',
  item_grilled_fish:'焼き魚',item_fish_soup:'魚のスープ',item_stir_maodou:'枝豆炒め',
- item_egg_pancake:'卵焼き餅',item_corn_porridge:'トウモロコシ粥',item_cabbage_fish_stew:'白菜と魚の煮込み',
- item_shrimp_egg:'エビと卵の炒め物',item_steamed_crab:'蒸しガニ',item_crab_noodles:'蟹味噌麺',
- item_jiaozi:'餃子',item_niangao:'ニエンガオ',item_zongzi:'ちまき',item_mooncake:'月餅',item_tangyuan:'湯圓'}};
+ item_egg_pancake:'卵入り薄焼き餅',item_corn_porridge:'トウモロコシ粥',item_cabbage_fish_stew:'白菜と魚の煮込み',
+ item_shrimp_egg:'エビと卵の炒め物',item_steamed_crab:'蒸しガニ',item_crab_noodles:'蟹黄（シェホアン）麺',
+ item_jiaozi:'餃子',item_niangao:'ニエンガオ（年糕）',item_zongzi:'ちまき',item_mooncake:'月餅',item_tangyuan:'タンユエン（湯圓）'}};
 function cookT(key){ const d=COOK_I18N[lang]||COOK_I18N['zh-CN'];
   return d[key]||COOK_I18N['zh-CN'][key]||key; }
-const BUILD_VERSION='2026-12-30.4'; // 版本标识：登录页/HUD 显示，排查缓存旧版
+const BUILD_VERSION='2026-12-31.1'; // 版本标识：登录页/HUD 显示，排查缓存旧版
 const DEFAULT_SERVER='wss://1-94-255-126.sslip.io';
 // 默认联机：无 ?server= 也连默认服务器（旧版无参数=单机，互相看不见的根因）；
 // ?server= 覆盖，?solo=1 才单机
@@ -10374,7 +10374,7 @@ function handleEconomyMessage(msg){
         msg.reason==='too_far_shop'?t.shopFar:
         msg.reason==='not_enough_coins'?t.notEnoughCoins:
         msg.reason==='not_enough_item'||msg.reason==='bad_offer'?t.notEnoughItem:
-        msg.reason==='unknown_item'?farmT('shopNoSeedBuyback'):
+        msg.reason==='not_buyback'?farmT('shopNoSeedBuyback'):
         msg.reason==='item_overflow'?farmT('fr_item_overflow'):
         t.tradeClosed+' ('+msg.reason+')');
       return true;
@@ -11703,9 +11703,10 @@ function renderRanchPanel(){
       row.appendChild(ranchBtn(def.productIcon+' '+ranchT('collectBtn'),'',
         !a.productReady,
         ()=>sendRanchAction('collect',plot.id,{animalId:a.id,kind:a.kind})));
-      row.appendChild(ranchBtn(ranchT('sellBtn'),'danger',!a.adult,()=>{
+      row.appendChild(ranchBtn(ranchT('sellBtn')+' '+def.sellPrice,'danger',!a.adult,()=>{
         mvConfirm(ranchT('confirmSell')
-          .replace('{animal}',ranchT('animal_'+a.kind)),()=>
+          .replace('{animal}',ranchT('animal_'+a.kind))
+          .replace('{n}',def.sellPrice),()=>
           sendRanchAction('sell',plot.id,{animalId:a.id,kind:a.kind}),
           {danger:true});
       }));
