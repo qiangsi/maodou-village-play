@@ -1,5 +1,5 @@
-VERSION=town-2026-12-30.1
-PCK_SIZE=6474876
-PCK_SHA256=f8aa36dcd0b0647eb0f476de46e3a02ba59a44e5b0b4cd33766d32c7359816ed
-HTML_SHA256=e7b87ead0efbce22dcbda3e4b8239b892fb0a01ff789d96ae4915869e3a5218c
-PCK_PARTS=index.pck.b64.part-aa,index.pck.b64.part-ab,index.pck.b64.part-ac
+VERSION=town-2026-12-30.2
+PCK_SIZE=6534780
+PCK_SHA256=76cd95c7fd480100636607ab5a5837ec9e59d4f15a82a94b63604f778a8d0084
+HTML_SHA256=95c2f3339277203e9dd11f8bb11c677a4cff759ea9671bae74edb0a2b579bc9b
+PCK_PARTS=index.pck.b64.part-aa,index.pck.b64.part-ab,index.pck.b64.part-ac,index.pck.b64.part-ad
