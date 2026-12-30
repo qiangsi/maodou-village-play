@@ -214,19 +214,30 @@
   #craftBtn{position:fixed;left:50%;bottom:118px;transform:translateX(-50%);z-index:7;display:none;
     padding:12px 30px;border:2px solid rgba(255,255,255,.85);border-radius:26px;
     background:rgba(139,90,43,.94);color:#fff;font-size:17px;font-weight:bold;cursor:pointer;touch-action:none}
-  #craftPanel{position:fixed;left:50%;bottom:170px;transform:translateX(-50%);z-index:12;
+  #craftPanel,#cookPanel{position:fixed;left:50%;bottom:170px;transform:translateX(-50%);z-index:12;
     width:min(420px,94vw);display:none;box-sizing:border-box}
-  #craftPanel h3{margin:0 0 8px;font-size:17px}
-  #craftPanel .recipe{border:1px solid rgba(255,255,255,.28);border-radius:10px;padding:10px 12px;margin:8px 0}
-  #craftPanel .recipe b{font-size:16px}
-  #craftPanel .desc{font-size:13px;opacity:.88;line-height:1.5}
-  #craftPanel .mats{font-size:14px;margin:5px 0}
-  #craftPanel .mats .lack{color:#ff9a8a;font-weight:bold}
-  #craftPanel .mats .ok{color:#9fe8a8}
-  #craftPanel button.craftGo{padding:8px 26px;border:none;border-radius:8px;background:#2e7d4f;
+  #craftPanel h3,#cookPanel h3{margin:0 0 8px;font-size:17px}
+  #craftPanel .recipe,#cookPanel .recipe{border:1px solid rgba(255,255,255,.28);border-radius:10px;padding:10px 12px;margin:8px 0}
+  #craftPanel .recipe b,#cookPanel .recipe b{font-size:16px}
+  #craftPanel .desc,#cookPanel .desc{font-size:13px;opacity:.88;line-height:1.5}
+  #craftPanel .mats,#cookPanel .mats{font-size:14px;margin:5px 0}
+  #craftPanel .mats .lack,#cookPanel .mats .lack{color:#ff9a8a;font-weight:bold}
+  #craftPanel .mats .ok,#cookPanel .mats .ok{color:#9fe8a8}
+  #craftPanel button.craftGo,#cookPanel button.craftGo{padding:8px 26px;border:none;border-radius:8px;background:#2e7d4f;
     color:#fff;font-size:15px;cursor:pointer}
-  #craftPanel button.craftGo:disabled{background:#666;opacity:.55;cursor:not-allowed}
-  #craftClose{float:right;background:transparent;border:none;color:#fff;font-size:18px;cursor:pointer}
+  #craftPanel button.craftGo:disabled,#cookPanel button.craftGo:disabled{background:#666;opacity:.55;cursor:not-allowed}
+  #craftClose,#cookClose{float:right;background:transparent;border:none;color:#fff;font-size:18px;cursor:pointer}
+  #cookPanel{max-height:min(72dvh,640px);overflow-y:auto}
+  #cookProgWrap{display:none;margin:6px 0 10px}
+  #cookProgBar{height:12px;border-radius:6px;background:rgba(255,255,255,.22);overflow:hidden}
+  #cookProgFill{height:100%;width:0;background:linear-gradient(90deg,#e8a33d,#ff7a3d);transition:width .2s}
+  #cookProgText{font-size:14px;margin-bottom:4px}
+  #cookBtn{position:fixed;left:50%;bottom:118px;transform:translateX(96px);z-index:7;display:none;
+    padding:12px 26px;border:2px solid rgba(255,255,255,.85);border-radius:26px;
+    background:rgba(160,74,32,.94);color:#fff;font-size:17px;font-weight:bold;cursor:pointer;touch-action:none}
+  #buffHud{color:#ffd76a;font-weight:bold}
+  #backpack .eatBtn{margin-left:8px;padding:4px 14px;border:none;border-radius:8px;
+    background:#2e7d4f;color:#fff;cursor:pointer;font-size:13px}
   #touchBtns button.held{background:rgba(232,163,61,.95)}
   /* 五期：租地盖房 */
   #landBtn{cursor:pointer;text-decoration:underline}
@@ -1076,7 +1087,7 @@
   body.touch.started #ctxBtn.show{display:block}
   #ctxBtn:active,#ctxBtn.held{filter:brightness(1.12)}
   body.mv-blocking-open #ctxBtn{pointer-events:none;opacity:.35}
-  body.touch #craftBtn{display:none!important} /* 工作台走上下文按钮 */
+  body.touch #craftBtn,body.touch #cookBtn{display:none!important} /* 工作台/烹饪走上下文按钮 */
   body.touch #hint{bottom:calc(10px + var(--mv-safe-b));
     max-width:min(460px,38vw);font-size:13px;padding:7px 14px}
   body.touch #toast{top:auto;bottom:calc(126px + var(--mv-safe-b))}
@@ -1112,7 +1123,7 @@
   body.layout-editing #joyBase{z-index:30}
   body.layout-editing #ctxBtn{z-index:31}
   body.layout-editing #hint,body.layout-editing #toast,
-  body.layout-editing #craftBtn{display:none!important}
+  body.layout-editing #craftBtn,body.layout-editing #cookBtn{display:none!important}
   body.layout-editing #joyBase,body.layout-editing #ctxBtn,
   body.layout-editing #touchBtns button{cursor:grab;touch-action:none;
     outline:2px dashed rgba(255,248,231,.75);outline-offset:2px}
@@ -1228,6 +1239,7 @@
   <div class="row"><b id="hudName"></b> · <span id="hudPlace">乔村</span></div>
   <div class="row">🪵 <span id="t-wood">木材</span> × <b id="woodCount">0</b> · 🎣 <b id="fishCount">0</b> · ⛏ <b id="oreCount">0</b> · 🫘 <b id="coinCount">0</b></div>
   <div class="row" id="toolHud" style="font-size:13px;opacity:.95"></div>
+  <div class="row" id="buffHud" style="font-size:13px;display:none"></div>
   <div class="row"><span id="mapBtn">🗺 <span id="t-map">大地图 (M)</span></span> · <span id="bagBtn">🎒 <span id="t-bag">背包 (B)</span></span> · <span id="socialBtn">💬 <span id="t-social">社交</span></span> · <span id="marketBtn">🛒 <span id="t-market">交易行</span></span> <span id="landBtn">🏡 <span id="t-land">租地盖房</span></span> <span id="questBtn">📜 <span id="t-quests">任务</span></span> <span id="gmBtn">🛡 <span id="t-gm">GM后台</span></span> <span id="settingsBtn">⚙ <span id="t-settings">设置</span></span> <span id="viewBtn">👁 <span id="t-view">视角</span></span> · <span id="teleportBtn" style="cursor:pointer;text-decoration:underline">🌀 <span id="t-teleport">前往毛豆镇</span></span></div>
   <div class="row" id="hudKeys" style="opacity:.85;font-size:13px"></div>
   <div class="row" id="netState" style="font-size:12px;opacity:.9"></div>
@@ -1354,8 +1366,17 @@
   <button id="kickedSolo" class="ghost">单机继续逛</button>
 </div></div>
 <button id="craftBtn">🛠 工作台</button>
+<button id="cookBtn">🍳 烹饪</button>
 <div id="craftPanel" class="panel"><button id="craftClose">✕</button>
-  <h3 id="t-workbench">🛠 工作台</h3><div id="craftList"></div></div>
+  <h3 id="t-workbench">🛠 工作台</h3>
+  <button class="act alt" id="craftToCook" style="margin:0 0 6px">🍳 烹饪</button>
+  <div id="craftList"></div></div>
+<div id="cookPanel" class="panel"><button id="cookClose">✕</button>
+  <h3 id="t-cookTitle">🍳 烹饪</h3>
+  <button class="act alt" id="cookToCraft" style="margin:0 0 6px">🛠 工作台</button>
+  <div id="cookProgWrap"><div id="cookProgText"></div>
+    <div id="cookProgBar"><div id="cookProgFill"></div></div></div>
+  <div id="cookList"></div></div>
 <div id="gm" class="panel">
   <h3>🛡 <span id="t-gmTitle">GM后台</span>
     <button class="act alt" id="gmRefresh" style="float:right">刷新</button>
@@ -2507,7 +2528,76 @@ const RANCH_I18N={
  rr_on_bus:'バスの中では畜産できません',rr_unknown_action:'不明な操作'}};
 function ranchT(key){ const d=RANCH_I18N[lang]||RANCH_I18N['zh-CN'];
   return d[key]||RANCH_I18N['zh-CN'][key]||farmT(key); }
-const BUILD_VERSION='2026-12-30.2'; // 版本标识：登录页/HUD 显示，排查缓存旧版
+
+/* 烹饪文案（四语）：食谱/成品名、面板、buff、失败原因 */
+const COOK_I18N={
+'zh-CN':{cook:'烹饪',cookOpen:'🍳 烹饪',ctxCook:'🍳 烹饪 · 工作台',
+ hintCook:'按 F 打开烹饪（灶台/篝火旁）',panelTitle:'🍳 烹饪',
+ panelNote:'在工作台旁的灶台或自家篝火旁烹饪：材料开始时扣除，一次一锅，到时自动进背包。成品可在背包吃（移速/采集加速）、卖给收购站或交易。',
+ cookGo:'烹饪',cooking:'正在烹饪{name}…还剩{s}秒',cookDone:'烹饪完成：{name} 已进背包',
+ cookFail:'烹饪失败：{r}',eat:'吃',ate:'吃了{name}：{buff}',
+ buffSpeed:'移速 +{p}%',buffGather:'采集加速 +{p}%',
+ buffLeft:'{buff} · 还剩{s}秒',buffLine:'{name}：{buff}（{s}秒）',
+ durSec:'{s}秒',sellAt:'收购 {n} 豆币',needMats:'材料不足',
+ far:'走近工作台灶台或篝火才能烹饪',switchCraft:'🛠 工作台',switchCook:'🍳 烹饪',
+ cr_unknown_recipe:'不认识这道菜',cr_already_cooking:'锅里正做着一道菜，等它做好',
+ cr_too_far:'离灶台/篝火太远，走近再烹饪',cr_not_enough_materials:'材料不足',
+ cr_item_overflow:'背包放不下了',cr_on_bus:'公交上不能烹饪/吃东西',
+ cr_not_food:'这不是食物',cr_not_enough_item:'背包里没有这道菜',
+ item_grilled_fish:'烤鱼',item_fish_soup:'鱼汤',item_stir_maodou:'炒毛豆',
+ item_egg_pancake:'鸡蛋饼',item_corn_porridge:'玉米粥',item_cabbage_fish_stew:'白菜炖鱼',
+ item_shrimp_egg:'虾仁炒蛋',item_steamed_crab:'蒸螃蟹',item_crab_noodles:'蟹黄面'},
+'zh-TW':{cook:'烹飪',cookOpen:'🍳 烹飪',ctxCook:'🍳 烹飪 · 工作台',
+ hintCook:'按 F 打開烹飪（灶台/篝火旁）',panelTitle:'🍳 烹飪',
+ panelNote:'在工作台旁的灶台或自家篝火旁烹飪：材料開始時扣除，一次一鍋，到時自動進背包。成品可在背包吃（移速/採集加速）、賣給收購站或交易。',
+ cookGo:'烹飪',cooking:'正在烹飪{name}…還剩{s}秒',cookDone:'烹飪完成：{name} 已進背包',
+ cookFail:'烹飪失敗：{r}',eat:'吃',ate:'吃了{name}：{buff}',
+ buffSpeed:'移速 +{p}%',buffGather:'採集加速 +{p}%',
+ buffLeft:'{buff} · 還剩{s}秒',buffLine:'{name}：{buff}（{s}秒）',
+ durSec:'{s}秒',sellAt:'收購 {n} 豆幣',needMats:'材料不足',
+ far:'走近工作台灶台或篝火才能烹飪',switchCraft:'🛠 工作台',switchCook:'🍳 烹飪',
+ cr_unknown_recipe:'不認識這道菜',cr_already_cooking:'鍋裡正做著一道菜，等它做好',
+ cr_too_far:'離灶台/篝火太遠，走近再烹飪',cr_not_enough_materials:'材料不足',
+ cr_item_overflow:'背包放不下了',cr_on_bus:'公車上不能烹飪/吃東西',
+ cr_not_food:'這不是食物',cr_not_enough_item:'背包裡沒有這道菜',
+ item_grilled_fish:'烤魚',item_fish_soup:'魚湯',item_stir_maodou:'炒毛豆',
+ item_egg_pancake:'雞蛋餅',item_corn_porridge:'玉米粥',item_cabbage_fish_stew:'白菜燉魚',
+ item_shrimp_egg:'蝦仁炒蛋',item_steamed_crab:'蒸螃蟹',item_crab_noodles:'蟹黃麵'},
+'en':{cook:'Cooking',cookOpen:'🍳 Cook',ctxCook:'🍳 Cook · Workbench',
+ hintCook:'Press F to cook (at the stove / campfire)',panelTitle:'🍳 Cooking',
+ panelNote:'Cook at the stove by the workbench or at your campfire: ingredients are taken when you start, one pot at a time, and the dish lands in your backpack when done. Eat it from the backpack (speed / gathering boost), sell it at the stall, or trade it.',
+ cookGo:'Cook',cooking:'Cooking {name}… {s}s left',cookDone:'Done: {name} is in your backpack',
+ cookFail:'Cooking failed: {r}',eat:'Eat',ate:'Ate {name}: {buff}',
+ buffSpeed:'Move speed +{p}%',buffGather:'Gathering +{p}% faster',
+ buffLeft:'{buff} · {s}s left',buffLine:'{name}: {buff} ({s}s)',
+ durSec:'{s}s',sellAt:'Sells for {n} coins',needMats:'Not enough ingredients',
+ far:'Walk to the workbench stove or a campfire to cook',switchCraft:'🛠 Workbench',switchCook:'🍳 Cook',
+ cr_unknown_recipe:'Unknown recipe',cr_already_cooking:'A dish is already cooking — wait for it',
+ cr_too_far:'Too far from the stove/campfire — walk closer',cr_not_enough_materials:'Not enough ingredients',
+ cr_item_overflow:'Backpack is full',cr_on_bus:'Cannot cook/eat on the bus',
+ cr_not_food:'That is not food',cr_not_enough_item:'You do not have that dish',
+ item_grilled_fish:'Grilled fish',item_fish_soup:'Fish soup',item_stir_maodou:'Stir-fried maodou beans',
+ item_egg_pancake:'Egg pancake',item_corn_porridge:'Corn porridge',item_cabbage_fish_stew:'Cabbage & fish stew',
+ item_shrimp_egg:'Shrimp & egg stir-fry',item_steamed_crab:'Steamed crab',item_crab_noodles:'Crab roe noodles'},
+'ja':{cook:'料理',cookOpen:'🍳 料理',ctxCook:'🍳 料理 · 作業台',
+ hintCook:'Fキーで料理（かまど／焚き火のそば）',panelTitle:'🍳 料理',
+ panelNote:'作業台横のかまど、または自分の焚き火で料理できます。材料は開始時に消費、一度に一鍋、完成すると自動でリュックに入ります。リュックから食べる（移動／採集加速）、買取所で売る、取引もできます。',
+ cookGo:'料理する',cooking:'{name}を料理中…あと{s}秒',cookDone:'完成：{name}がリュックに入りました',
+ cookFail:'料理に失敗：{r}',eat:'食べる',ate:'{name}を食べました：{buff}',
+ buffSpeed:'移動速度 +{p}%',buffGather:'採集加速 +{p}%',
+ buffLeft:'{buff} · あと{s}秒',buffLine:'{name}：{buff}（{s}秒）',
+ durSec:'{s}秒',sellAt:'買取 {n} 豆コイン',needMats:'材料不足',
+ far:'作業台のかまどか焚き火に近づいてください',switchCraft:'🛠 作業台',switchCook:'🍳 料理',
+ cr_unknown_recipe:'知らない料理です',cr_already_cooking:'すでに一品料理中です。完成を待ってください',
+ cr_too_far:'かまど／焚き火から遠すぎます。近づいてください',cr_not_enough_materials:'材料不足',
+ cr_item_overflow:'リュックがいっぱいです',cr_on_bus:'バスの中では料理／食事できません',
+ cr_not_food:'食べ物ではありません',cr_not_enough_item:'その料理を持っていません',
+ item_grilled_fish:'焼き魚',item_fish_soup:'魚のスープ',item_stir_maodou:'枝豆炒め',
+ item_egg_pancake:'卵焼き餅',item_corn_porridge:'トウモロコシ粥',item_cabbage_fish_stew:'白菜と魚の煮込み',
+ item_shrimp_egg:'エビと卵の炒め物',item_steamed_crab:'蒸しガニ',item_crab_noodles:'蟹味噌麺'}};
+function cookT(key){ const d=COOK_I18N[lang]||COOK_I18N['zh-CN'];
+  return d[key]||COOK_I18N['zh-CN'][key]||key; }
+const BUILD_VERSION='2026-12-30.3'; // 版本标识：登录页/HUD 显示，排查缓存旧版
 const DEFAULT_SERVER='wss://1-94-255-126.sslip.io';
 // 默认联机：无 ?server= 也连默认服务器（旧版无参数=单机，互相看不见的根因）；
 // ?server= 覆盖，?solo=1 才单机
@@ -2599,6 +2689,7 @@ function closeTopPanel(){
     if(typeof bagOpen!=='undefined'&&bagOpen){ toggleBackpack(false); return true; }
     if(typeof fishMethodSpot!=='undefined'&&fishMethodSpot){
       closeFishMethod(); return true; }
+    if(typeof cookOpen!=='undefined'&&cookOpen){ toggleCook(false); return true; }
     if(typeof craftOpen!=='undefined'&&craftOpen){ toggleCraft(false); return true; }
     if(typeof Land!=='undefined'&&Land.buildOpen){ toggleBuild(false); return true; }
     if(vis('npcDialog')){ closeNpcDialog(); return true; }
@@ -2643,9 +2734,9 @@ addEventListener('pointerdown',e=>{
     if(!started) return;
     if(e.target.closest('#mvModal,#login,#hud,#touchUI,#minimapWrap,'+
       '#langHud,#questTracker,#announceBanner,#inviteBanner,#kickedOverlay,'+
-      '#rotate,#craftBtn,#bigmap,#backpack,#social,#economy,#landPanel,'+
+      '#rotate,#craftBtn,#cookBtn,#bigmap,#backpack,#social,#economy,#landPanel,'+
       '#questPanel,#settingsPanel,#gm,#buildBar,#npcDialog,#wishDialog,'+
-      '#craftPanel,#fishMethodPanel,#profileCard,#reportPanel,#catchCard,#farmSeedPanel,#ranchPanel,'+
+      '#craftPanel,#cookPanel,#fishMethodPanel,#profileCard,#reportPanel,#catchCard,#farmSeedPanel,#ranchPanel,'+
       '#layoutMask,#layoutBar'))
       return;
     const vis=id=>{ const el=$(id);
@@ -3010,6 +3101,13 @@ function applyLang(){
     $('t-kickedTitle').textContent=t.kickedTitle; $('kickedBack').textContent=t.kickedBack;
     $('kickedSolo').textContent=t.kickedSolo;
     $('craftBtn').textContent=t.craftOpen; $('t-workbench').textContent=t.craftOpen;
+    try{ $('cookBtn').textContent=cookT('cookOpen');
+      $('t-cookTitle').textContent=cookT('panelTitle');
+      $('cookToCraft').textContent=cookT('switchCraft');
+      $('craftToCook').textContent=cookT('switchCook');
+      if(typeof cookOpen!=='undefined'&&cookOpen) renderCook();
+      if(typeof updateBuffHud==='function') updateBuffHud();
+    }catch(e){}
     $('t-showMyName').textContent=t.showMyName; $('t-showMyName2').textContent=t.showMyName;
     $('myIdText').title=t.copyIdHint; $('hudName').title=t.copyIdHint;
   }catch(e){}
@@ -3195,8 +3293,23 @@ const FARM_ITEM_ICONS={seed_cabbage:'🌱',seed_maodou:'🌱',seed_wheat:'🌱',
   chick:'🐤',duckling:'🐥',lamb:'🐑',egg:'🥚',duck_egg:'🥚',wool:'🧶'};
 function farmStageOf(progress){ return progress>=1?3:progress>=0.6?2:progress>=0.25?1:0; }
 const ORE_KINDS=['stone','iron','copper'];
+/* 烹饪（与服务端 COOK_RECIPES 共享协议）：食谱 id=成品 id，材料/时长/收购价/buff
+   一致；联机以服务端 welcome cookRecipes 为准（可覆盖），单机本地同规则。 */
+const COOK_RECIPES={
+ grilled_fish:{icon:'🍢',mats:{crucian:1},cookMs:8000,sellPrice:14,buff:{kind:'speed',mul:1.15,durMs:120000}},
+ fish_soup:{icon:'🍲',mats:{crucian:1,cabbage:1},cookMs:12000,sellPrice:24,buff:{kind:'gather',mul:1.30,durMs:180000}},
+ stir_maodou:{icon:'🫛',mats:{maodou:2},cookMs:6000,sellPrice:38,buff:{kind:'speed',mul:1.10,durMs:90000}},
+ egg_pancake:{icon:'🥞',mats:{egg:1,duck_egg:1,wheat:1},cookMs:10000,sellPrice:40,buff:{kind:'gather',mul:1.25,durMs:180000}},
+ corn_porridge:{icon:'🥣',mats:{corn:1,wheat:1},cookMs:10000,sellPrice:34,buff:{kind:'speed',mul:1.20,durMs:180000}},
+ cabbage_fish_stew:{icon:'🍲',mats:{cabbage:2,carp:1},cookMs:14000,sellPrice:34,buff:{kind:'gather',mul:1.40,durMs:240000}},
+ shrimp_egg:{icon:'🍤',mats:{shrimp:2,egg:1},cookMs:12000,sellPrice:30,buff:{kind:'speed',mul:1.25,durMs:180000}},
+ steamed_crab:{icon:'🦀',mats:{crab:1},cookMs:10000,sellPrice:28,buff:{kind:'speed',mul:1.20,durMs:150000}},
+ crab_noodles:{icon:'🍜',mats:{river_crab:1,wheat:1},cookMs:16000,sellPrice:62,buff:{kind:'gather',mul:1.50,durMs:300000}}};
+const FOOD_IDS=Object.keys(COOK_RECIPES);
+const COOK_STATION={x:6,z:-8,range:5}; // 村灶台=工作台旁（客户端走近判定，服务端放宽 12m）
 const inventory = { items:{ wood:{item_id:'wood',name:'木材',count:0} },
   fish:{}, ores:{}, farm:Object.fromEntries(FARM_ITEM_IDS.map(k=>[k,0])),
+  food:Object.fromEntries(FOOD_IDS.map(k=>[k,0])),
   coins:100, tools:{stone_axe:0,stone_pick:0},
   gear:starterGearLocal() }; // 豆币：单机本地钱包（初始100），联机以服务端为准；gear=渔具实例耐久数组
 /* 工作台配方（与服务端一致）：石斧=木3+石2，石镐=木3+石3，耐久100，伤害翻倍 */
@@ -6759,13 +6872,17 @@ function updateNetHud(){
       if(Number.isInteger(inv.ores[k])) inventory.ores[k]=inv.ores[k];
     if(inv.farm) for(const k of FARM_ITEM_IDS)
       if(Number.isInteger(inv.farm[k])) inventory.farm[k]=inv.farm[k];
+    if(inv.food) for(const k of FOOD_IDS)
+      if(Number.isInteger(inv.food[k])) inventory.food[k]=inv.food[k];
     if(isFinite(inv.coins)) inventory.coins=roundCoins(inv.coins);
     if(inv.tools) for(const k of ['stone_axe','stone_pick'])
       if(Number.isInteger(inv.tools[k]))
         inventory.tools[k]=clamp(inv.tools[k],0,100);
     if(inv.gear) inventory.gear=sanitizeGearLocal(inv.gear);
     updateHudCounts(); renderBackpack(); try{ renderEconomy(); }catch(e){}
-    try{ renderCraft(); }catch(e){} saveGame();
+    try{ renderCraft(); }catch(e){}
+    try{ if(typeof cookOpen!=='undefined'&&cookOpen) renderCook(); }catch(e){}
+    saveGame();
   }
   function applyBikeState(st){
     const b=bikes.find(b=>b.id===st.id); if(!b) return;
@@ -6789,6 +6906,7 @@ function updateNetHud(){
   function onMessage(msg){
     if(handleGmMessage(msg)) return;
     if(handleCraftMessage(msg)) return;
+    if(handleCookMessage(msg)) return;
     if(handleSocialMessage(msg)) return;
     if(handleEconomyMessage(msg)) return;
     if(handleLandMessage(msg)) return;
@@ -6818,6 +6936,7 @@ function updateNetHud(){
         applyLandSnapshot(msg.land); // 五期地块/建筑快照
         applyFarmSnapshot(msg.farm); // 种田全量田格
         applyRanchSnapshot(msg.ranch,msg.ranchKinds); // 养殖全量圈舍
+        applyCookSnapshot(msg); // 烹饪食谱/进行中/buff
         applyQuestSnapshot(msg); // 六期 NPC/任务快照
         applyWishSnapshot(msg); // 心愿v1 快照
         FishDex.server=msg.fishDex||null; refreshFishDexUi(); renderMyId(); refreshSelfNameplate();
@@ -7039,6 +7158,7 @@ function updateNetHud(){
     try{ landOnDisconnect(); }catch(e){}
     try{ questOnDisconnect(); }catch(e){}
     try{ wishOnDisconnect(); }catch(e){}
+    try{ cookOnDisconnect(); }catch(e){}
     updateNetHud();
     // 认证报错（密码错等）优先：服务器随后关连接触发的回退不得覆盖成
     // 「联机连接失败，已回退单机」——明确报错、停登录页、不静默回退单机
@@ -7109,7 +7229,7 @@ function updateNetHud(){
     Net.send({type:'hello',name:playerName,
       token:Account.guest?undefined:(Account.token||undefined),
       x:P.x,z:P.z,heading:P.heading,
-      wood:inventory.items.wood.count, fish:{...inventory.fish}, ores:{...inventory.ores}, farm:{...inventory.farm},
+      wood:inventory.items.wood.count, fish:{...inventory.fish}, ores:{...inventory.ores}, farm:{...inventory.farm}, food:{...inventory.food},
       resources:[
         ...resources.map(r=>({id:r.id,type:'tree',x:Math.round(r.x*10)/10,z:Math.round(r.z*10)/10})),
         ...nodes.map(n=>({id:n.id,type:n.type,kind:n.kind,x:Math.round(n.x*10)/10,z:Math.round(n.z*10)/10})),
@@ -7458,8 +7578,8 @@ function tryInteract(){
   const animalNear=nearestAnimal(2.6); // 七期抚摸/喂动物
   if(animalNear) cands.push({d:dist2(P.x,P.z,animalNear.x,animalNear.z),
     fn:()=>petAnimal(animalNear.animal)});
-  if(nearWorkbench()) cands.push({
-    d:dist2(P.x,P.z,WORKBENCH.x,WORKBENCH.z),fn:()=>toggleCraft(true)});
+  if(nearCookStation()) cands.push({ // 灶台/篝火旁 F 开烹饪（面板内可切工作台）
+    d:nearestCookDist2(),fn:()=>toggleCook(true)});
   if(ti!==null) cands.push({d:dist2(P.x,P.z,resources[ti].x,resources[ti].z),fn:tryChop});
   if(fish) cands.push({d:dist2(P.x,P.z,fish.x,fish.z),fn:()=>tryCast(fish)});
   if(ore) cands.push({d:dist2(P.x,P.z,ore.x,ore.z),fn:()=>tryMine(ore)});
@@ -7655,7 +7775,7 @@ function wearGearLocal(toolId,amount){ // 单机扣耐久，返回是否损坏
 }
 function startCast(spot,method,gear){
   if(chopCooldown>0||fishing) return;
-  chopCooldown=0.45;
+  chopCooldown=0.45/buffMulLocal('gather');
   P.heading=Math.atan2(spot.x-P.x,spot.z-P.z);
   triggerAvatarAction(player,'fish_cast',method==='long'?0.8:0.5);
   ensureFishFx(); setRodVisible(player,method!=='net',method);
@@ -8032,7 +8152,7 @@ function wearOwnTool(kind){ // 单机耐久扣减（联机以服务端 inventory
 }
 function tryMine(ore){
   if(chopCooldown>0) return;
-  chopCooldown=0.45;
+  chopCooldown=0.45/buffMulLocal('gather');
   P.heading=Math.atan2(ore.x-P.x,ore.z-P.z);
   ore.shakeT=0.35; Sound.mine(); updateOwnToolMeshes(); triggerSwing(player,'stone_pick');
   if(Net.connected){ Net.send({type:'mine',resource_id:ore.id}); return; }
@@ -8049,7 +8169,7 @@ function tryMine(ore){
 function tryChop(){
   if(!started||P.riding||chopCooldown>0) return;
   const i=nearestTree(); if(i===null) return;
-  chopCooldown=0.45;
+  chopCooldown=0.45/buffMulLocal('gather');
   const r=resources[i]; Sound.chop(); updateOwnToolMeshes(); triggerSwing(player,'stone_axe');
   P.heading=Math.atan2(r.x-P.x,r.z-P.z);
   if(Net.connected){ Net.send({type:'chop',resource_id:r.id}); return; } // 联机：服务端结算后广播
@@ -8248,6 +8368,218 @@ $('craftBtn').addEventListener('pointerdown',e=>{ e.preventDefault();
   e.stopPropagation(); toggleCraft(); });
 $('craftClose').onclick=()=>toggleCraft(false);
 
+/* ============ 烹饪（联机服务端计时结算 / 单机本地同规则） ============
+   灶台=工作台旁 (6,-8) 走近 5m，或任意地块篝火旁 4.5m；一次一锅，
+   材料开始时扣、到时成品自动入包；背包吃成品得 buff（移速/采集，
+   不叠加、新覆盖旧），buff 显示在 HUD。成品可收购/交易（经济表）。 */
+let cookOpen=false;
+const Cook={cooking:null,buff:null,recipes:null}; // recipes=welcome 覆盖（图鉴）
+function cookRecipes(){ return Cook.recipes||COOK_RECIPES; }
+function campfirePositions(){ // 所有地块篝火世界坐标（联机快照/单机本地同视图）
+  const out=[];
+  try{ for(const plot of PLOTS){ const st=landPlotState(plot);
+    for(const b of st.buildings||[]) if(b.type==='campfire')
+      out.push(buildingWorldPos(plot,b)); } }catch(e){}
+  return out;
+}
+function nearestCookDist2(){
+  let best=dist2(P.x,P.z,COOK_STATION.x,COOK_STATION.z);
+  for(const c of campfirePositions())
+    best=Math.min(best,dist2(P.x,P.z,c.x,c.z));
+  return best;
+}
+function nearCookStation(){
+  if(Math.hypot(P.x-COOK_STATION.x,P.z-COOK_STATION.z)<=COOK_STATION.range)
+    return true;
+  return campfirePositions().some(c=>
+    Math.hypot(P.x-c.x,P.z-c.z)<=4.5);
+}
+function buffDesc(buff){
+  return cookT(buff.kind==='speed'?'buffSpeed':'buffGather')
+    .replace('{p}',Math.round((buff.mul-1)*100));
+}
+function buffActive(){
+  return Cook.buff&&Cook.buff.until>envNow()?Cook.buff:null;
+}
+function buffMulLocal(kind){
+  const b=buffActive();
+  return b&&b.kind===kind?b.mul:1;
+}
+let buffHudSec=-1;
+function updateBuffHud(){
+  const el=$('buffHud'); if(!el) return;
+  const b=buffActive();
+  if(!b){ el.style.display='none'; buffHudSec=-1; return; }
+  const sec=Math.max(0,Math.ceil((b.until-envNow())/1000));
+  if(sec===buffHudSec&&el.style.display!=='none') return;
+  buffHudSec=sec;
+  el.style.display='block';
+  el.textContent='🍳 '+cookT('buffLeft')
+    .replace('{buff}',buffDesc(b)).replace('{s}',sec);
+}
+function toggleCook(force){
+  cookOpen=(force!==undefined)?force:!cookOpen;
+  $('cookPanel').style.display=cookOpen?'block':'none';
+  if(cookOpen){ if(document.pointerLockElement) document.exitPointerLock();
+    Sound.ui(); renderCook(); }
+}
+function matHaveCook(item){ return itemOwned(item); }
+function renderCook(){
+  const el=$('cookList'); if(!el) return;
+  $('t-cookTitle').textContent=cookT('panelTitle');
+  $('cookToCraft').textContent=cookT('switchCraft');
+  el.innerHTML='';
+  const note=document.createElement('div'); note.className='desc';
+  note.textContent=cookT('panelNote'); el.appendChild(note);
+  const near=typeof P!=='undefined'&&nearCookStation();
+  const recipes=cookRecipes();
+  for(const id of FOOD_IDS){
+    const def=recipes[id]||COOK_RECIPES[id];
+    const enough=Object.entries(def.mats)
+      .every(([k,v])=>matHaveCook(k)>=v);
+    const div=document.createElement('div'); div.className='recipe';
+    const b=document.createElement('b');
+    b.textContent=(def.icon||'🍳')+' '+cookT('item_'+id)+
+      ' ×'+(inventory.food[id]|0);
+    div.appendChild(b);
+    const d=document.createElement('div'); d.className='desc';
+    d.textContent=buffDesc(def.buff)+' · '+
+      cookT('durSec').replace('{s}',Math.round(def.buff.durMs/1000))+' · '+
+      cookT('sellAt').replace('{n}',def.sellPrice)+' · '+
+      cookT('durSec').replace('{s}',Math.round(def.cookMs/1000));
+    div.appendChild(d);
+    const mats=document.createElement('div'); mats.className='mats';
+    for(const [k,v] of Object.entries(def.mats)){
+      const sp=document.createElement('span');
+      sp.className=matHaveCook(k)>=v?'ok':'lack';
+      sp.textContent=itemName(k)+' '+matHaveCook(k)+'/'+v+'  ';
+      mats.appendChild(sp);
+    }
+    if(!enough){ const sp=document.createElement('span');
+      sp.className='lack'; sp.textContent=cookT('needMats');
+      mats.appendChild(sp); }
+    div.appendChild(mats);
+    const btn=document.createElement('button'); btn.className='craftGo';
+    btn.textContent=cookT('cookGo');
+    btn.disabled=!enough||!near||!!Cook.cooking;
+    btn.onclick=()=>tryCook(id);
+    div.appendChild(btn);
+    el.appendChild(div);
+  }
+  if(!near){ const d=document.createElement('div'); d.className='desc';
+    d.textContent=cookT('far'); el.appendChild(d); }
+  updateCookProgress();
+}
+function updateCookProgress(){
+  const wrap=$('cookProgWrap'); if(!wrap) return;
+  if(!Cook.cooking){ wrap.style.display='none'; return; }
+  wrap.style.display='block';
+  const now=envNow();
+  const total=Math.max(1,Cook.cooking.finishAt-Cook.cooking.startedAt);
+  const left=Math.max(0,Cook.cooking.finishAt-now);
+  $('cookProgFill').style.width=
+    Math.round(clamp(1-left/total,0,1)*100)+'%';
+  $('cookProgText').textContent='🍳 '+cookT('cooking')
+    .replace('{name}',cookT('item_'+Cook.cooking.recipeId))
+    .replace('{s}',Math.ceil(left/1000));
+}
+function tryCook(recipeId){
+  if(!nearCookStation()){ toast(cookT('far')); renderCook(); return; }
+  if(Cook.cooking){ toast(cookT('cr_already_cooking')); return; }
+  if(Net.connected){ Net.send({type:'cook',recipeId}); return; } // 等 cook_started
+  const def=COOK_RECIPES[recipeId]; if(!def) return;
+  for(const [k,v] of Object.entries(def.mats))
+    if(matHaveCook(k)<v){ toast(cookT('needMats')); renderCook(); return; }
+  for(const [k,v] of Object.entries(def.mats)) addOwned(k,-v); // 单机开始扣料
+  const now=Date.now();
+  Cook.cooking={recipeId,startedAt:now,finishAt:now+def.cookMs};
+  Sound.ui(); updateHudCounts(); renderBackpack(); renderCook(); saveGame();
+}
+function tryEat(item){
+  if(!(inventory.food[item]>0)){ toast(cookT('cr_not_enough_item')); return; }
+  if(Net.connected){ Net.send({type:'eat',item}); return; } // 等 eat_result
+  const def=COOK_RECIPES[item]; if(!def) return;
+  inventory.food[item]--;
+  Cook.buff={foodId:item,kind:def.buff.kind,mul:def.buff.mul,
+    until:Date.now()+def.buff.durMs};
+  Sound.coin();
+  toast(cookT('ate').replace('{name}',cookT('item_'+item))
+    .replace('{buff}',buffDesc(def.buff)));
+  buffHudSec=-1; updateBuffHud();
+  updateHudCounts(); renderBackpack(); saveGame();
+}
+function tickCook(){
+  if(Cook.cooking){
+    if(!Net.connected&&Date.now()>=Cook.cooking.finishAt){ // 单机到时入包
+      const id=Cook.cooking.recipeId; Cook.cooking=null;
+      inventory.food[id]=(inventory.food[id]|0)+1;
+      Sound.coin();
+      toast(cookT('cookDone').replace('{name}',cookT('item_'+id)));
+      updateHudCounts(); renderBackpack(); saveGame();
+      if(cookOpen) renderCook();
+    }else if(cookOpen) updateCookProgress();
+  }
+  if(Cook.buff&&Cook.buff.until<=envNow()) Cook.buff=null;
+  updateBuffHud();
+}
+function applyCookSnapshot(msg){
+  if(msg.cookRecipes) Cook.recipes=msg.cookRecipes;
+  Cook.cooking=msg.cooking||null;
+  Cook.buff=msg.buff||null;
+  buffHudSec=-1; updateBuffHud();
+  if(cookOpen) renderCook();
+}
+function cookOnDisconnect(){ // 联机锅在服务端账号继续；本地清掉防单机重复完成
+  Cook.cooking=null;
+  if(cookOpen) renderCook();
+}
+function handleCookMessage(msg){
+  switch(msg.type){
+    case 'cook_started':
+      Cook.cooking={recipeId:msg.recipeId,startedAt:msg.startedAt,
+        finishAt:msg.finishAt};
+      Sound.ui(); if(cookOpen) renderCook(); saveGame(); return true;
+    case 'cook_done':
+      Cook.cooking=null; Sound.coin();
+      toast(cookT('cookDone').replace('{name}',cookT('item_'+msg.recipeId)));
+      if(cookOpen) renderCook(); return true;
+    case 'cook_rejected':
+      toast(cookT('cookFail').replace('{r}',
+        cookT('cr_'+msg.reason)!=='cr_'+msg.reason
+          ?cookT('cr_'+msg.reason):String(msg.reason||'')));
+      if(msg.cooking) Cook.cooking=msg.cooking;
+      if(cookOpen) renderCook(); return true;
+    case 'eat_result':
+      Cook.buff=msg.buff||null; buffHudSec=-1; updateBuffHud();
+      Sound.coin();
+      toast(cookT('ate').replace('{name}',cookT('item_'+msg.item))
+        .replace('{buff}',msg.buff?buffDesc(msg.buff):''));
+      renderBackpack(); saveGame(); return true;
+    case 'eat_rejected':
+      toast(cookT('cookFail').replace('{r}',
+        cookT('cr_'+msg.reason)!=='cr_'+msg.reason
+          ?cookT('cr_'+msg.reason):String(msg.reason||'')));
+      return true;
+    case 'cook_state': applyCookSnapshot(msg); return true;
+    case 'player_buff':{
+      if(msg.id===Net.myId){ Cook.buff=msg.buff||null;
+        buffHudSec=-1; updateBuffHud(); }
+      else{ const r=Net.remotes.get(msg.id); if(r) r.buff=msg.buff||null; }
+      return true; }
+  }
+  return false;
+}
+$('cookBtn').addEventListener('pointerdown',e=>{ e.preventDefault();
+  e.stopPropagation(); toggleCook(); });
+$('cookClose').onclick=()=>toggleCook(false);
+$('cookToCraft').onclick=()=>{ toggleCook(false); toggleCraft(true); };
+$('craftToCook').onclick=()=>{ toggleCraft(false); toggleCook(true); };
+$('bagList').addEventListener('click',e=>{
+  const btn=e.target.closest&&e.target.closest('[data-eat]');
+  if(btn) tryEat(btn.dataset.eat);
+});
+
+
 /* ============ 背包界面（B 键 / HUD 按钮） ============ */
 let bagOpen=false;
 function toggleBackpack(force){
@@ -8288,6 +8620,13 @@ function renderBackpack(){
     row(FARM_ITEM_ICONS[k],farmT('item_'+k),inventory.farm[k]|0,
       (RANCH_YOUNG_IDS.includes(k)||RANCH_PRODUCT_IDS.includes(k))
         ?ranchT('ranch'):farmT('farm'));
+  for(const k of FOOD_IDS){ // 烹饪成品：buff 说明 + 吃按钮
+    const n=inventory.food[k]|0; if(n<=0) continue;
+    html+='<div class="item"><span>'+COOK_RECIPES[k].icon+' '+
+      escHtml(cookT('item_'+k))+' <span class="rar">'+
+      escHtml(buffDesc(COOK_RECIPES[k].buff))+'</span>'+
+      '<button class="eatBtn" data-eat="'+k+'">'+escHtml(cookT('eat'))+
+      '</button></span><b>× '+n+'</b></div>'; }
   try{ // 房屋模型包（名称/建筑数/打包时间）
     const models=houseModels();
     html+='<div class="item"><span>'+escHtml(ft('houseModels'))+
@@ -9368,7 +9707,8 @@ function handleGmMessage(msg){
 const Economy={open:false,pane:'shop',prices:{wood:3,stone:2,iron:8,copper:10,
     ...Object.fromEntries(FISH_SPECIES.map(f=>[f.id,f.price])),
     ...Object.fromEntries(FARM_CROP_IDS.map(c=>[FARM_CROPS[c].product,FARM_CROPS[c].sellPrice])),
-    ...Object.fromEntries(RANCH_KIND_IDS.map(k=>[RANCH_KINDS[k].product,RANCH_KINDS[k].productPrice]))},
+    ...Object.fromEntries(RANCH_KIND_IDS.map(k=>[RANCH_KINDS[k].product,RANCH_KINDS[k].productPrice])),
+    ...Object.fromEntries(FOOD_IDS.map(k=>[k,COOK_RECIPES[k].sellPrice]))},
   buyPrices:{...FARM_BUY_PRICES,...RANCH_BUY_PRICES}, // 种子/肥料/幼崽买入价（welcome 可覆盖）
   shop:{x:-8,z:-6,range:12},feeRate:0.05,trade:null,pendingTrade:null,
   listings:[],marketTotal:0,marketPage:0,marketFilter:'',marketMine:false,
@@ -9376,21 +9716,25 @@ const Economy={open:false,pane:'shop',prices:{wood:3,stone:2,iron:8,copper:10,
     if(e.buyPrices) this.buyPrices=e.buyPrices;
     if(isFinite(e.feeRate)) this.feeRate=e.feeRate; }};
 const ECON_ITEMS=['wood',...FISH_SPECIES.map(f=>f.id),'stone','iron','copper',
-  ...GEAR_IDS,...FARM_ITEM_IDS]; // 交易行/面对面含渔具与农物品（种子/产物/肥料）
+  ...GEAR_IDS,...FARM_ITEM_IDS,...FOOD_IDS]; // 交易行/面对面含渔具/农物品/烹饪成品
 const SHOP_ITEMS=['wood',...FISH_SPECIES.map(f=>f.id),'stone','iron','copper',
-  ...FARM_CROP_IDS.map(c=>FARM_CROPS[c].product),...RANCH_PRODUCT_IDS];
+  ...FARM_CROP_IDS.map(c=>FARM_CROPS[c].product),...RANCH_PRODUCT_IDS,...FOOD_IDS];
   // 收购作物产物+蛋/鸭蛋/羊毛；种子/肥料/幼崽不回收
 function itemName(item){ const t=I18N[lang];
+  if(FOOD_IDS.includes(item)) return COOK_RECIPES[item].icon+' '+cookT('item_'+item);
   if(FARM_ITEM_IDS.includes(item)) return FARM_ITEM_ICONS[item]+' '+farmT('item_'+item);
   if(GEAR_IDS.includes(item)) return fishT('tool_'+item);
   return item==='wood'?t.wood:(t['sp_'+item]||t['ore_'+item]||item); }
-function itemOwned(item){ if(FARM_ITEM_IDS.includes(item))
+function itemOwned(item){ if(FOOD_IDS.includes(item))
+    return (inventory.food[item]|0);
+  if(FARM_ITEM_IDS.includes(item))
     return (inventory.farm[item]|0);
   if(GEAR_IDS.includes(item))
     return ((inventory.gear&&inventory.gear[item])||[]).length;
   return item==='wood'?inventory.items.wood.count
   :(inventory.fish[item]!==undefined?inventory.fish[item]:inventory.ores[item])|0; }
-function addOwned(item,delta){ if(FARM_ITEM_IDS.includes(item)) inventory.farm[item]+=delta;
+function addOwned(item,delta){ if(FOOD_IDS.includes(item)) inventory.food[item]+=delta;
+  else if(FARM_ITEM_IDS.includes(item)) inventory.farm[item]+=delta;
   else if(item==='wood') inventory.items.wood.count+=delta;
   else if(GEAR_IDS.includes(item)){ const arr=inventory.gear[item];
     if(delta>0) for(let i=0;i<delta;i++) arr.push(100);
@@ -13040,7 +13384,8 @@ function saveGame(){
       : {x:P.x,z:P.z};
     localStorage.setItem(SAVE_KEY,JSON.stringify({v:1,name:playerName,lang,
       x:savePos.x,z:savePos.z,heading:P.heading,yaw:P.yaw,wood:inventory.items.wood.count,
-      fish:{...inventory.fish},ores:{...inventory.ores},farm:{...inventory.farm},coins:roundCoins(inventory.coins),
+      fish:{...inventory.fish},ores:{...inventory.ores},farm:{...inventory.farm},food:{...inventory.food},coins:roundCoins(inventory.coins),
+      cookLocal:(typeof Cook!=='undefined'?{cooking:Cook.cooking,buff:Cook.buff}:null),
       tools:{...inventory.tools},gear:sanitizeGearLocal(inventory.gear),
       showMyName,camDist:P.camDist,nodes:nodeSave,
       bikes:bikes.map(b=>({id:b.id,x:b.x,z:b.z,heading:b.heading})),trees,markers,audio:{...audioSettings},
@@ -13146,6 +13491,11 @@ function start(skipConnect){
       if(Number.isInteger(SAVE.ores[k])) inventory.ores[k]=SAVE.ores[k];
     if(SAVE.farm) for(const k of FARM_ITEM_IDS)
       if(Number.isInteger(SAVE.farm[k])) inventory.farm[k]=SAVE.farm[k];
+    if(SAVE.food) for(const k of FOOD_IDS)
+      if(Number.isInteger(SAVE.food[k])) inventory.food[k]=SAVE.food[k];
+    if(SAVE.cookLocal&&typeof Cook!=='undefined'){ // 单机烹饪/buff 恢复（联机 welcome 覆盖）
+      Cook.cooking=SAVE.cookLocal.cooking||null;
+      Cook.buff=SAVE.cookLocal.buff||null; }
     if(SAVE.farmLocal&&typeof Farm!=='undefined') Farm.local=SAVE.farmLocal;
     if(SAVE.farmSeed&&FARM_CROPS[SAVE.farmSeed]&&typeof Farm!=='undefined')
       Farm.seed=SAVE.farmSeed;
@@ -13270,8 +13620,8 @@ function currentContextAction(){
       label:ctxLabel(feed?'ctxFeed':'ctxPet',et('animal_'+an.animal.def.kind)),
       fn:()=>petAnimal(an.animal)}; }
   if(boardableBus()) return {id:'bus',label:ctxLabel('ctxBus'),fn:tryVehicle};
-  if(nearWorkbench()) return {id:'craft',label:ctxLabel('ctxCraft'),
-    fn:()=>toggleCraft(true)};
+  if(nearCookStation()) return {id:'cook:'+lang,label:cookT('ctxCook'),
+    fn:()=>toggleCook(true)};
   const landNear=landCtxAction(14); if(landNear) return landNear;
   // 走近<=14m(服务端租地范围)租地优先于砍树/钓鱼点/挖矿/骑车/收购；
   // NPC/动物/上公交/工作台保留在此档之前，但挡不住上面的地块内档
@@ -13591,7 +13941,7 @@ function animate(){
         let vx=fx*mz+rx*mx, vz=fz*mz+rz*mx;
         const vl=Math.hypot(vx,vz); vx/=vl; vz/=vl;
         const ang=Math.atan2(vx,vz);
-        const sp=(run?8.5:4.6)*(joy.active&&!(keys.forward||keys.left||keys.back||keys.right)?Math.max(0.35,joy.mag):1);
+        const sp=(run?8.5:4.6)*buffMulLocal('speed')*(joy.active&&!(keys.forward||keys.left||keys.back||keys.right)?Math.max(0.35,joy.mag):1);
         const c=collide(P.x+vx*sp*dt,P.z+vz*sp*dt,0.45);
         P.x=c.x; P.z=c.z; P.heading=ang;
       }
@@ -13629,6 +13979,7 @@ function animate(){
   updateLand(dt);
   updateFarm(dt); // 种田单机生长+田格高亮
   updateRanch(dt); // 养殖单机生长+动物游走动画
+  tickCook(); // 烹饪进度/单机完成/buff 显示
   updateNpcs(dt); // 六期 NPC 巡逻/面向玩家/追踪条
   if(typeof updateWishes==='function') updateWishes(dt); // 心愿可见性/送别粒子
   for(const b of bikes) if(!(P.riding&&B===b)){
@@ -13751,7 +14102,7 @@ function animate(){
         et(feed?'animalFeedHint':'animalHint'))
         .replace('{name}',et('animal_'+an.def.kind)); }
     else if(boardable) msg=tx('busBoard',I18N[lang].busBoard);
-    else if(nearWorkbench()) msg=tx('craftHint',I18N[lang].craftHint);
+    else if(nearCookStation()) msg=tx('hintCook',cookT('hintCook'));
     else if(nearestTree()!==null) msg=tx('chop',I18N[lang].chop);
     else if(nearestNode('fish',6)) msg=tx('castChooseHint',fishT('castChooseHint'));
     else if(nearestNode('ore',3.4)) msg=tx('mine',I18N[lang].mine);
@@ -13764,7 +14115,10 @@ function animate(){
     hint.textContent=stripKeyNames(msg); hint.style.display=msg?'block':'none';
     const showCraft=nearWorkbench()&&!P.riding&&!P.busId&&!mapOpen&&!bagOpen;
     $('craftBtn').style.display=showCraft?'block':'none';
+    $('cookBtn').style.display=(nearCookStation()&&!P.riding&&!P.busId&&
+      !mapOpen&&!bagOpen)?'block':'none';
     if(craftOpen&&!nearWorkbench()) toggleCraft(false); // 走远自动关面板
+    if(cookOpen&&!nearCookStation()) toggleCook(false);
     drawMinimap();
   }
   updateEnv(dt); // 七期昼夜/天气/动物
@@ -13790,6 +14144,8 @@ window.__maodou={resources,nodes,houses,colliders,inventory,player:P,bikes,Sound
   Farm,FARM_CROPS,FARM_ITEM_IDS,farmCellCenter,nearestFarmAction,doFarmAction,
   farmHintText,cycleFarmSeed,buyAtShop,itemName,itemOwned,
   Ranch,RANCH_KINDS,ranchPenCenter,nearestRanchAction,doRanchAction,
+  Cook,COOK_RECIPES,FOOD_IDS,toggleCook,renderCook,tryCook,tryEat,
+  nearCookStation,buffMulLocal,handleCookMessage,
   ranchHintText,applyRanchSnapshot,syncAllRanch,openRanchPanel,
   plotDisplayName,houseModels,rotateBuildings,houseRefund,openProfileCard,
   renderAccountSecurity,applyHudExpanded,compassText,

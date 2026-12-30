@@ -19,7 +19,7 @@ import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
 const WS_GUID = '258EAFA5-E914-47DA-95CA-C5AB0DC85B11';
-const SERVER_VERSION = '2026-12-30.1'; // 与游戏 BUILD_VERSION 对齐（GM 总览展示）
+const SERVER_VERSION = '2026-12-30.3'; // 与游戏 BUILD_VERSION 对齐（GM 总览展示）
 const UID_SCHEME = 2; // uid 方案标记：2=从 0001 起（旧方案 10001 起，无标记数据启动时一次性重编号）
 const BOUND = 990;                 // 核心区坐标钳制（米）；扩图时放宽并同步资源清单坐标校验
 /* ---- 扩图分片（2026-12-24）：500m chunk + AOI 兴趣区域 ----
@@ -287,6 +287,65 @@ const RANCH_PRODUCT_IDS = RANCH_KIND_IDS.map(k => RANCH_KINDS[k].product);
 // 幼崽进收购站买入表（只卖不回收）、幼崽+产物进 farm 背包命名空间
 for (const k of RANCH_KIND_IDS) FARM_BUY_PRICES[RANCH_KINDS[k].young] = RANCH_KINDS[k].youngPrice;
 FARM_ITEM_IDS.push(...RANCH_YOUNG_IDS, ...RANCH_PRODUCT_IDS);
+
+/* ================= 烹饪系统（2026-12-30，村镇共享协议） =================
+   食谱 id = 成品物品 id（inventory.food 命名空间）；材料只用现有产出
+   （鱼虾蟹/作物/鸡蛋/鸭蛋，无肉类来源故白菜炖鱼不做炖肉）。
+   服务端权威：cook 校验灶台距离（工作台 12m 内或任意地块篝火 6m 内）
+   + 背包材料，开始即扣料并记录 finishAt（单锅，一次一道，防刷）；
+   到时 tick 自动入包并推 cook_done。账号 cooking/buff 持久化，离线
+   期间到时则下次 hello 自动入包。eat 扣成品、给 buff（不叠加，新
+   buff 覆盖旧 buff）：kind=speed 移速倍率 / gather 采集冷却倍率，
+   服务端记录 until 并广播 player_buff。成品进 SELL_PRICES（收购站
+   可卖）+ TRADE_ITEM_IDS（交易行/面对面可交易）。访客可烹饪/吃
+   （会话内记账），出售/交易仍需账号（既有规则）。
+   自检加速 MAODOU_COOK_SCALE（默认 1，生产勿改）缩放烹饪时长。 */
+export const COOK_RECIPES = {
+  grilled_fish:      { icon:'🍢', mats:{ crucian:1 },            cookMs:8000,
+    sellPrice:14, buff:{ kind:'speed',  mul:1.15, durMs:120000 },
+    names:{ 'zh-CN':'烤鱼', 'zh-TW':'烤魚', en:'Grilled fish', ja:'焼き魚' } },
+  fish_soup:         { icon:'🍲', mats:{ crucian:1, cabbage:1 }, cookMs:12000,
+    sellPrice:24, buff:{ kind:'gather', mul:1.30, durMs:180000 },
+    names:{ 'zh-CN':'鱼汤', 'zh-TW':'魚湯', en:'Fish soup', ja:'魚のスープ' } },
+  stir_maodou:       { icon:'🫛', mats:{ maodou:2 },             cookMs:6000,
+    sellPrice:38, buff:{ kind:'speed',  mul:1.10, durMs:90000 },
+    names:{ 'zh-CN':'炒毛豆', 'zh-TW':'炒毛豆', en:'Stir-fried maodou beans', ja:'枝豆炒め' } },
+  egg_pancake:       { icon:'🥞', mats:{ egg:1, duck_egg:1, wheat:1 }, cookMs:10000,
+    sellPrice:40, buff:{ kind:'gather', mul:1.25, durMs:180000 },
+    names:{ 'zh-CN':'鸡蛋饼', 'zh-TW':'雞蛋餅', en:'Egg pancake', ja:'卵焼き餅' } },
+  corn_porridge:     { icon:'🥣', mats:{ corn:1, wheat:1 },     cookMs:10000,
+    sellPrice:34, buff:{ kind:'speed',  mul:1.20, durMs:180000 },
+    names:{ 'zh-CN':'玉米粥', 'zh-TW':'玉米粥', en:'Corn porridge', ja:'トウモロコシ粥' } },
+  cabbage_fish_stew: { icon:'🍲', mats:{ cabbage:2, carp:1 },    cookMs:14000,
+    sellPrice:34, buff:{ kind:'gather', mul:1.40, durMs:240000 },
+    names:{ 'zh-CN':'白菜炖鱼', 'zh-TW':'白菜燉魚', en:'Cabbage & fish stew', ja:'白菜と魚の煮込み' } },
+  shrimp_egg:        { icon:'🍤', mats:{ shrimp:2, egg:1 },      cookMs:12000,
+    sellPrice:30, buff:{ kind:'speed',  mul:1.25, durMs:180000 },
+    names:{ 'zh-CN':'虾仁炒蛋', 'zh-TW':'蝦仁炒蛋', en:'Shrimp & egg stir-fry', ja:'エビと卵の炒め物' } },
+  steamed_crab:      { icon:'🦀', mats:{ crab:1 },               cookMs:10000,
+    sellPrice:28, buff:{ kind:'speed',  mul:1.20, durMs:150000 },
+    names:{ 'zh-CN':'蒸螃蟹', 'zh-TW':'蒸螃蟹', en:'Steamed crab', ja:'蒸しガニ' } },
+  crab_noodles:      { icon:'🍜', mats:{ river_crab:1, wheat:1 }, cookMs:16000,
+    sellPrice:62, buff:{ kind:'gather', mul:1.50, durMs:300000 },
+    names:{ 'zh-CN':'蟹黄面', 'zh-TW':'蟹黃麵', en:'Crab roe noodles', ja:'蟹味噌麺' } },
+};
+export const FOOD_IDS = Object.keys(COOK_RECIPES);
+export const COOK_STATION = { x: 6, z: -8, range: 12 }; // 村里灶台=工作台旁（与 WORKBENCH 同址）
+export const CAMPFIRE_COOK_RANGE = 6; // 地块篝火旁也可烹饪
+function ensureFoodInv(inv) {
+  if (!inv.food || typeof inv.food !== 'object') inv.food = {};
+  for (const k of FOOD_IDS)
+    if (!Number.isInteger(inv.food[k]) || inv.food[k] < 0) inv.food[k] = 0;
+  return inv.food;
+}
+function publicBuff(buff, now = Date.now()) {
+  if (!buff || !COOK_RECIPES[buff.foodId] || !(buff.until > now)) return null;
+  return { foodId: buff.foodId, kind: buff.kind, mul: buff.mul, until: buff.until };
+}
+function buffMul(player, kind) {
+  const b = publicBuff(player && player.buff);
+  return b && b.kind === kind ? b.mul : 1;
+}
 const COIN_START = 100;              // 新账号初始赠送豆币（老账号迁移补发一次）
 const COIN_MAX = 10000000;           // 豆币余额上限，防溢出
 const ITEM_MAX = 100000;             // 单种物资上限
@@ -295,7 +354,9 @@ const SELL_PRICES = { wood: 3, stone: 2, iron: 8, copper: 10,
   ...Object.fromEntries(FISH_SPECIES.map(f => [f.id, f.price])),
   ...Object.fromEntries(FARM_CROP_IDS.map(c => [FARM_CROPS[c].product, FARM_CROPS[c].sellPrice])),
   // 养殖产物收购价（幼崽不在此表=收购站不回收）
-  ...Object.fromEntries(RANCH_KIND_IDS.map(k => [RANCH_KINDS[k].product, RANCH_KINDS[k].productPrice])) };
+  ...Object.fromEntries(RANCH_KIND_IDS.map(k => [RANCH_KINDS[k].product, RANCH_KINDS[k].productPrice])),
+  // 烹饪成品收购价（进 ITEM_IDS/TRADE_ITEM_IDS：可卖可交易）
+  ...Object.fromEntries(FOOD_IDS.map(k => [k, COOK_RECIPES[k].sellPrice])) };
 const ITEM_IDS = Object.keys(SELL_PRICES); // 收购站只收这些（渔具不收）
 const TRADE_ITEM_IDS = [...new Set([...ITEM_IDS, ...GEAR_IDS, ...FARM_ITEM_IDS])]; // 交易行/面对面可交易（含渔具与农物品：种子/产物/肥料）
 const TRADE_RANGE = 12;              // 面对面交易距离（米）
@@ -316,6 +377,7 @@ function ensureFarmInv(inv) {
 }
 function itemCount(inv, item) {
   if (!inv) return 0;
+  if (FOOD_IDS.includes(item)) return ensureFoodInv(inv)[item] | 0;
   if (FARM_ITEM_IDS.includes(item)) return ensureFarmInv(inv)[item] | 0;
   if (item === 'wood') return inv.wood | 0;
   if (GEAR_IDS.includes(item)) return (inv.gear && inv.gear[item] || []).length;
@@ -325,6 +387,7 @@ function itemCount(inv, item) {
 // 渔具按实例转移：加时 durs 给耐久数组（缺省满耐久）；减时先出耐久最低的，
 // 返回被移走的耐久数组（交易/挂单托管据此保留耐久）。
 function addItemTo(inv, item, delta, durs = null) {
+  if (FOOD_IDS.includes(item)) { ensureFoodInv(inv)[item] += delta; return null; }
   if (FARM_ITEM_IDS.includes(item)) { ensureFarmInv(inv)[item] += delta; return null; }
   if (item === 'wood') { inv.wood += delta; return null; }
   if (GEAR_IDS.includes(item)) {
@@ -873,6 +936,7 @@ function publicPlayer(p) {
            bikeId: p.bikeId, busId: p.busId || null, teamId: p.teamId || null,
            title: p.title || null, // 主称号（送行人/浍河渔王），无则 null
            titles: Array.isArray(p.titles) ? [...p.titles] : (p.title ? [p.title] : []),
+           buff: publicBuff(p.buff), // 烹饪 buff（过期=null，旧客户端忽略）
            tools: toolsSummary(p) };
 }
 function publicResource(r) {
@@ -882,7 +946,7 @@ function publicResource(r) {
 const publicTree = publicResource; // 一期字段兼容
 function publicInventory(p) {
   return { wood: p.wood, fish: { ...p.fish }, ores: { ...p.ores }, coins: roundCoins(p.coins),
-           farm: { ...ensureFarmInv(p) },
+           farm: { ...ensureFarmInv(p) }, food: { ...ensureFoodInv(p) },
            tools: sanitizeTools(p.tools), gear: sanitizeGear(p.gear) };
 }
 function publicBike(b) {
@@ -919,6 +983,8 @@ export function createGameServer({ log = console.log, busSpeed = 13, busDwellMs 
   farmTickMs = Number(process.env.MAODOU_FARM_TICK_MS) || 20000,
   // 养殖自检旋钮：MAODOU_RANCH_GROW_SCALE 缩短成长/产物间隔（默认 1，生产勿改）
   ranchGrowScale = Number(process.env.MAODOU_RANCH_GROW_SCALE) || 1,
+  // 烹饪自检旋钮：MAODOU_COOK_SCALE 缩短烹饪时长（默认 1，生产勿改）
+  cookScale = Number(process.env.MAODOU_COOK_SCALE) || 1,
   tokenTtlMs = TOKEN_TTL_MS } = {}) {
   // GM 名单只来自环境变量 MAODOU_GM_USERS（逗号分隔用户名），代码不写死任何账号
   const gmUserSet = new Set(
@@ -1127,6 +1193,9 @@ export function createGameServer({ log = console.log, busSpeed = 13, busDwellMs 
           if (JSON.stringify(a.inventory.fish) !== JSON.stringify(fish)) {
             a.inventory.fish = fish; migrated = true; } } // 新物种补 0 键
         if (!a.inventory.ores || typeof a.inventory.ores !== 'object') a.inventory.ores = {};
+        { const food = sanitizeCounts(a.inventory.food, FOOD_IDS);
+          if (JSON.stringify(a.inventory.food) !== JSON.stringify(food)) {
+            a.inventory.food = food; migrated = true; } } // 烹饪：老账号补成品 0 键
         { const farm = sanitizeCounts(a.inventory.farm, FARM_ITEM_IDS);
           if (JSON.stringify(a.inventory.farm) !== JSON.stringify(farm)) {
             a.inventory.farm = farm; migrated = true; } } // 种田：老账号补农物品 0 键
@@ -1266,6 +1335,8 @@ export function createGameServer({ log = console.log, busSpeed = 13, busDwellMs 
     a.coins = roundCoins(player.coins);
     a.position = { x: Math.round(player.x * 10) / 10, z: Math.round(player.z * 10) / 10,
                    heading: player.heading };
+    a.cooking = player.cooking || null; // 烹饪进度/buff 随账号持久化
+    a.buff = publicBuff(player.buff);
     a.lastSeenAt = Date.now();
     saveData();
   }
@@ -1420,6 +1491,7 @@ export function createGameServer({ log = console.log, busSpeed = 13, busDwellMs 
         displayName: a.displayName, renameUsed: !!a.renameUsed, isGM,
         email: a.email ?? null, phone: a.phone ?? null, // 绑定信息仅本人可见
         inventory: { ...a.inventory, farm: sanitizeCounts(a.inventory && a.inventory.farm, FARM_ITEM_IDS),
+          food: sanitizeCounts(a.inventory && a.inventory.food, FOOD_IDS),
           tools: sanitizeTools(a.inventory && a.inventory.tools),
           gear: sanitizeGear(a.inventory && a.inventory.gear),
           coins: roundCoins(a.coins) }, coins: roundCoins(a.coins),
@@ -1455,6 +1527,7 @@ export function createGameServer({ log = console.log, busSpeed = 13, busDwellMs 
         inventory: { wood: 0, fish: sanitizeCounts(null, FISH_SPECIES.map(f => f.id)),
                      ores: sanitizeCounts(null, Object.keys(ORE_HP)), tools: {},
                      farm: sanitizeCounts(null, FARM_ITEM_IDS),
+                     food: sanitizeCounts(null, FOOD_IDS),
                      gear: starterGear() }, // 新手简易台钓竿
         gearGranted: true,
         position: { x: 0, z: 0, heading: Math.PI },
@@ -1577,6 +1650,9 @@ export function createGameServer({ log = console.log, busSpeed = 13, busDwellMs 
       fish: sanitizeCounts(inv0 ? inv0.fish : msg.fish, FISH_SPECIES.map(f => f.id)),
       ores: sanitizeCounts(inv0 ? inv0.ores : msg.ores, Object.keys(ORE_HP)),
       farm: sanitizeCounts(inv0 ? inv0.farm : msg.farm, FARM_ITEM_IDS),
+      food: sanitizeCounts(inv0 ? inv0.food : msg.food, FOOD_IDS),
+      cooking: null, // {recipeId,startedAt,finishAt} 单锅（账号恢复见下）
+      buff: account ? publicBuff(account.buff) : null,
       coins: account ? roundCoins(account.coins) : 0, // 豆币只认服务端账号，访客无钱包
       title: null, titles: account ? titlesOfAccount(account) : [], // 称号（送行人/浍河渔王）
       chatTokens: CHAT_BURST, chatRefillAt: Date.now(),
@@ -1588,6 +1664,19 @@ export function createGameServer({ log = console.log, busSpeed = 13, busDwellMs 
       conn,
     };
     player.title = player.titles.length ? player.titles[player.titles.length - 1] : null;
+    // 烹饪恢复：账号未完成的一锅继续计时；离线期间已到时则直接入包
+    let cookDoneOffline = null;
+    if (account && account.cooking && COOK_RECIPES[account.cooking.recipeId] &&
+        finite(account.cooking.finishAt)) {
+      if (account.cooking.finishAt <= Date.now()) {
+        player.food[account.cooking.recipeId] =
+          Math.min(ITEM_MAX, (player.food[account.cooking.recipeId] | 0) + 1);
+        cookDoneOffline = account.cooking.recipeId;
+        account.cooking = null;
+      } else player.cooking = { recipeId: account.cooking.recipeId,
+        startedAt: account.cooking.startedAt || Date.now(),
+        finishAt: account.cooking.finishAt };
+    }
     conn.player = player;
     world.players.set(player.id, player);
     indexPlayer(player);
@@ -1632,6 +1721,10 @@ export function createGameServer({ log = console.log, busSpeed = 13, busDwellMs 
       ranchMaxPerPlot: RANCH_MAX_PER_PLOT, ranchFeedMs: RANCH_FEED_MS,
       ranchFeedItems: [...RANCH_FEED_ITEMS],
       workbench: WORKBENCH, recipes: RECIPES,
+      // 烹饪快照（旧客户端忽略）：食谱图鉴（含四语名）/灶台/进行中/buff
+      cookRecipes: COOK_RECIPES, cookStation: COOK_STATION,
+      campfireCookRange: CAMPFIRE_COOK_RANGE,
+      cooking: player.cooking, buff: publicBuff(player.buff),
       land: (expirePlots(), landSnapshot(account)), // 五期地块快照+本人房屋模型包（旧客户端忽略）
       npcs: NPCS, // 六期 NPC 清单（巡逻确定性函数，客户端同公式推算）
       env: envSnapshot(), // 七期昼夜/天气（旧客户端忽略）
@@ -1645,6 +1738,12 @@ export function createGameServer({ log = console.log, busSpeed = 13, busDwellMs 
     if (account) { // 通知好友/队友我上线了
       for (const un of account.friends || []) pushFriendState(un);
       if (player.teamId) pushTeamState(world.teams.get(player.teamId));
+    }
+    if (cookDoneOffline) { // 离线期间烹饪完成：welcome 后补推完成+背包
+      conn.send({ type: 'cook_done', recipeId: cookDoneOffline,
+        item: cookDoneOffline, qty: 1, offline: true });
+      conn.send({ type: 'inventory', ...publicInventory(player) });
+      persistPlayer(player);
     }
     broadcast({ type: 'player_join', player: publicPlayer(player),
       online: world.players.size }, player.id);
@@ -1662,7 +1761,7 @@ export function createGameServer({ log = console.log, busSpeed = 13, busDwellMs 
     const dt = Math.max(0.05, (now - player.lastMoveAt) / 1000);
     const nx = clamp(msg.x, -BOUND, BOUND), nz = clamp(msg.z, -BOUND, BOUND);
     const step = Math.hypot(nx - player.x, nz - player.z);
-    if (step > MAX_SPEED * dt + 2) {
+    if (step > MAX_SPEED * buffMul(player, 'speed') * dt + 2) { // 移速 buff 同步放宽
       // 疑似瞬移：拉回服务端位置
       player.conn.send({ type: 'teleport', x: player.x, z: player.z, heading: player.heading });
       player.lastMoveAt = now;
@@ -1701,7 +1800,7 @@ export function createGameServer({ log = console.log, busSpeed = 13, busDwellMs 
     if (!t || t.type !== 'tree') return reject('unknown_tree');
     if (player.busId) return reject('on_bus', t);
     const now = Date.now();
-    if (now - player.lastChopAt < CHOP_COOLDOWN_MS) return reject('cooldown', t);
+    if (now - player.lastChopAt < CHOP_COOLDOWN_MS / buffMul(player, 'gather')) return reject('cooldown', t);
     if (t.respawn_at || t.remaining <= 0) return reject('tree_gone', t);
     if (Math.hypot(player.x - t.x, player.z - t.z) > CHOP_RANGE) return reject('too_far', t);
     player.lastChopAt = now;
@@ -2040,7 +2139,7 @@ export function createGameServer({ log = console.log, busSpeed = 13, busDwellMs 
     if (!r || r.type !== 'ore') return reject('unknown_ore');
     if (player.busId) return reject('on_bus', r);
     const now = Date.now();
-    if (now - player.lastMineAt < MINE_COOLDOWN_MS) return reject('cooldown', r);
+    if (now - player.lastMineAt < MINE_COOLDOWN_MS / buffMul(player, 'gather')) return reject('cooldown', r);
     if (r.respawn_at || r.remaining <= 0) return reject('ore_gone', r);
     if (Math.hypot(player.x - r.x, player.z - r.z) > MINE_RANGE) return reject('too_far', r);
     player.lastMineAt = now;
@@ -2434,7 +2533,8 @@ export function createGameServer({ log = console.log, busSpeed = 13, busDwellMs 
     if (on) return { inv: on, coinsObj: on, online: on };
     const a = world.accounts.get(usernameLower);
     if (!a) return null;
-    if (!a.inventory) a.inventory = { wood: 0, fish: {}, ores: {}, farm: sanitizeCounts(null, FARM_ITEM_IDS), gear: sanitizeGear(null) };
+    if (!a.inventory) a.inventory = { wood: 0, fish: {}, ores: {}, farm: sanitizeCounts(null, FARM_ITEM_IDS), food: sanitizeCounts(null, FOOD_IDS), gear: sanitizeGear(null) };
+    ensureFoodInv(a.inventory);
     if (!a.inventory.gear) a.inventory.gear = sanitizeGear(null);
     return { inv: a.inventory, coinsObj: a, online: null };
   }
@@ -3108,6 +3208,83 @@ export function createGameServer({ log = console.log, busSpeed = 13, busDwellMs 
       saveDataNow();
       log(`[maodou] 求购成交 ${l.item}×${qty} ${total}豆币（手续费${fee}）${me} -> ${l.seller}`);
     }
+  }
+
+
+  /* ---- 烹饪：服务端计时单锅，开始扣料、到时自动入包；eat 给 buff ---- */
+  function nearCookStation(player) {
+    if (Math.hypot(player.x - COOK_STATION.x, player.z - COOK_STATION.z) <= COOK_STATION.range)
+      return true;
+    expirePlots();
+    for (const [pid, lease] of world.plots) { // 任意地块篝火旁可烹饪
+      const plot = PLOT_BY_ID.get(pid); if (!plot) continue;
+      for (const b of lease.buildings || []) {
+        if (b.type !== 'campfire') continue;
+        const cx = plot.x - plot.size / 2 + (b.gx + 0.5) * PLOT_CELL;
+        const cz = plot.z - plot.size / 2 + (b.gz + 0.5) * PLOT_CELL;
+        if (Math.hypot(player.x - cx, player.z - cz) <= CAMPFIRE_COOK_RANGE)
+          return true;
+      }
+    }
+    return false;
+  }
+  function cookStateMsg(player) {
+    return { type: 'cook_state', cookRecipes: COOK_RECIPES,
+      cookStation: COOK_STATION, campfireCookRange: CAMPFIRE_COOK_RANGE,
+      cooking: player.cooking || null, buff: publicBuff(player.buff),
+      serverTime: Date.now() };
+  }
+  function handleCook(player, msg) {
+    const recipeId = String(msg.recipeId || '');
+    const reject = (reason, extra = {}) => player.conn.send(
+      { type: 'cook_rejected', recipeId, reason, ...extra });
+    const def = COOK_RECIPES[recipeId];
+    if (!def) return reject('unknown_recipe');
+    if (player.busId) return reject('on_bus');
+    if (player.cooking) return reject('already_cooking',
+      { cooking: player.cooking });
+    if (!nearCookStation(player)) return reject('too_far');
+    const missing = {};
+    for (const [item, qty] of Object.entries(def.mats))
+      if (itemCount(player, item) < qty) missing[item] = qty - itemCount(player, item);
+    if (Object.keys(missing).length)
+      return reject('not_enough_materials', { missing });
+    if (itemCount(player, recipeId) >= ITEM_MAX) return reject('item_overflow');
+    for (const [item, qty] of Object.entries(def.mats))
+      addItemTo(player, item, -qty); // 开始即扣料（原子，防刷）
+    const now = Date.now();
+    const cookMs = Math.max(1, Math.round(def.cookMs * (cookScale > 0 ? cookScale : 1)));
+    player.cooking = { recipeId, startedAt: now, finishAt: now + cookMs };
+    player.conn.send({ type: 'cook_started', recipeId, startedAt: now,
+      finishAt: player.cooking.finishAt, cookMs, serverTime: now });
+    pushInventory(player); // 材料已扣，同步背包+落盘（含 cooking）
+  }
+  function finishCooking(player, now = Date.now()) {
+    if (!player.cooking || now < player.cooking.finishAt) return false;
+    const recipeId = player.cooking.recipeId;
+    player.cooking = null;
+    addItemTo(player, recipeId, 1); // 成品自动入包
+    player.conn.send({ type: 'cook_done', recipeId, item: recipeId, qty: 1 });
+    pushInventory(player);
+    return true;
+  }
+  function handleEat(player, msg) {
+    const item = String(msg.item || '');
+    const reject = reason => player.conn.send(
+      { type: 'eat_rejected', item, reason });
+    const def = COOK_RECIPES[item];
+    if (!def) return reject('not_food');
+    if (player.busId) return reject('on_bus');
+    if (itemCount(player, item) < 1) return reject('not_enough_item');
+    addItemTo(player, item, -1);
+    const now = Date.now();
+    player.buff = { foodId: item, kind: def.buff.kind, mul: def.buff.mul,
+      until: now + def.buff.durMs }; // 不叠加：新 buff 覆盖旧 buff
+    player.conn.send({ type: 'eat_result', item, buff: publicBuff(player.buff),
+      serverTime: now });
+    broadcast({ type: 'player_buff', id: player.id,
+      buff: publicBuff(player.buff) }, player.id); // 广播状态给其他人
+    pushInventory(player);
   }
 
   /* ---- 工作台合成：距离/材料服务端校验，扣料后工具耐久覆盖为 100 ---- */
@@ -4144,6 +4321,9 @@ export function createGameServer({ log = console.log, busSpeed = 13, busDwellMs 
       case 'fish_cancel': player.fishing = null; break;
       case 'mine': handleMine(player, msg); break;
       case 'craft': handleCraft(player, msg); break;
+      case 'cook': handleCook(player, msg); break;
+      case 'eat': handleEat(player, msg); break;
+      case 'cook_state': player.conn.send(cookStateMsg(player)); break;
       case 'plot_rent': case 'plot_renew': case 'plot_release':
       case 'plot_rename': case 'plot_place_house': case 'plot_dismantle_house':
       case 'build_place': case 'build_remove': handleLand(player, msg); break;
@@ -4294,6 +4474,15 @@ export function createGameServer({ log = console.log, busSpeed = 13, busDwellMs 
     }
     // 钓鱼：咬钩通知/窗口过期/挣扎模拟（服务端权威）
     for (const p of world.players.values()) tickFishing(p, now);
+    // 烹饪到时入包 + buff 过期广播
+    for (const p of world.players.values()) {
+      finishCooking(p, now);
+      if (p.buff && p.buff.until <= now) {
+        p.buff = null;
+        broadcast({ type: 'player_buff', id: p.id, buff: null });
+        persistPlayer(p);
+      }
+    }
   }, MOVE_TICK_MS);
   const farmTimer = setInterval(() => { // 种田生长结算（离线玩家照常推进）
     const now = Date.now();
