@@ -149,11 +149,14 @@
   #economy input,#economy select{padding:7px 8px;border-radius:8px;border:none;font-size:14px;min-width:0}
   #economy .row2{display:flex;gap:6px;align-items:center;margin:4px 0;flex-wrap:wrap}
   #economy .note{font-size:12px;opacity:.85;line-height:1.5}
-  #farmSeedPanel{position:fixed;left:50%;bottom:110px;transform:translateX(-50%);z-index:12;width:min(420px,94vw);display:none}
-  #farmSeedPanel h3{margin:0 0 8px;font-size:16px}
-  #farmSeedPanel .act{padding:7px 12px;border:none;border-radius:8px;background:#e8a33d;color:#fff;cursor:pointer;font-size:13px;margin:3px}
-  #farmSeedPanel .act.alt{background:#3a7bd5}#farmSeedPanel .act:disabled{background:#666;opacity:.55;cursor:not-allowed}
-  #farmSeedPanel .note{font-size:12px;opacity:.88;line-height:1.5}
+  #farmSeedPanel,#ranchPanel{position:fixed;left:50%;bottom:110px;transform:translateX(-50%);z-index:12;width:min(420px,94vw);display:none}
+  #farmSeedPanel h3,#ranchPanel h3{margin:0 0 8px;font-size:16px}
+  #farmSeedPanel .act,#ranchPanel .act{padding:7px 12px;border:none;border-radius:8px;background:#e8a33d;color:#fff;cursor:pointer;font-size:13px;margin:3px}
+  #farmSeedPanel .act.alt,#ranchPanel .act.alt{background:#3a7bd5}#ranchPanel .act.danger{background:#c23b2e}#farmSeedPanel .act:disabled,#ranchPanel .act:disabled{background:#666;opacity:.55;cursor:not-allowed}
+  #farmSeedPanel .note,#ranchPanel .note{font-size:12px;opacity:.88;line-height:1.5}
+  #ranchPanel{max-height:66vh;overflow-y:auto}
+  #ranchPanel .ranchRow{display:flex;align-items:center;gap:4px;flex-wrap:wrap;padding:5px 0;border-top:1px solid rgba(255,255,255,.18);font-size:14px}
+  #ranchPanel .ranchRow .grow{flex:1;min-width:130px}
   @media (max-width:640px){ #economy{right:3vw;bottom:96px;width:94vw;max-height:62vh} }
   #social{position:fixed;right:14px;bottom:14px;z-index:9;width:min(380px,94vw);max-height:min(72vh,640px);
     display:none;flex-direction:column;box-sizing:border-box}
@@ -1336,6 +1339,12 @@
   <div id="farmSeedList"></div>
   <div class="note" id="farmSeedNote"></div>
 </div>
+<div id="ranchPanel" class="panel">
+  <h3><span id="t-ranchTitle">🐔 养殖</span>
+    <button class="act alt" id="ranchClose" style="float:right">✕</button></h3>
+  <div id="ranchList"></div>
+  <div class="note" id="ranchNote"></div>
+</div>
 <div id="inviteBanner" class="panel"><div id="inviteText"></div>
   <button id="inviteAccept">接受</button><button id="inviteDecline" class="no">拒绝</button></div>
 <div id="announceBanner"></div>
@@ -2317,7 +2326,7 @@ const FARM_I18N={
 'zh-CN':{crop_wheat:'小麦',crop_corn:'玉米',crop_cabbage:'白菜',crop_maodou:'毛豆',
  item_wheat:'小麦',item_corn:'玉米',item_cabbage:'白菜',item_maodou:'毛豆',
  item_seed_wheat:'小麦种子',item_seed_corn:'玉米种子',item_seed_cabbage:'白菜种子',item_seed_maodou:'毛豆种子',
- item_fertilizer:'肥料',farm:'种田',buySeeds:'买种子/肥料',buy1:'买1',buy10:'买10',
+ item_fertilizer:'肥料',item_chick:'小鸡',item_duckling:'小鸭',item_lamb:'小羊',item_egg:'鸡蛋',item_duck_egg:'鸭蛋',item_wool:'羊毛',farm:'种田',buySeeds:'买种子/肥料',buy1:'买1',buy10:'买10',
  shopNoSeedBuyback:'种子/肥料收购站不回收（可在交易行/面对面交易）；作物产物可出售',
  seedOwned:'持有 ×{n}',growMin:'约{n}分钟成熟',shopBought:'购买成功：{item} ×{n}（-{cost} 豆币）',
  ctxTill:'⛏ 开垦',ctxPlant:'🌱 播种{crop}',ctxWater:'💧 浇水',ctxFertilize:'🧪 施肥',ctxHarvest:'🧺 收获{crop}',
@@ -2338,7 +2347,7 @@ const FARM_I18N={
 'zh-TW':{crop_wheat:'小麥',crop_corn:'玉米',crop_cabbage:'白菜',crop_maodou:'毛豆',
  item_wheat:'小麥',item_corn:'玉米',item_cabbage:'白菜',item_maodou:'毛豆',
  item_seed_wheat:'小麥種子',item_seed_corn:'玉米種子',item_seed_cabbage:'白菜種子',item_seed_maodou:'毛豆種子',
- item_fertilizer:'肥料',farm:'種田',buySeeds:'買種子/肥料',buy1:'買1',buy10:'買10',
+ item_fertilizer:'肥料',item_chick:'小雞',item_duckling:'小鴨',item_lamb:'小羊',item_egg:'雞蛋',item_duck_egg:'鴨蛋',item_wool:'羊毛',farm:'種田',buySeeds:'買種子/肥料',buy1:'買1',buy10:'買10',
  shopNoSeedBuyback:'種子/肥料收購站不回收（可在交易行/面對面交易）；作物產物可出售',
  seedOwned:'持有 ×{n}',growMin:'約{n}分鐘成熟',shopBought:'購買成功：{item} ×{n}（-{cost} 豆幣）',
  ctxTill:'⛏ 開墾',ctxPlant:'🌱 播種{crop}',ctxWater:'💧 澆水',ctxFertilize:'🧪 施肥',ctxHarvest:'🧺 收穫{crop}',
@@ -2359,7 +2368,7 @@ const FARM_I18N={
 'en':{crop_wheat:'Wheat',crop_corn:'Corn',crop_cabbage:'Cabbage',crop_maodou:'Maodou beans',
  item_wheat:'Wheat',item_corn:'Corn',item_cabbage:'Cabbage',item_maodou:'Maodou beans',
  item_seed_wheat:'Wheat seeds',item_seed_corn:'Corn seeds',item_seed_cabbage:'Cabbage seeds',item_seed_maodou:'Maodou seeds',
- item_fertilizer:'Fertilizer',farm:'Farming',buySeeds:'Buy seeds/fertilizer',buy1:'Buy 1',buy10:'Buy 10',
+ item_fertilizer:'Fertilizer',item_chick:'Chick',item_duckling:'Duckling',item_lamb:'Lamb',item_egg:'Egg',item_duck_egg:'Duck egg',item_wool:'Wool',farm:'Farming',buySeeds:'Buy seeds/fertilizer',buy1:'Buy 1',buy10:'Buy 10',
  shopNoSeedBuyback:'The stall does not buy back seeds/fertilizer (trade them on the market or face to face); crops can be sold here',
  seedOwned:'Owned ×{n}',growMin:'~{n} min to mature',shopBought:'Bought {item} ×{n} (-{cost} coins)',
  ctxTill:'⛏ Till',ctxPlant:'🌱 Plant {crop}',ctxWater:'💧 Water',ctxFertilize:'🧪 Fertilize',ctxHarvest:'🧺 Harvest {crop}',
@@ -2380,7 +2389,7 @@ const FARM_I18N={
 'ja':{crop_wheat:'小麦',crop_corn:'トウモロコシ',crop_cabbage:'白菜',crop_maodou:'枝豆',
  item_wheat:'小麦',item_corn:'トウモロコシ',item_cabbage:'白菜',item_maodou:'枝豆',
  item_seed_wheat:'小麦の種',item_seed_corn:'トウモロコシの種',item_seed_cabbage:'白菜の種',item_seed_maodou:'枝豆の種',
- item_fertilizer:'肥料',farm:'農業',buySeeds:'種・肥料を買う',buy1:'1個買う',buy10:'10個買う',
+ item_fertilizer:'肥料',item_chick:'ひよこ',item_duckling:'子アヒル',item_lamb:'子羊',item_egg:'卵',item_duck_egg:'アヒルの卵',item_wool:'羊毛',farm:'農業',buySeeds:'種・肥料を買う',buy1:'1個買う',buy10:'10個買う',
  shopNoSeedBuyback:'買取所では種・肥料は買い取れません（マーケット／対面取引で売買できます）。作物は売却できます',
  seedOwned:'所持 ×{n}',growMin:'約{n}分で成熟',shopBought:'購入完了：{item} ×{n}（-{cost} 豆コイン）',
  ctxTill:'⛏ 耕す',ctxPlant:'🌱 {crop}をまく',ctxWater:'💧 水やり',ctxFertilize:'🧪 肥料',ctxHarvest:'🧺 {crop}を収穫',
@@ -2400,7 +2409,105 @@ const FARM_I18N={
  fr_unknown_action:'不明な操作',seedCycled:'現在の種：{crop}（×{n}）'}};
 function farmT(key){ const d=FARM_I18N[lang]||FARM_I18N['zh-CN'];
   return d[key]||FARM_I18N['zh-CN'][key]||key; }
-const BUILD_VERSION='2026-12-30.1'; // 版本标识：登录页/HUD 显示，排查缓存旧版
+
+/* 养殖文案（四语）：动物/幼崽/产物、圈舍面板、收购站买幼崽、失败原因。
+   物品名 item_chick 等在 FARM_I18N（背包/交易行共用 farmT）。 */
+const RANCH_I18N={
+'zh-CN':{ranch:'养殖',animal_chicken:'鸡',animal_duck:'鸭',animal_sheep:'羊',
+ buyYoung:'买幼崽',shopNoYoungBuyback:'幼崽收购站不回收（可在交易行/面对面交易）；鸡蛋/鸭蛋/羊毛可出售',
+ ctxRanch:'🐔 养殖',ctxRanchReady:'🐔 养殖 · 有蛋/毛可收',ctxRanchHungry:'🐔 养殖 · 有动物饿着',
+ hintRanch:'按 F 打开养殖面板',hintRanchReady:'按 F 打开养殖面板（有蛋/毛可收！）',
+ hintRanchHungry:'按 F 打开养殖面板（有动物还没喂）',
+ panelTitle:'🐔 养殖圈舍',panelNote:'喂作物（优先白菜/小麦）长得更快；成年后产蛋/产毛，也可整只出售。幼崽在收购站购买。',
+ placeYoung:'放入幼崽',placeBtn:'放入',feedBtn:'喂食',collectBtn:'收获',sellBtn:'出售',
+ adult:'成年',young:'幼崽',growing:'成长 {p}%',fedTag:'已喂',hungryTag:'未喂',
+ productReadyTag:'可收获',penCount:'圈舍 {n}/{max}',sellPrice:'卖 {n} 豆币',
+ confirmSell:'确定出售这只成年的{animal}吗？出售后不能找回。',
+ feedWith:'喂{item}（×{n}）',noFeed:'没有作物可喂（种白菜/小麦/毛豆/玉米）',
+ mateNote:'队友的圈舍：只能帮忙喂食',guestNote:'注册账号后才能养殖',
+ okPlace:'已放入{item}',okFeed:'已喂食，生长加速',okCollect:'收获{item} ×{n}！',
+ okCollectGeneric:'已收获蛋/毛',okSell:'已出售{animal}（+{n} 豆币）',okSellGeneric:'已出售动物',
+ ranchFail:'养殖失败：{r}',
+ rr_need_account:'注册账号后才能养殖',rr_not_owner:'这不是你的地块',
+ rr_not_owner_or_teammate:'只有主人或主人队友能喂食',rr_too_far:'离圈舍太远，走近再操作',
+ rr_plot_free:'地块还没租',rr_unknown_plot:'地块不存在',rr_unknown_kind:'不认识这种动物',
+ rr_unknown_animal:'这只动物不存在',rr_pen_full:'圈舍满了（最多 {max} 只）',
+ rr_not_enough_young:'没有这种幼崽，去收购站买',rr_no_feed:'没有作物可喂',
+ rr_already_fed:'已经喂过了',rr_not_adult:'还没成年，不能出售/收获',
+ rr_no_product:'还没有蛋/毛可收',rr_item_overflow:'背包放不下了',
+ rr_on_bus:'公交上不能养殖',rr_unknown_action:'未知操作'},
+'zh-TW':{ranch:'養殖',animal_chicken:'雞',animal_duck:'鴨',animal_sheep:'羊',
+ buyYoung:'買幼崽',shopNoYoungBuyback:'幼崽收購站不回收（可在交易行/面對面交易）；雞蛋/鴨蛋/羊毛可出售',
+ ctxRanch:'🐔 養殖',ctxRanchReady:'🐔 養殖 · 有蛋/毛可收',ctxRanchHungry:'🐔 養殖 · 有動物餓著',
+ hintRanch:'按 F 打開養殖面板',hintRanchReady:'按 F 打開養殖面板（有蛋/毛可收！）',
+ hintRanchHungry:'按 F 打開養殖面板（有動物還沒餵）',
+ panelTitle:'🐔 養殖圈舍',panelNote:'餵作物（優先白菜/小麥）長得更快；成年後產蛋/產毛，也可整隻出售。幼崽在收購站購買。',
+ placeYoung:'放入幼崽',placeBtn:'放入',feedBtn:'餵食',collectBtn:'收穫',sellBtn:'出售',
+ adult:'成年',young:'幼崽',growing:'成長 {p}%',fedTag:'已餵',hungryTag:'未餵',
+ productReadyTag:'可收穫',penCount:'圈舍 {n}/{max}',sellPrice:'賣 {n} 豆幣',
+ confirmSell:'確定出售這隻成年的{animal}嗎？出售後不能找回。',
+ feedWith:'餵{item}（×{n}）',noFeed:'沒有作物可餵（種白菜/小麥/毛豆/玉米）',
+ mateNote:'隊友的圈舍：只能幫忙餵食',guestNote:'註冊帳號後才能養殖',
+ okPlace:'已放入{item}',okFeed:'已餵食，成長加速',okCollect:'收穫{item} ×{n}！',
+ okCollectGeneric:'已收穫蛋/毛',okSell:'已出售{animal}（+{n} 豆幣）',okSellGeneric:'已出售動物',
+ ranchFail:'養殖失敗：{r}',
+ rr_need_account:'註冊帳號後才能養殖',rr_not_owner:'這不是你的地塊',
+ rr_not_owner_or_teammate:'只有主人或主人隊友能餵食',rr_too_far:'離圈舍太遠，走近再操作',
+ rr_plot_free:'地塊還沒租',rr_unknown_plot:'地塊不存在',rr_unknown_kind:'不認識這種動物',
+ rr_unknown_animal:'這隻動物不存在',rr_pen_full:'圈舍滿了（最多 {max} 隻）',
+ rr_not_enough_young:'沒有這種幼崽，去收購站買',rr_no_feed:'沒有作物可餵',
+ rr_already_fed:'已經餵過了',rr_not_adult:'還沒成年，不能出售/收穫',
+ rr_no_product:'還沒有蛋/毛可收',rr_item_overflow:'背包放不下了',
+ rr_on_bus:'公車上不能養殖',rr_unknown_action:'未知操作'},
+'en':{ranch:'Ranching',animal_chicken:'Chicken',animal_duck:'Duck',animal_sheep:'Sheep',
+ buyYoung:'Buy young animals',shopNoYoungBuyback:'The stall does not buy back young animals (trade them on the market or face to face); eggs, duck eggs and wool can be sold here',
+ ctxRanch:'🐔 Ranch',ctxRanchReady:'🐔 Ranch · eggs/wool ready',ctxRanchHungry:'🐔 Ranch · animals hungry',
+ hintRanch:'Press F to open the ranch panel',hintRanchReady:'Press F to open the ranch panel (eggs/wool ready!)',
+ hintRanchHungry:'Press F to open the ranch panel (some animals unfed)',
+ panelTitle:'🐔 Ranch pen',panelNote:'Feeding crops (cabbage/wheat first) speeds growth. Adults lay eggs / grow wool and can be sold whole. Buy young animals at the stall.',
+ placeYoung:'Place a young animal',placeBtn:'Place',feedBtn:'Feed',collectBtn:'Collect',sellBtn:'Sell',
+ adult:'Adult',young:'Young',growing:'Growing {p}%',fedTag:'Fed',hungryTag:'Unfed',
+ productReadyTag:'Ready to collect',penCount:'Pen {n}/{max}',sellPrice:'Sells for {n} coins',
+ confirmSell:'Sell this adult {animal}? This cannot be undone.',
+ feedWith:'Feed {item} (×{n})',noFeed:'No crops to feed (grow cabbage/wheat/maodou/corn)',
+ mateNote:"Teammate's pen: you can only help feed",guestNote:'Register an account to ranch',
+ okPlace:'Placed a {item}',okFeed:'Fed — growing faster',okCollect:'Collected {item} ×{n}!',
+ okCollectGeneric:'Collected eggs/wool',okSell:'Sold the {animal} (+{n} coins)',okSellGeneric:'Animal sold',
+ ranchFail:'Ranching failed: {r}',
+ rr_need_account:'Register an account to ranch',rr_not_owner:'This is not your plot',
+ rr_not_owner_or_teammate:'Only the owner or their teammates can feed',rr_too_far:'Too far from the pen — walk closer',
+ rr_plot_free:'Plot is not rented',rr_unknown_plot:'No such plot',rr_unknown_kind:'Unknown animal',
+ rr_unknown_animal:'No such animal',rr_pen_full:'Pen is full (max {max})',
+ rr_not_enough_young:'No such young animal — buy one at the stall',rr_no_feed:'No crops to feed',
+ rr_already_fed:'Already fed',rr_not_adult:'Not adult yet — cannot sell/collect',
+ rr_no_product:'No eggs/wool ready yet',rr_item_overflow:'Backpack is full',
+ rr_on_bus:'Cannot ranch on the bus',rr_unknown_action:'Unknown action'},
+'ja':{ranch:'畜産',animal_chicken:'ニワトリ',animal_duck:'アヒル',animal_sheep:'ヒツジ',
+ buyYoung:'子動物を買う',shopNoYoungBuyback:'買取所では子動物は買い取れません（マーケット／対面取引で売買できます）。卵・アヒルの卵・羊毛は売却できます',
+ ctxRanch:'🐔 畜産',ctxRanchReady:'🐔 畜産 · 卵／毛が収穫できます',ctxRanchHungry:'🐔 畜産 · お腹を空かせた動物がいます',
+ hintRanch:'Fキーで畜産パネルを開く',hintRanchReady:'Fキーで畜産パネルを開く（卵／毛が収穫できます！）',
+ hintRanchHungry:'Fキーで畜産パネルを開く（餌をあげていない動物がいます）',
+ panelTitle:'🐔 畜舎',panelNote:'作物をあげると（白菜・小麦優先）早く育ちます。大人になると卵／毛が取れ、丸ごと売却もできます。子動物は買取所で買えます。',
+ placeYoung:'子動物を入れる',placeBtn:'入れる',feedBtn:'餌をあげる',collectBtn:'収穫',sellBtn:'売却',
+ adult:'大人',young:'子ども',growing:'成長 {p}%',fedTag:'餌やり済み',hungryTag:'餌なし',
+ productReadyTag:'収穫できます',penCount:'畜舎 {n}/{max}',sellPrice:'{n} 豆コインで売却',
+ confirmSell:'この大人の{animal}を売却しますか？取り戻せません。',
+ feedWith:'{item}をあげる（×{n}）',noFeed:'あげられる作物がありません（白菜／小麦／枝豆／トウモロコシを育てよう）',
+ mateNote:'チームメイトの畜舎：餌やりだけ手伝えます',guestNote:'畜産にはアカウント登録が必要です',
+ okPlace:'{item}を入れました',okFeed:'餌をあげました。成長加速',okCollect:'{item} ×{n} を収穫！',
+ okCollectGeneric:'卵／毛を収穫しました',okSell:'{animal}を売却しました（+{n} 豆コイン）',okSellGeneric:'動物を売却しました',
+ ranchFail:'畜産に失敗：{r}',
+ rr_need_account:'畜産にはアカウント登録が必要です',rr_not_owner:'あなたの土地ではありません',
+ rr_not_owner_or_teammate:'餌やりは所有者かチームメイトのみ',rr_too_far:'畜舎から遠すぎます。近づいてください',
+ rr_plot_free:'土地が借りられていません',rr_unknown_plot:'土地がありません',rr_unknown_kind:'知らない動物です',
+ rr_unknown_animal:'その動物はいません',rr_pen_full:'畜舎がいっぱいです（最大 {max} 匹）',
+ rr_not_enough_young:'その子動物がいません。買取所で買ってください',rr_no_feed:'あげられる作物がありません',
+ rr_already_fed:'すでに餌をあげています',rr_not_adult:'まだ大人ではありません。売却／収穫できません',
+ rr_no_product:'まだ卵／毛が取れません',rr_item_overflow:'リュックがいっぱいです',
+ rr_on_bus:'バスの中では畜産できません',rr_unknown_action:'不明な操作'}};
+function ranchT(key){ const d=RANCH_I18N[lang]||RANCH_I18N['zh-CN'];
+  return d[key]||RANCH_I18N['zh-CN'][key]||farmT(key); }
+const BUILD_VERSION='2026-12-30.2'; // 版本标识：登录页/HUD 显示，排查缓存旧版
 const DEFAULT_SERVER='wss://1-94-255-126.sslip.io';
 // 默认联机：无 ?server= 也连默认服务器（旧版无参数=单机，互相看不见的根因）；
 // ?server= 覆盖，?solo=1 才单机
@@ -2483,6 +2590,7 @@ function closeTopPanel(){
     const vis=id=>{ const el=$(id);
       return !!el&&el.style.display&&el.style.display!=='none'; };
     if(vis('farmSeedPanel')){ $('farmSeedPanel').style.display='none'; return true; }
+    if(vis('ranchPanel')){ $('ranchPanel').style.display='none'; return true; }
     if(vis('reportPanel')){ $('reportPanel').style.display='none';
       reportTarget=null; reportCategory=null; return true; }
     if(vis('profileCard')){ $('profileCard').style.display='none'; return true; }
@@ -2537,7 +2645,7 @@ addEventListener('pointerdown',e=>{
       '#langHud,#questTracker,#announceBanner,#inviteBanner,#kickedOverlay,'+
       '#rotate,#craftBtn,#bigmap,#backpack,#social,#economy,#landPanel,'+
       '#questPanel,#settingsPanel,#gm,#buildBar,#npcDialog,#wishDialog,'+
-      '#craftPanel,#fishMethodPanel,#profileCard,#reportPanel,#catchCard,#farmSeedPanel,'+
+      '#craftPanel,#fishMethodPanel,#profileCard,#reportPanel,#catchCard,#farmSeedPanel,#ranchPanel,'+
       '#layoutMask,#layoutBar'))
       return;
     const vis=id=>{ const el=$(id);
@@ -2890,6 +2998,7 @@ function applyLang(){
   }catch(e){}
   try{ renderBackpack(); }catch(e){ /* inventory 未初始化（applyLang 首次调用）时跳过 */ }
   try{ if($('farmSeedPanel').style.display==='block') renderFarmSeedPanel(); }catch(e){}
+  try{ if($('ranchPanel').style.display==='block') renderRanchPanel(); }catch(e){}
   try{ redrawBusSigns(); }catch(e){ /* 公交未初始化时跳过 */ } $('t-markers').textContent=t.markers; $('t-mapHint').textContent=tx('mapHint',t.mapHint); if(SAVE) $('saveHint').textContent=t.continueHint; if(typeof renderMarkerList==='function') renderMarkerList(); if(typeof updateNetHud==='function') updateNetHud();
   try{ $('t-gm').textContent=t.gm; $('t-gmTitle').textContent=t.gm;
     $('t-gmOnline').textContent=t.gmOnline; $('t-gmReports').textContent=t.gmReports;
@@ -3062,10 +3171,28 @@ const FARM_CROPS={
  corn:{seed:'seed_corn',product:'corn',seedPrice:7,sellPrice:16,growMin:18,icon:'🌽',leaf:0x4d9e57,fruit:0xffd23d}};
 const FARM_CROP_IDS=Object.keys(FARM_CROPS);
 const FARM_BUY_PRICES={...Object.fromEntries(FARM_CROP_IDS.map(c=>[FARM_CROPS[c].seed,FARM_CROPS[c].seedPrice])),fertilizer:5};
+/* 养殖（与服务端共享协议）：kind/幼崽/产物/价格；growMin/productMin 仅单机本地推进用，
+   联机以服务端 ranch_state + welcome ranchKinds 为准（可覆盖价格/时长）。 */
+const RANCH_KINDS={
+ chicken:{young:'chick',product:'egg',youngPrice:15,sellPrice:40,productPrice:8,
+   icon:'🐔',youngIcon:'🐤',productIcon:'🥚',growMin:10,productMin:6},
+ duck:{young:'duckling',product:'duck_egg',youngPrice:18,sellPrice:48,productPrice:10,
+   icon:'🦆',youngIcon:'🐥',productIcon:'🥚',growMin:12,productMin:8},
+ sheep:{young:'lamb',product:'wool',youngPrice:35,sellPrice:90,productPrice:20,
+   icon:'🐑',youngIcon:'🐑',productIcon:'🧶',growMin:20,productMin:12}};
+const RANCH_KIND_IDS=Object.keys(RANCH_KINDS);
+const RANCH_MAX_PER_PLOT=6; // 每地块圈舍上限（24 地块 × 6）
+const RANCH_FEED_ITEMS=['cabbage','wheat','maodou','corn']; // 喂食优先白菜/小麦
+const RANCH_YOUNG_IDS=RANCH_KIND_IDS.map(k=>RANCH_KINDS[k].young);
+const RANCH_PRODUCT_IDS=RANCH_KIND_IDS.map(k=>RANCH_KINDS[k].product);
+const RANCH_BUY_PRICES=Object.fromEntries(RANCH_KIND_IDS.map(k=>
+  [RANCH_KINDS[k].young,RANCH_KINDS[k].youngPrice]));
 const FARM_ITEM_IDS=[...FARM_CROP_IDS.map(c=>FARM_CROPS[c].seed),
-  ...FARM_CROP_IDS.map(c=>FARM_CROPS[c].product),'fertilizer'];
+  ...FARM_CROP_IDS.map(c=>FARM_CROPS[c].product),'fertilizer',
+  ...RANCH_YOUNG_IDS,...RANCH_PRODUCT_IDS]; // 幼崽/产物同存 inventory.farm
 const FARM_ITEM_ICONS={seed_cabbage:'🌱',seed_maodou:'🌱',seed_wheat:'🌱',seed_corn:'🌱',
-  cabbage:'🥬',maodou:'🫛',wheat:'🌾',corn:'🌽',fertilizer:'🧪'};
+  cabbage:'🥬',maodou:'🫛',wheat:'🌾',corn:'🌽',fertilizer:'🧪',
+  chick:'🐤',duckling:'🐥',lamb:'🐑',egg:'🥚',duck_egg:'🥚',wool:'🧶'};
 function farmStageOf(progress){ return progress>=1?3:progress>=0.6?2:progress>=0.25?1:0; }
 const ORE_KINDS=['stone','iron','copper'];
 const inventory = { items:{ wood:{item_id:'wood',name:'木材',count:0} },
@@ -6665,6 +6792,7 @@ function updateNetHud(){
     if(handleSocialMessage(msg)) return;
     if(handleEconomyMessage(msg)) return;
     if(handleLandMessage(msg)) return;
+    if(handleRanchMessage(msg)) return;
     if(handleFarmMessage(msg)) return;
     if(handleQuestMessage(msg)) return;
     if(handleWishMessage(msg)) return;
@@ -6689,6 +6817,7 @@ function updateNetHud(){
         if(msg.economy) Economy.applySnapshot(msg.economy);
         applyLandSnapshot(msg.land); // 五期地块/建筑快照
         applyFarmSnapshot(msg.farm); // 种田全量田格
+        applyRanchSnapshot(msg.ranch,msg.ranchKinds); // 养殖全量圈舍
         applyQuestSnapshot(msg); // 六期 NPC/任务快照
         applyWishSnapshot(msg); // 心愿v1 快照
         FishDex.server=msg.fishDex||null; refreshFishDexUi(); renderMyId(); refreshSelfNameplate();
@@ -7313,6 +7442,9 @@ function tryInteract(){
   if(fishing){ if(fishing.phase==='struggle') setFishHolding(true);
     else hookFish(); return; }
   const farmInfo=nearestFarmAction(3); // 自己/队友田格 3 米内 F 优先种田
+  const ranchInfo=nearestRanchAction(3.5); // 圈舍 3.5 米内 F 开养殖面板
+  if(ranchInfo&&(!farmInfo||ranchInfo.dist<=farmInfo.dist)){
+    doRanchAction(ranchInfo); return; }
   if(farmInfo){ doFarmAction(farmInfo); return; }
   const ti=nearestTree(), fish=nearestNode('fish',6), ore=nearestNode('ore',3.4);
   const cands=[];
@@ -8152,8 +8284,10 @@ function renderBackpack(){
     row(f.icon,t['sp_'+f.id],inventory.fish[f.id]|0,t['rar_'+f.rarity]);
   for(const k of ORE_KINDS)
     row(k==='stone'?'🪨':k==='iron'?'⛏':'🟢',t['ore_'+k],inventory.ores[k]|0);
-  for(const k of FARM_ITEM_IDS) // 种田：种子/产物/肥料
-    row(FARM_ITEM_ICONS[k],farmT('item_'+k),inventory.farm[k]|0,farmT('farm'));
+  for(const k of FARM_ITEM_IDS) // 种田种子/产物/肥料 + 养殖幼崽/产物
+    row(FARM_ITEM_ICONS[k],farmT('item_'+k),inventory.farm[k]|0,
+      (RANCH_YOUNG_IDS.includes(k)||RANCH_PRODUCT_IDS.includes(k))
+        ?ranchT('ranch'):farmT('farm'));
   try{ // 房屋模型包（名称/建筑数/打包时间）
     const models=houseModels();
     html+='<div class="item"><span>'+escHtml(ft('houseModels'))+
@@ -9233,8 +9367,9 @@ function handleGmMessage(msg){
    联机账号服务端权威记账；单机收购站本地出售；访客经济功能全部受限。 */
 const Economy={open:false,pane:'shop',prices:{wood:3,stone:2,iron:8,copper:10,
     ...Object.fromEntries(FISH_SPECIES.map(f=>[f.id,f.price])),
-    ...Object.fromEntries(FARM_CROP_IDS.map(c=>[FARM_CROPS[c].product,FARM_CROPS[c].sellPrice]))},
-  buyPrices:{...FARM_BUY_PRICES}, // 种子/肥料买入价（welcome 可覆盖）
+    ...Object.fromEntries(FARM_CROP_IDS.map(c=>[FARM_CROPS[c].product,FARM_CROPS[c].sellPrice])),
+    ...Object.fromEntries(RANCH_KIND_IDS.map(k=>[RANCH_KINDS[k].product,RANCH_KINDS[k].productPrice]))},
+  buyPrices:{...FARM_BUY_PRICES,...RANCH_BUY_PRICES}, // 种子/肥料/幼崽买入价（welcome 可覆盖）
   shop:{x:-8,z:-6,range:12},feeRate:0.05,trade:null,pendingTrade:null,
   listings:[],marketTotal:0,marketPage:0,marketFilter:'',marketMine:false,
   applySnapshot(e){ if(e.prices) this.prices=e.prices; if(e.shop) this.shop=e.shop;
@@ -9243,7 +9378,8 @@ const Economy={open:false,pane:'shop',prices:{wood:3,stone:2,iron:8,copper:10,
 const ECON_ITEMS=['wood',...FISH_SPECIES.map(f=>f.id),'stone','iron','copper',
   ...GEAR_IDS,...FARM_ITEM_IDS]; // 交易行/面对面含渔具与农物品（种子/产物/肥料）
 const SHOP_ITEMS=['wood',...FISH_SPECIES.map(f=>f.id),'stone','iron','copper',
-  ...FARM_CROP_IDS.map(c=>FARM_CROPS[c].product)]; // 收购作物产物；种子/肥料不回收
+  ...FARM_CROP_IDS.map(c=>FARM_CROPS[c].product),...RANCH_PRODUCT_IDS];
+  // 收购作物产物+蛋/鸭蛋/羊毛；种子/肥料/幼崽不回收
 function itemName(item){ const t=I18N[lang];
   if(FARM_ITEM_IDS.includes(item)) return FARM_ITEM_ICONS[item]+' '+farmT('item_'+item);
   if(GEAR_IDS.includes(item)) return fishT('tool_'+item);
@@ -9288,18 +9424,25 @@ function sellAtShop(item,qty){
     if(!Social.account){ toast(t.needAccountFeature); return; }
     Net.send({type:'shop_sell',item,qty}); return;
   }
-  // 单机本地出售
-  addOwned(item,-qty); const gain=Economy.prices[item]*qty; inventory.coins=roundCoins(inventory.coins+gain);
+  // 单机本地出售（价格表缺项时用本地默认价，不出 NaN）
+  const unitSell=(item in Economy.prices)?Economy.prices[item]
+    :(RANCH_PRODUCT_IDS.includes(item)
+      ?RANCH_KINDS[RANCH_KIND_IDS.find(k=>RANCH_KINDS[k].product===item)].productPrice
+      :FARM_CROP_IDS.map(c=>FARM_CROPS[c]).find(c=>c.product===item)?.sellPrice);
+  if(unitSell===undefined){ toast(farmT('fr_unknown_action')); return; }
+  addOwned(item,-qty); const gain=unitSell*qty; inventory.coins=roundCoins(inventory.coins+gain);
   questLocalEvent('sell'); // 六期单机主线卖货进度
   Sound.coin(); toast(t.shopSold.replace('{n}',gain));
   updateHudCounts(); renderBackpack(); renderEconomy(); saveGame();
 }
-function buyAtShop(item,qty){ // 买种子/肥料：联机服务端权威，单机本地同规则
+function buyAtShop(item,qty){ // 买种子/肥料/幼崽：联机服务端权威，单机本地同规则
   const t=I18N[lang];
-  if(!(item in Economy.buyPrices)){ toast(farmT('fr_unknown_action')); return; }
+  const unitPrice=(item in Economy.buyPrices)?Economy.buyPrices[item]
+    :(FARM_BUY_PRICES[item]!==undefined?FARM_BUY_PRICES[item]:RANCH_BUY_PRICES[item]);
+  if(unitPrice===undefined){ toast(farmT('fr_unknown_action')); return; }
   if(Math.hypot(P.x-Economy.shop.x,P.z-Economy.shop.z)>Economy.shop.range+4){
     toast(t.shopFar); return; }
-  const cost=Economy.buyPrices[item]*qty;
+  const cost=unitPrice*qty;
   if(inventory.coins<cost){ toast(t.notEnoughCoins); return; }
   if(Net.connected){
     if(!Social.account){ toast(t.needAccountFeature); return; }
@@ -9329,7 +9472,11 @@ function renderEconomy(){
     (Math.hypot(P.x-Economy.shop.x,P.z-Economy.shop.z)<=Economy.shop.range+4?'✓':t.shopFar)));
   shop.appendChild(econEl('div',fishT('shopNoGear')));
   for(const item of SHOP_ITEMS){
-    const owned=itemOwned(item), price=Economy.prices[item];
+    const owned=itemOwned(item);
+    const price=(item in Economy.prices)?Economy.prices[item]
+      :(RANCH_PRODUCT_IDS.includes(item)
+        ?RANCH_KINDS[RANCH_KIND_IDS.find(k=>RANCH_KINDS[k].product===item)].productPrice
+        :FARM_CROP_IDS.map(c=>FARM_CROPS[c]).find(c=>c.product===item)?.sellPrice);
     const row=econEl('div',`${itemName(item)} · ${price}🫘 · ×${owned}`);
     if(owned>0){ row.appendChild(econBtn(t.sell,'',()=>sellAtShop(item,1)));
       if(owned>1) row.appendChild(econBtn(t.sellAll,'alt',()=>sellAtShop(item,owned))); }
@@ -9338,12 +9485,26 @@ function renderEconomy(){
   // 买种子/肥料（收购站只卖不回收，明示）
   shop.appendChild(econEl('div','🌱 '+farmT('buySeeds')));
   shop.appendChild(econEl('div',farmT('shopNoSeedBuyback')));
-  for(const item of Object.keys(Economy.buyPrices)){
-    const owned=itemOwned(item), price=Economy.buyPrices[item];
+  for(const item of Object.keys(FARM_BUY_PRICES)){
+    const owned=itemOwned(item);
+    const price=(item in Economy.buyPrices)?Economy.buyPrices[item]:FARM_BUY_PRICES[item];
     const crop=FARM_CROP_IDS.find(c=>FARM_CROPS[c].seed===item);
     const row=econEl('div',`${itemName(item)} · ${price}🫘 · `+
       farmT('seedOwned').replace('{n}',owned)+
       (crop?' · '+farmT('growMin').replace('{n}',FARM_CROPS[crop].growMin):''));
+    row.appendChild(econBtn(farmT('buy1'),'',()=>buyAtShop(item,1)));
+    row.appendChild(econBtn(farmT('buy10'),'alt',()=>buyAtShop(item,10)));
+    shop.appendChild(row);
+  }
+  // 买幼崽（收购站只卖不回收，明示）；蛋/鸭蛋/羊毛在上方出售列表
+  shop.appendChild(econEl('div','🐔 '+ranchT('buyYoung')));
+  shop.appendChild(econEl('div',ranchT('shopNoYoungBuyback')));
+  for(const kind of RANCH_KIND_IDS){
+    const def=RANCH_KINDS[kind], item=def.young, owned=itemOwned(item);
+    const price=(item in Economy.buyPrices)?Economy.buyPrices[item]:def.youngPrice;
+    const row=econEl('div',`${itemName(item)} · ${price}🫘 · `+
+      farmT('seedOwned').replace('{n}',owned)+' · '+
+      ranchT('sellPrice').replace('{n}',def.sellPrice));
     row.appendChild(econBtn(farmT('buy1'),'',()=>buyAtShop(item,1)));
     row.appendChild(econBtn(farmT('buy10'),'alt',()=>buyAtShop(item,10)));
     shop.appendChild(row);
@@ -9699,6 +9860,7 @@ function makePlotSign(plot){
 }
 function refreshPlotVisual(plot){
   try{ rebuildFarmPlot(plot); }catch(e){ /* Farm 未初始化时跳过 */ }
+  try{ syncRanchPen(plot); }catch(e){ /* Ranch 未初始化时跳过 */ }
   const st=landPlotState(plot), pad=Land.pads.get(plot.id);
   if(pad) pad.material.color.set(isMyPlot(plot)?0xe8a33d:(st.owner?0x9a9a92:0x7fbf6a));
   const draw=Land.signs.get(plot.id); if(draw) draw();
@@ -10274,6 +10436,7 @@ function handleLandMessage(msg){
 function landOnDisconnect(){ // 回退单机：切回本地租约视图
   Land.serverPlots=new Map(); Land.houseModels=[];
   try{ Farm.server={}; rebuildAllFarm(); }catch(e){}
+  try{ Ranch.server={}; syncAllRanch(); }catch(e){}
   Land.rentCoins=PLOT_RENT_COINS; Land.rentDays=PLOT_RENT_DAYS;
   Land.maxBuildings=PLOT_MAX_BUILDINGS;
   refreshAllPlots();
@@ -10301,6 +10464,7 @@ function updateLand(dt){
     if(!landOnline()&&Land.local.plotId&&Land.local.expiresAt<=now){
       const plot=PLOTS.find(pl=>pl.id===Land.local.plotId);
       if(plot&&typeof Farm!=='undefined'){ delete Farm.local[plot.id]; rebuildFarmPlot(plot); }
+      if(plot&&typeof Ranch!=='undefined'){ delete Ranch.local[plot.id]; syncAllRanch(); }
       const packed=packLocalHouse(plot);
       Land.local={plotId:null,expiresAt:0,buildings:[],name:null,
         houseModels:Land.local.houseModels||[]};
@@ -10683,6 +10847,545 @@ function updateFarm(dt){
   else Farm.highlight.visible=false;
 }
 rebuildAllFarm();
+
+/* ============ 养殖系统（2026-12-30，村版；协议与服务端共享） ============
+   圈舍在地块北侧角落（田格占南侧 z 相对 -2.8..8.8，圈舍 z -7.6..-3.0 避开田格），
+   每地块最多 6 只；联机服务端权威（ranch_state 全量广播、ranch_action 上行、
+   ranch_result 回执，失败四语明示原因），单机本地同规则（存 localStorage）。
+   权限：放入/收获/出售仅主人，喂食主人或主人队友；访客只看、点按钮明示需账号。
+   渲染：圈舍栅栏/棚用 InstancedMesh 合并（每圈舍 1 draw call），动物低模程序化，
+   ranch_state 到达才增删模型，每帧只做游走/啄食动画（远处动物隐藏）。 */
+const Ranch={server:{},local:{},max:RANCH_MAX_PER_PLOT,
+  pens:new Map(),animals:new Map(),panelPlotId:null,lastTick:Date.now()};
+function ranchData(){ return landOnline()?Ranch.server:Ranch.local; }
+function ranchPenCenter(plot){ return {x:plot.x-4.6,z:plot.z-5.3}; } // 北侧角落
+const RANCH_PEN={hw:3,hd:2.3}; // 圈舍半宽/半深（6.0×4.6 米）
+function ranchAnimalsOf(plotId){
+  const d=ranchData()[plotId];
+  const animals=(d&&d.animals)||{};
+  return Object.keys(animals).sort().map(id=>({id,...animals[id]}));
+}
+function ranchFeedPick(){ // 背包有哪个作物用哪个，优先白菜/小麦
+  for(const item of RANCH_FEED_ITEMS)
+    if((inventory.farm[item]|0)>0) return item;
+  return null;
+}
+function nearestRanchAction(maxDist){
+  let best=null;
+  for(const plot of PLOTS){
+    const c=ranchPenCenter(plot);
+    const dx=Math.max(Math.abs(P.x-c.x)-RANCH_PEN.hw,0);
+    const dz=Math.max(Math.abs(P.z-c.z)-RANCH_PEN.hd,0);
+    const dist=Math.hypot(dx,dz);
+    if(dist>(maxDist===undefined?3.5:maxDist)) continue;
+    const mine=isMyPlot(plot), mate=isTeammatePlot(plot);
+    const animals=ranchAnimalsOf(plot.id);
+    const guest=landOnline()&&!(typeof Social!=='undefined'&&Social.account);
+    if(!mine&&!mate&&!(guest&&animals.length)) continue; // 陌生人只看不操作
+    const info={plot,dist,mine,mate,guest,animals,
+      ready:animals.some(a=>a.productReady),
+      unfed:animals.some(a=>!a.fed)};
+    if(!best||dist<best.dist) best=info;
+  }
+  return best;
+}
+function ranchActionLabel(info){
+  if(info.ready) return ranchT('ctxRanchReady');
+  if(info.unfed) return ranchT('ctxRanchHungry');
+  return ranchT('ctxRanch');
+}
+function ranchHintText(info){
+  if(!info) return '';
+  if(isTouchUi()) return ranchActionLabel(info);
+  if(info.ready) return ranchT('hintRanchReady');
+  if(info.unfed) return ranchT('hintRanchHungry');
+  return ranchT('hintRanch');
+}
+function doRanchAction(info){
+  if(!info||!started||P.riding||P.busId) return;
+  if(info.guest){ toast(ranchT('rr_need_account')); return; } // 访客明示，不静默
+  openRanchPanel(info.plot);
+}
+/* ---- 面板：放入幼崽 + 每只动物喂食/收获/出售（队友只喂食） ---- */
+function openRanchPanel(plot){
+  Ranch.panelPlotId=plot.id;
+  renderRanchPanel();
+  $('ranchPanel').style.display='block';
+  if(document.pointerLockElement) document.exitPointerLock();
+  Sound.ui();
+}
+function ranchBtn(label,cls,disabled,fn){
+  const b=document.createElement('button');
+  b.className='act'+(cls?' '+cls:''); b.textContent=label;
+  b.disabled=!!disabled;
+  b.onclick=()=>{ Sound.ui(); fn(); };
+  return b;
+}
+function renderRanchPanel(){
+  const panel=$('ranchPanel'); if(!panel) return;
+  const plot=PLOTS.find(pl=>pl.id===Ranch.panelPlotId);
+  if(!plot){ panel.style.display='none'; return; }
+  $('t-ranchTitle').textContent=ranchT('panelTitle')+' · '+
+    ranchT('penCount').replace('{n}',ranchAnimalsOf(plot.id).length)
+      .replace('{max}',Ranch.max);
+  const mine=isMyPlot(plot), mate=isTeammatePlot(plot);
+  $('ranchNote').textContent=mate&&!mine?ranchT('mateNote'):ranchT('panelNote');
+  const list=$('ranchList'); list.innerHTML='';
+  const animals=ranchAnimalsOf(plot.id);
+  if(mine){ // 放入幼崽（鸡/鸭/羊及持有数量）
+    const head=document.createElement('div'); head.className='ranchRow';
+    head.textContent=ranchT('placeYoung'); list.appendChild(head);
+    for(const kind of RANCH_KIND_IDS){
+      const def=RANCH_KINDS[kind], owned=inventory.farm[def.young]|0;
+      const row=document.createElement('div'); row.className='ranchRow';
+      const label=document.createElement('span'); label.className='grow';
+      label.textContent=def.youngIcon+' '+farmT('item_'+def.young)+' → '+
+        def.icon+' '+ranchT('animal_'+kind)+' · '+
+        farmT('seedOwned').replace('{n}',owned)+' · '+
+        ranchT('sellPrice').replace('{n}',def.sellPrice);
+      row.appendChild(label);
+      row.appendChild(ranchBtn(ranchT('placeBtn'),'',owned<1||animals.length>=Ranch.max,
+        ()=>sendRanchAction('place',plot.id,{kind})));
+      list.appendChild(row);
+    }
+  }
+  const feedItem=ranchFeedPick();
+  for(const a of animals){
+    const def=RANCH_KINDS[a.kind]; if(!def) continue;
+    const row=document.createElement('div'); row.className='ranchRow';
+    const label=document.createElement('span'); label.className='grow';
+    label.textContent=def.icon+' '+ranchT('animal_'+a.kind)+' · '+
+      (a.adult?ranchT('adult')
+        :ranchT('growing').replace('{p}',Math.floor((a.progress||0)*100)))+' · '+
+      (a.fed?ranchT('fedTag'):ranchT('hungryTag'))+
+      (a.productReady?' · '+def.productIcon+' '+ranchT('productReadyTag'):'');
+    row.appendChild(label);
+    if(mine||mate) // 喂食：主人/队友；无作物或已喂时禁用并在 note 明示
+      row.appendChild(ranchBtn(feedItem
+        ?ranchT('feedWith').replace('{item}',farmT('item_'+feedItem))
+          .replace('{n}',inventory.farm[feedItem]|0)
+        :ranchT('feedBtn'),'alt',!!a.fed||!feedItem,
+        ()=>sendRanchAction('feed',plot.id,{animalId:a.id,kind:a.kind,
+          feedItem:ranchFeedPick()})));
+    if(mine){
+      row.appendChild(ranchBtn(def.productIcon+' '+ranchT('collectBtn'),'',
+        !a.productReady,
+        ()=>sendRanchAction('collect',plot.id,{animalId:a.id,kind:a.kind})));
+      row.appendChild(ranchBtn(ranchT('sellBtn'),'danger',!a.adult,()=>{
+        mvConfirm(ranchT('confirmSell')
+          .replace('{animal}',ranchT('animal_'+a.kind)),()=>
+          sendRanchAction('sell',plot.id,{animalId:a.id,kind:a.kind}),
+          {danger:true});
+      }));
+    }
+    list.appendChild(row);
+  }
+  if((mine||mate)&&animals.some(a=>!a.fed)&&!feedItem){
+    const row=document.createElement('div'); row.className='ranchRow';
+    row.textContent=ranchT('noFeed'); list.appendChild(row);
+  }
+}
+try{ $('ranchClose').onclick=()=>{ $('ranchPanel').style.display='none'; }; }
+catch(e){}
+/* ---- 动作上行 / 单机本地同规则 ---- */
+function sendRanchAction(action,plotId,opts){
+  opts=opts||{};
+  if(!started||P.riding||P.busId){ toast(ranchT('rr_on_bus')); return; }
+  if(landOnline()){
+    if(!Social.account){ toast(ranchT('rr_need_account')); return; }
+    Net.send({type:'ranch_action',action,plotId,kind:opts.kind,
+      animalId:opts.animalId,feedItem:opts.feedItem});
+    return;
+  }
+  localRanchAction(action,plotId,opts);
+}
+function ranchFailToast(reason){
+  const alias={need_account:'rr_need_account',not_owner:'rr_not_owner',
+    not_owner_or_teammate:'rr_not_owner_or_teammate',too_far:'rr_too_far',
+    plot_free:'rr_plot_free',unknown_plot:'rr_unknown_plot',
+    unknown_kind:'rr_unknown_kind',bad_kind:'rr_unknown_kind',
+    unknown_animal:'rr_unknown_animal',bad_animal:'rr_unknown_animal',
+    pen_full:'rr_pen_full',ranch_full:'rr_pen_full',
+    too_many_animals:'rr_pen_full',capacity:'rr_pen_full',
+    not_enough_young:'rr_not_enough_young',no_young:'rr_not_enough_young',
+    not_enough_item:'rr_not_enough_young',no_feed:'rr_no_feed',
+    not_enough_feed:'rr_no_feed',bad_feed:'rr_no_feed',
+    already_fed:'rr_already_fed',not_adult:'rr_not_adult',
+    no_product:'rr_no_product',product_not_ready:'rr_no_product',
+    not_ready:'rr_no_product',item_overflow:'rr_item_overflow',
+    on_bus:'rr_on_bus',unknown_action:'rr_unknown_action',
+    bad_action:'rr_unknown_action'};
+  const key=alias[reason];
+  toast(ranchT('ranchFail').replace('{r}',
+    key?ranchT(key).replace('{max}',Ranch.max):String(reason||'')));
+}
+function localRanchAction(action,plotId,opts){
+  const plot=PLOTS.find(pl=>pl.id===plotId);
+  if(!plot) return ranchFailToast('unknown_plot');
+  if(!isMyPlot(plot)) return ranchFailToast('not_owner');
+  if(!Ranch.local[plotId]) Ranch.local[plotId]={animals:{}};
+  const animals=Ranch.local[plotId].animals;
+  const list=Object.values(animals);
+  if(action==='place'){
+    const def=RANCH_KINDS[opts.kind];
+    if(!def) return ranchFailToast('unknown_kind');
+    if(list.length>=Ranch.max) return ranchFailToast('pen_full');
+    if((inventory.farm[def.young]|0)<1) return ranchFailToast('not_enough_young');
+    inventory.farm[def.young]--;
+    const id='local-'+Date.now().toString(36)+'-'+
+      Math.floor(Math.random()*99999);
+    animals[id]={kind:opts.kind,progress:0,adult:false,productReady:false,
+      fed:false,seed:Math.floor(Math.random()*1e9),productProgress:0};
+    toast(ranchT('okPlace').replace('{item}',farmT('item_'+def.young)));
+  }else{
+    const a=animals[opts.animalId];
+    if(!a) return ranchFailToast('unknown_animal');
+    const def=RANCH_KINDS[a.kind];
+    if(action==='feed'){
+      if(a.fed) return ranchFailToast('already_fed');
+      const feedItem=opts.feedItem||ranchFeedPick();
+      if(!feedItem||(inventory.farm[feedItem]|0)<1)
+        return ranchFailToast('no_feed');
+      inventory.farm[feedItem]--; a.fed=true;
+      toast(ranchT('okFeed'));
+    }else if(action==='collect'){
+      if(!a.adult) return ranchFailToast('not_adult');
+      if(!a.productReady) return ranchFailToast('no_product');
+      const qty=1+Math.floor(Math.random()*2);
+      inventory.farm[def.product]+=qty;
+      a.productReady=false; a.productProgress=0; a.fed=false;
+      Sound.coin();
+      toast(ranchT('okCollect').replace('{item}',farmT('item_'+def.product))
+        .replace('{n}',qty));
+    }else if(action==='sell'){
+      if(!a.adult) return ranchFailToast('not_adult');
+      delete animals[opts.animalId];
+      inventory.coins=roundCoins(inventory.coins+def.sellPrice);
+      Sound.coin();
+      toast(ranchT('okSell').replace('{animal}',ranchT('animal_'+a.kind))
+        .replace('{n}',def.sellPrice));
+    }else return ranchFailToast('unknown_action');
+  }
+  Sound.ui();
+  syncAllRanch(); updateHudCounts(); renderBackpack(); saveGame();
+}
+/* ---- 联机消息 ---- */
+function mergeRanchKinds(kinds){
+  if(!kinds||typeof kinds!=='object') return;
+  const entries=Array.isArray(kinds)
+    ?kinds.map(k=>[k&&(k.kind||k.id),k]):Object.entries(kinds);
+  for(const [kind,def] of entries){
+    if(!RANCH_KINDS[kind]||!def||typeof def!=='object') continue;
+    const num=(...keys)=>{ for(const k of keys)
+      if(isFinite(def[k])) return def[k]; return undefined; };
+    const youngPrice=num('youngPrice','buyPrice','price');
+    const sellPrice=num('sellPrice','adultPrice');
+    const productPrice=num('productPrice');
+    const growMin=num('growMin','growMinutes');
+    const productMin=num('productMin','productMinutes');
+    if(youngPrice!==undefined){ RANCH_KINDS[kind].youngPrice=youngPrice;
+      Economy.buyPrices[RANCH_KINDS[kind].young]=youngPrice; }
+    if(sellPrice!==undefined) RANCH_KINDS[kind].sellPrice=sellPrice;
+    if(productPrice!==undefined){ RANCH_KINDS[kind].productPrice=productPrice;
+      Economy.prices[RANCH_KINDS[kind].product]=productPrice; }
+    if(growMin!==undefined) RANCH_KINDS[kind].growMin=growMin;
+    if(productMin!==undefined) RANCH_KINDS[kind].productMin=productMin;
+    const cap=num('maxPerPlot','capacity','max');
+    if(cap!==undefined&&cap>0) Ranch.max=Math.floor(cap);
+  }
+  if(isFinite(kinds.maxPerPlot)&&kinds.maxPerPlot>0)
+    Ranch.max=Math.floor(kinds.maxPerPlot);
+}
+function applyRanchSnapshot(ranch,kinds){
+  mergeRanchKinds(kinds);
+  Ranch.server=(ranch&&typeof ranch==='object')?ranch:{};
+  syncAllRanch();
+}
+function handleRanchMessage(msg){
+  if(msg.type==='ranch_state'){ applyRanchSnapshot(msg.ranch,msg.ranchKinds);
+    return true; }
+  if(msg.type==='ranch_result'){
+    if(msg.ok){
+      const kind=msg.kind||(msg.animal&&msg.animal.kind);
+      const def=RANCH_KINDS[kind];
+      if(msg.action==='place') toast(def
+        ?ranchT('okPlace').replace('{item}',farmT('item_'+def.young))
+        :ranchT('okPlace').replace('{item}',''));
+      else if(msg.action==='feed') toast(ranchT('okFeed'));
+      else if(msg.action==='collect'){ Sound.coin();
+        if(msg.yield&&msg.yield.item) toast(ranchT('okCollect')
+          .replace('{item}',farmT('item_'+msg.yield.item))
+          .replace('{n}',msg.yield.qty||1));
+        else toast(ranchT('okCollectGeneric')); }
+      else if(msg.action==='sell'){ Sound.coin();
+        const coins=isFinite(msg.coins)?msg.coins:msg.gain;
+        if(def&&isFinite(coins)) toast(ranchT('okSell')
+          .replace('{animal}',ranchT('animal_'+kind)).replace('{n}',coins));
+        else toast(ranchT('okSellGeneric')); }
+      Sound.ui();
+    }else ranchFailToast(msg.reason);
+    try{ if($('ranchPanel').style.display==='block') renderRanchPanel(); }
+    catch(e){}
+    return true;
+  }
+  return false;
+}
+/* ---- 圈舍视觉：木栅栏一圈 + 小棚 + 食槽，InstancedMesh 合并 ---- */
+function makeRanchPen(plot){
+  const c=ranchPenCenter(plot), g=new THREE.Group();
+  g.position.set(c.x,0,c.z);
+  const ground=new THREE.Mesh(new THREE.PlaneGeometry(
+    RANCH_PEN.hw*2+0.4,RANCH_PEN.hd*2+0.4),
+    new THREE.MeshLambertMaterial({color:0xb59a68}));
+  ground.rotation.x=-Math.PI/2; ground.position.y=0.055;
+  ground.receiveShadow=true; g.add(ground);
+  const parts=[]; // [w,h,d,x,y,z,color,rotZ]
+  const wood=0x8a5a33, woodDark=0x6e4525;
+  const hw=RANCH_PEN.hw, hd=RANCH_PEN.hd;
+  for(let i=0;i<=4;i++){ const x=-hw+i*(hw*2/4);
+    parts.push([0.13,0.95,0.13,x,0.48,-hd,woodDark,0]);
+    if(i!==2) parts.push([0.13,0.95,0.13,x,0.48,hd,woodDark,0]); }
+  for(let i=1;i<3;i++){ const z=-hd+i*(hd*2/3);
+    parts.push([0.13,0.95,0.13,-hw,0.48,z,woodDark,0]);
+    parts.push([0.13,0.95,0.13,hw,0.48,z,woodDark,0]); }
+  for(const y of [0.35,0.68]){
+    parts.push([hw*2,0.09,0.06,0,y,-hd,wood,0]); // 北栏
+    parts.push([hw-0.7,0.09,0.06,-(hw+0.7)/2,y,hd,wood,0]); // 南栏留门洞
+    parts.push([hw-0.7,0.09,0.06,(hw+0.7)/2,y,hd,wood,0]);
+    parts.push([0.06,0.09,hd*2,-hw,y,0,wood,0]);
+    parts.push([0.06,0.09,hd*2,hw,y,0,wood,0]);
+  }
+  // 小棚（东侧）：四柱 + 斜顶 + 东/南北矮墙
+  for(const [x,z] of [[1.75,-1.25],[2.8,-1.25],[1.75,1.25],[2.8,1.25]])
+    parts.push([0.14,1.35,0.14,x,0.68,z,woodDark,0]);
+  parts.push([1.75,0.09,3.1,2.28,1.5,0,0x9c4a32,-0.16]); // 棚顶
+  parts.push([0.1,1.25,2.6,2.86,0.63,0,0xc9a86a,0]); // 东墙
+  parts.push([1.15,0.8,0.1,2.28,0.4,-1.28,0xc9a86a,0]);
+  parts.push([1.15,0.8,0.1,2.28,0.4,1.28,0xc9a86a,0]);
+  // 食槽 + 饲料
+  parts.push([1.5,0.28,0.45,-1.6,0.16,hd-0.55,woodDark,0]);
+  parts.push([1.34,0.1,0.32,-1.6,0.32,hd-0.55,0xe8c33d,0]);
+  const inst=new THREE.InstancedMesh(new THREE.BoxGeometry(1,1,1),
+    new THREE.MeshLambertMaterial({color:0xffffff}),parts.length);
+  const m4=new THREE.Matrix4(), q=new THREE.Quaternion(),
+    e=new THREE.Euler(), v=new THREE.Vector3(), sc=new THREE.Vector3(),
+    col=new THREE.Color();
+  parts.forEach((pt,i)=>{
+    e.set(0,0,pt[7]||0); q.setFromEuler(e);
+    v.set(pt[3],pt[4],pt[5]); sc.set(pt[0],pt[1],pt[2]);
+    m4.compose(v,q,sc); inst.setMatrixAt(i,m4);
+    inst.setColorAt(i,col.setHex(pt[6]));
+  });
+  inst.castShadow=true; inst.receiveShadow=true;
+  g.add(inst);
+  const hay=new THREE.Mesh(new THREE.CylinderGeometry(0.42,0.42,0.7,9),
+    farmMat(0xe3c878));
+  hay.rotation.z=Math.PI/2; hay.position.set(-2.35,0.42,-hd+0.65);
+  hay.castShadow=true; g.add(hay);
+  scene.add(g);
+  return g;
+}
+function syncRanchPen(plot){
+  const need=ranchAnimalsOf(plot.id).length>0||isMyPlot(plot);
+  const exist=Ranch.pens.get(plot.id);
+  if(need&&!exist) Ranch.pens.set(plot.id,makeRanchPen(plot));
+  else if(!need&&exist){ scene.remove(exist); Ranch.pens.delete(plot.id); }
+}
+/* ---- 动物低模：鸡（白身红冠黄喙）/鸭（灰白扁喙）/羊（白毛团黑脸） ---- */
+const _ranchGeos={};
+function ranchGeo(name){
+  if(!_ranchGeos[name]) _ranchGeos[name]=
+    name==='sphere'?new THREE.SphereGeometry(0.5,10,8):
+    name==='cone'?new THREE.ConeGeometry(0.5,1,8):
+    new THREE.BoxGeometry(1,1,1);
+  return _ranchGeos[name];
+}
+function ranchPart(parent,geo,color,x,y,z,sx,sy,sz,rx,rz){
+  const m=new THREE.Mesh(ranchGeo(geo),farmMat(color));
+  m.position.set(x,y,z); m.scale.set(sx,sy,sz);
+  if(rx) m.rotation.x=rx; if(rz) m.rotation.z=rz;
+  m.castShadow=true; parent.add(m); return m;
+}
+const _ranchIconTex=new Map();
+function ranchIconSprite(icon){
+  if(!_ranchIconTex.has(icon)){
+    const c=document.createElement('canvas'); c.width=c.height=128;
+    const g=c.getContext('2d');
+    g.font='96px "Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif';
+    g.textAlign='center'; g.textBaseline='middle';
+    g.fillText(icon,64,70);
+    _ranchIconTex.set(icon,new THREE.CanvasTexture(c));
+  }
+  const sp=new THREE.Sprite(new THREE.SpriteMaterial(
+    {map:_ranchIconTex.get(icon),transparent:true,depthTest:false}));
+  sp.scale.set(0.55,0.55,1);
+  return sp;
+}
+function makeRanchAnimalMesh(a){
+  const g=new THREE.Group();
+  const head=new THREE.Group(); let tail=null;
+  if(a.kind==='chicken'){
+    const bodyC=a.adult?0xf7f3e8:0xf7d774; // 成年白身 / 幼崽黄绒
+    ranchPart(g,'sphere',bodyC,0,0.42,0,0.46,0.44,0.58);
+    ranchPart(g,'sphere',a.adult?0xe8e0cc:0xf2c94c,-0.24,0.46,-0.02,0.14,0.3,0.42);
+    ranchPart(g,'sphere',a.adult?0xe8e0cc:0xf2c94c,0.24,0.46,-0.02,0.14,0.3,0.42);
+    tail=ranchPart(g,'cone',a.adult?0xd8cdb2:0xf2c94c,0,0.62,-0.34,0.3,0.5,0.16,-0.9);
+    ranchPart(g,'box',0xe8a33d,0,0.13,0.05,0.2,0.26,0.08); // 双腿合并
+    head.position.set(0,0.66,0.3);
+    ranchPart(head,'sphere',bodyC,0,0.1,0.05,0.34,0.34,0.34);
+    if(a.adult) ranchPart(head,'box',0xc23b2e,0,0.32,0.02,0.09,0.18,0.26); // 红冠
+    ranchPart(head,'cone',0xf5b301,0,0.06,0.3,0.16,0.3,0.16,Math.PI/2); // 黄喙
+    ranchPart(head,'box',0x222222,-0.15,0.14,0.14,0.05,0.07,0.05);
+    ranchPart(head,'box',0x222222,0.15,0.14,0.14,0.05,0.07,0.05);
+  }else if(a.kind==='duck'){
+    const bodyC=a.adult?0xe9e6da:0xf7d774;
+    ranchPart(g,'sphere',bodyC,0,0.38,0,0.5,0.42,0.68);
+    ranchPart(g,'sphere',a.adult?0xb9bec4:0xf2c94c,-0.26,0.42,-0.04,0.14,0.28,0.46);
+    ranchPart(g,'sphere',a.adult?0xb9bec4:0xf2c94c,0.26,0.42,-0.04,0.14,0.28,0.46);
+    tail=ranchPart(g,'box',a.adult?0xb9bec4:0xf2c94c,0,0.55,-0.38,0.26,0.12,0.3,-0.6);
+    ranchPart(g,'box',0xe8873d,0,0.08,0.08,0.3,0.16,0.3); // 扁脚
+    head.position.set(0,0.6,0.34);
+    ranchPart(head,'sphere',a.adult?0x3f7d5a:0xf7d774,0,0.14,0.04,0.36,0.36,0.36);
+    ranchPart(head,'box',0xf08c1e,0,0.08,0.3,0.3,0.09,0.34); // 扁喙
+    ranchPart(head,'box',0x222222,-0.16,0.2,0.14,0.05,0.07,0.05);
+    ranchPart(head,'box',0x222222,0.16,0.2,0.14,0.05,0.07,0.05);
+  }else{ // sheep
+    ranchPart(g,'sphere',0xf4f1e6,0,0.62,0,0.78,0.72,0.95); // 毛团身
+    ranchPart(g,'sphere',0xffffff,-0.3,0.82,0.18,0.5,0.46,0.5);
+    ranchPart(g,'sphere',0xffffff,0.3,0.82,-0.15,0.52,0.48,0.52);
+    ranchPart(g,'sphere',0xf4f1e6,0,0.95,-0.32,0.55,0.5,0.5);
+    tail=ranchPart(g,'sphere',0xffffff,0,0.72,-0.52,0.26,0.3,0.26);
+    ranchPart(g,'box',0x3a3330,-0.22,0.2,0.28,0.13,0.42,0.13);
+    ranchPart(g,'box',0x3a3330,0.22,0.2,0.28,0.13,0.42,0.13);
+    ranchPart(g,'box',0x3a3330,-0.22,0.2,-0.3,0.13,0.42,0.13);
+    ranchPart(g,'box',0x3a3330,0.22,0.2,-0.3,0.13,0.42,0.13);
+    head.position.set(0,0.72,0.48);
+    ranchPart(head,'sphere',0x3a3330,0,0.02,0.14,0.36,0.42,0.48); // 黑脸
+    ranchPart(head,'sphere',0xffffff,0,0.26,0.02,0.42,0.3,0.36); // 头顶毛
+    ranchPart(head,'box',0x3a3330,-0.26,0.08,0.05,0.22,0.08,0.12,0,0.5);
+    ranchPart(head,'box',0x3a3330,0.26,0.08,0.05,0.22,0.08,0.12,0,-0.5);
+    ranchPart(head,'box',0xffffff,-0.11,0.08,0.34,0.06,0.08,0.04);
+    ranchPart(head,'box',0xffffff,0.11,0.08,0.34,0.06,0.08,0.04);
+  }
+  g.add(head);
+  const def=RANCH_KINDS[a.kind];
+  const sprite=ranchIconSprite(def?def.productIcon:'🥚');
+  sprite.position.y=a.kind==='sheep'?1.55:1.2;
+  sprite.visible=!!a.productReady;
+  g.add(sprite);
+  g.userData.head=head; g.userData.tail=tail; g.userData.sprite=sprite;
+  return g;
+}
+function ranchSeedNum(seed,id){
+  if(isFinite(seed)) return Math.abs(Math.floor(seed))%100000;
+  let h=0; const str=String(seed===undefined?id:seed);
+  for(let i=0;i<str.length;i++) h=(h*31+str.charCodeAt(i))>>>0;
+  return h%100000;
+}
+function ranchAnimalScale(a){
+  const base=a.kind==='sheep'?1.15:a.kind==='duck'?0.95:0.9;
+  const grow=a.adult?1:0.45+0.55*Math.min(1,Math.max(0,a.progress||0));
+  return base*grow;
+}
+/* ranch_state 到达才增删：与现有模型 diff，不每帧全表重建 */
+function syncAllRanch(){
+  const desired=new Map();
+  for(const plot of PLOTS){
+    syncRanchPen(plot);
+    for(const a of ranchAnimalsOf(plot.id))
+      if(RANCH_KINDS[a.kind]) desired.set(plot.id+'/'+a.id,{plot,a});
+  }
+  for(const [key,rec] of [...Ranch.animals]){
+    if(desired.has(key)) continue;
+    scene.remove(rec.group);
+    if(rec.group.userData.sprite) rec.group.userData.sprite.material.dispose();
+    Ranch.animals.delete(key);
+  }
+  for(const [key,{plot,a}] of desired){
+    let rec=Ranch.animals.get(key);
+    if(rec&&(rec.kind!==a.kind||rec.adult!==!!a.adult)){
+      scene.remove(rec.group);
+      if(rec.group.userData.sprite) rec.group.userData.sprite.material.dispose();
+      Ranch.animals.delete(key); rec=null;
+    }
+    if(!rec){
+      const group=makeRanchAnimalMesh(a);
+      const pc=ranchPenCenter(plot);
+      group.position.set(pc.x,0.06,pc.z); // 初始在圈内，远处动画跳过也不露在原点
+      scene.add(group);
+      rec={key,plotId:plot.id,id:a.id,kind:a.kind,adult:!!a.adult,group,
+        seedNum:ranchSeedNum(a.seed,a.id)};
+      Ranch.animals.set(key,rec);
+    }
+    rec.data=a; rec.plot=plot;
+    const sc=ranchAnimalScale(a);
+    rec.group.scale.set(sc,sc,sc);
+    if(rec.group.userData.sprite)
+      rec.group.userData.sprite.visible=!!a.productReady;
+  }
+  try{ if($('ranchPanel').style.display==='block') renderRanchPanel(); }
+  catch(e){}
+}
+/* ---- 每帧：单机生长推进 + 圈内确定性游走/啄食/吃草动画 ---- */
+function updateRanch(dt){
+  const now=Date.now();
+  if(!landOnline()&&started){
+    const dtMs=Math.min(5000,now-Ranch.lastTick);
+    if(dtMs>0){
+      let changed=false;
+      for(const [pid,pr] of Object.entries(Ranch.local)){
+        for(const a of Object.values(pr.animals||{})){
+          const def=RANCH_KINDS[a.kind]; if(!def) continue;
+          const mult=a.fed?1.6:0.7;
+          if(!a.adult){
+            a.progress=Math.min(1,(a.progress||0)+
+              dtMs/(def.growMin*60000)*mult);
+            if(a.progress>=1){ a.adult=true; a.fed=false; changed=true; }
+          }else if(!a.productReady){
+            a.productProgress=Math.min(1,(a.productProgress||0)+
+              dtMs/(def.productMin*60000)*mult);
+            if(a.productProgress>=1){ a.productReady=true; changed=true; }
+          }
+        }
+      }
+      if(changed){ syncAllRanch(); saveGame(); }
+      else for(const rec of Ranch.animals.values()){ // 幼崽随 progress 长大
+        const sc=ranchAnimalScale(rec.data||{});
+        rec.group.scale.set(sc,sc,sc);
+      }
+    }
+  }
+  Ranch.lastTick=now;
+  const t=now/1000;
+  for(const rec of Ranch.animals.values()){
+    const c=ranchPenCenter(rec.plot);
+    if(Math.hypot(P.x-c.x,P.z-c.z)>90){ rec.group.visible=false; continue; }
+    rec.group.visible=true;
+    const ph=rec.seedNum*0.618, ph2=rec.seedNum*1.37;
+    const slow=rec.kind==='sheep'?0.55:1;
+    const posAt=tt=>({
+      x:Math.max(-2.45,Math.min(1.15,
+        Math.sin(tt*0.13*slow+ph)*1.85+Math.sin(tt*0.047+ph2)*0.55)),
+      z:Math.max(-1.75,Math.min(1.75,
+        Math.sin(tt*0.101*slow+ph2)*1.35+Math.cos(tt*0.059+ph)*0.45))});
+    const pos=posAt(t), ahead=posAt(t+0.2);
+    rec.group.position.set(c.x+pos.x,0.06,c.z+pos.z);
+    const dx=ahead.x-pos.x, dz=ahead.z-pos.z;
+    if(Math.hypot(dx,dz)>0.001) rec.group.rotation.y=Math.atan2(dx,dz);
+    // 啄食/吃草：周期低头；摆尾随之加快
+    const cyc=(t*(rec.kind==='sheep'?0.22:0.45)+ph)%1;
+    const peck=cyc<0.3?Math.sin(cyc/0.3*Math.PI):0;
+    const head=rec.group.userData.head;
+    if(head) head.rotation.x=peck*(rec.kind==='sheep'?0.8:0.65);
+    const tail=rec.group.userData.tail;
+    if(tail) tail.rotation.y=Math.sin(t*(4+peck*7)+ph)*(0.15+peck*0.35);
+    const sprite=rec.group.userData.sprite;
+    if(sprite&&sprite.visible)
+      sprite.position.y=(rec.kind==='sheep'?1.55:1.2)+
+        Math.sin(t*3+ph)*0.07; // 头顶蛋/毛图标浮动
+  }
+}
+syncAllRanch();
 
 /* ============ 六期：NPC村民 + 任务系统 ============
    NPC 巡逻确定性函数与服务端一致（welcome 下发清单+serverTime 校准时钟；
@@ -12346,6 +13049,7 @@ function saveGame(){
         houseModels:Land.local.houseModels||[]},
       farmLocal:(typeof Farm!=='undefined'?Farm.local:{}),
       farmSeed:(typeof Farm!=='undefined'?Farm.seed:'cabbage'),
+      ranchLocal:(typeof Ranch!=='undefined'?Ranch.local:{}),
       quests:Quest.local,wishes:Wish.local,
       fishDex:fishDexEnsureLocal(),saved_at:Date.now()}));
     $('saveState').textContent=I18N[lang].saved+' '+new Date().toLocaleTimeString();
@@ -12446,6 +13150,8 @@ function start(skipConnect){
     if(SAVE.farmSeed&&FARM_CROPS[SAVE.farmSeed]&&typeof Farm!=='undefined')
       Farm.seed=SAVE.farmSeed;
     try{ rebuildAllFarm(); }catch(e){}
+    if(SAVE.ranchLocal&&typeof Ranch!=='undefined') Ranch.local=SAVE.ranchLocal;
+    try{ syncAllRanch(); }catch(e){}
     if(isFinite(SAVE.coins)&&SAVE.coins>=0) inventory.coins=roundCoins(SAVE.coins);
     if(SAVE.tools) for(const k of ['stone_axe','stone_pick']) // 旧存档无 tools 时保持 0
       if(Number.isInteger(SAVE.tools[k]))
@@ -12534,7 +13240,12 @@ function currentContextAction(){
     if(fishing.phase==='net_aim') return {id:'net',label:ctxLabel('ctxNet'),fn:tryInteract};
     return {id:'reel',label:ctxLabel('ctxReel'),fn:tryInteract};
   }
+  const ranchInfo=nearestRanchAction(3.5); // 圈舍<=3.5m 养殖大按钮
   const farmInfo=nearestFarmAction(3); // 田格<=3m 优先于租地/建造按钮
+  if(ranchInfo&&(!farmInfo||ranchInfo.dist<=farmInfo.dist))
+    return {id:'ranch:'+ranchInfo.plot.id+':'+ranchInfo.animals.length+':'+
+        (ranchInfo.ready?1:0)+':'+(ranchInfo.unfed?1:0)+':'+lang,
+      label:ranchActionLabel(ranchInfo),fn:()=>doRanchAction(ranchInfo)};
   if(farmInfo) return {id:'farm:'+farmInfo.plot.id+':'+farmInfo.idx+':'+
       farmInfo.action+':'+Farm.seed+':'+
       (inventory.farm[FARM_CROPS[Farm.seed].seed]|0),
@@ -12917,6 +13628,7 @@ function animate(){
   ChunkManager.tick(dt,P.x,P.z); // chunk 3×3 加载/卸载+分帧构建队列
   updateLand(dt);
   updateFarm(dt); // 种田单机生长+田格高亮
+  updateRanch(dt); // 养殖单机生长+动物游走动画
   updateNpcs(dt); // 六期 NPC 巡逻/面向玩家/追踪条
   if(typeof updateWishes==='function') updateWishes(dt); // 心愿可见性/送别粒子
   for(const b of bikes) if(!(P.riding&&B===b)){
@@ -13020,6 +13732,9 @@ function animate(){
         :tx('struggleHold',fishT('struggleHold')))
       :fishing.phase==='lure'?tx('lureHint',fishT('lureHint'))
       :fishing.phase==='net_aim'?tx('netAimHint',fishT('netAimHint')):I18N[lang].waitBite;
+    else if(nearestRanchAction(3.5)&&(!nearestFarmAction(3)||
+        nearestRanchAction(3.5).dist<=nearestFarmAction(3).dist))
+      msg=ranchHintText(nearestRanchAction(3.5)); // 圈舍提示（与田格取近者）
     else if(nearestFarmAction(3)) msg=farmHintText(nearestFarmAction(3)); // 田格提示优先
     else if(landHint(2)) msg=landHint(2); // 地块内/贴边优先 plotHint(按G)，不被砍树等盖住
     else if(typeof nearestWish==='function'&&nearestWish(3.6)&&
@@ -13074,6 +13789,8 @@ window.__maodou={resources,nodes,houses,colliders,inventory,player:P,bikes,Sound
   landPlotState,canBuildPlot,buildTarget,tryPlaceBuilding,tryDemolishBuilding,
   Farm,FARM_CROPS,FARM_ITEM_IDS,farmCellCenter,nearestFarmAction,doFarmAction,
   farmHintText,cycleFarmSeed,buyAtShop,itemName,itemOwned,
+  Ranch,RANCH_KINDS,ranchPenCenter,nearestRanchAction,doRanchAction,
+  ranchHintText,applyRanchSnapshot,syncAllRanch,openRanchPanel,
   plotDisplayName,houseModels,rotateBuildings,houseRefund,openProfileCard,
   renderAccountSecurity,applyHudExpanded,compassText,
   Quest,NPCS,QUEST_DEFS,npcPosAtClient,nearestNpc,openNpcDialog,toggleQuestPanel,

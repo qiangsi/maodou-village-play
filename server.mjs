@@ -258,13 +258,44 @@ export function farmCellCenter(plot, idx) {
 export function farmStage(progress) {
   return progress >= 1 ? 3 : progress >= 0.6 ? 2 : progress >= 0.25 ? 1 : 0;
 }
+/* ================= 养殖系统（2026-12-30，村镇共享协议） =================
+   动物 kind chicken/duck/sheep；幼崽 chick/duckling/lamb、产物
+   egg/duck_egg/wool 全部进 inventory.farm 命名空间扩展。
+   收购站卖幼崽（FARM_BUY_PRICES，只卖不回收：幼崽不进 SELL_PRICES，
+   shop_sell 报 unknown_item）、收产物（SELL_PRICES）；全部养殖物品
+   随 FARM_ITEM_IDS 进 TRADE_ITEM_IDS 可交易。
+   world.ranch[plotId]={animals:{id:{kind,progress,fedUntil,productReady,
+   nextProductAt,seed}}}，每地块上限 6 只，持久化；地块到期/退租清理。
+   成长：喂食 fedUntil=now+5 分钟，喂食期间成长×1.6、未喂×0.5；
+   成年（progress>=1）后每 productMs 产一份（productReady，未喂也产）。
+   自检加速 MAODOU_RANCH_GROW_SCALE（默认 1，生产勿改）同时缩放
+   成长时长与产物间隔（喂食时长不缩放）。 */
+export const RANCH_KINDS = {
+  chicken: { young:'chick',    product:'egg',      youngPrice:15, adultPrice:40,
+             growMs:10*60*1000, productMs:4*60*1000, productPrice:8 },
+  duck:    { young:'duckling', product:'duck_egg', youngPrice:18, adultPrice:48,
+             growMs:12*60*1000, productMs:5*60*1000, productPrice:10 },
+  sheep:   { young:'lamb',     product:'wool',     youngPrice:35, adultPrice:90,
+             growMs:20*60*1000, productMs:8*60*1000, productPrice:20 },
+};
+export const RANCH_KIND_IDS = Object.keys(RANCH_KINDS);
+export const RANCH_MAX_PER_PLOT = 6;
+export const RANCH_FEED_MS = 5*60*1000; // 喂一次饱腹 5 分钟
+export const RANCH_FEED_ITEMS = FARM_CROP_IDS.map(c => FARM_CROPS[c].product); // 作物产物可喂
+const RANCH_YOUNG_IDS = RANCH_KIND_IDS.map(k => RANCH_KINDS[k].young);
+const RANCH_PRODUCT_IDS = RANCH_KIND_IDS.map(k => RANCH_KINDS[k].product);
+// 幼崽进收购站买入表（只卖不回收）、幼崽+产物进 farm 背包命名空间
+for (const k of RANCH_KIND_IDS) FARM_BUY_PRICES[RANCH_KINDS[k].young] = RANCH_KINDS[k].youngPrice;
+FARM_ITEM_IDS.push(...RANCH_YOUNG_IDS, ...RANCH_PRODUCT_IDS);
 const COIN_START = 100;              // 新账号初始赠送豆币（老账号迁移补发一次）
 const COIN_MAX = 10000000;           // 豆币余额上限，防溢出
 const ITEM_MAX = 100000;             // 单种物资上限
 const SHOP = { x: -8, z: -6, range: 12 }; // 村里收购站（乔村出生点旁）
 const SELL_PRICES = { wood: 3, stone: 2, iron: 8, copper: 10,
   ...Object.fromEntries(FISH_SPECIES.map(f => [f.id, f.price])),
-  ...Object.fromEntries(FARM_CROP_IDS.map(c => [FARM_CROPS[c].product, FARM_CROPS[c].sellPrice])) };
+  ...Object.fromEntries(FARM_CROP_IDS.map(c => [FARM_CROPS[c].product, FARM_CROPS[c].sellPrice])),
+  // 养殖产物收购价（幼崽不在此表=收购站不回收）
+  ...Object.fromEntries(RANCH_KIND_IDS.map(k => [RANCH_KINDS[k].product, RANCH_KINDS[k].productPrice])) };
 const ITEM_IDS = Object.keys(SELL_PRICES); // 收购站只收这些（渔具不收）
 const TRADE_ITEM_IDS = [...new Set([...ITEM_IDS, ...GEAR_IDS, ...FARM_ITEM_IDS])]; // 交易行/面对面可交易（含渔具与农物品：种子/产物/肥料）
 const TRADE_RANGE = 12;              // 面对面交易距离（米）
@@ -823,7 +854,9 @@ export function createWorld() {
     uidScheme: UID_SCHEME, // uid 方案标记（持久化，见 loadData 一次性迁移）
     plots: new Map(),     // plotId -> 租约 {ownerLower,ownerName,uid,name,rentedAt,expiresAt,buildings[]}（持久化）
     farm: {},             // plotId -> {cells:{idx:{state,crop,progress,wateredUntil,fertilized,plantedAt}}}（持久化）
-    lastFarmTick: 0,      // 上次生长结算时间戳（持久化，重启补算离线时长）
+    ranch: {},            // plotId -> {animals:{id:{kind,progress,fedUntil,productReady,nextProductAt,seed}}}（持久化）
+    nextAnimalSeq: 1,     // 养殖动物 id 分配器（持久化，防重启撞 id）
+    lastFarmTick: 0,      // 上次生长结算时间戳（持久化，重启补算离线时长；养殖共用同一 tick）
     nextBuildingSeq: 1,
     nextHouseSeq: 1,      // 房屋打包模型 id 分配器（持久化）
     gmAudit: [],          // GM 操作审计（持久化，封顶 500）
@@ -884,6 +917,8 @@ export function createGameServer({ log = console.log, busSpeed = 13, busDwellMs 
   // MAODOU_FARM_TICK_MS 生长结算间隔（默认 20 秒）
   farmGrowScale = Number(process.env.MAODOU_FARM_GROW_SCALE) || 1,
   farmTickMs = Number(process.env.MAODOU_FARM_TICK_MS) || 20000,
+  // 养殖自检旋钮：MAODOU_RANCH_GROW_SCALE 缩短成长/产物间隔（默认 1，生产勿改）
+  ranchGrowScale = Number(process.env.MAODOU_RANCH_GROW_SCALE) || 1,
   tokenTtlMs = TOKEN_TTL_MS } = {}) {
   // GM 名单只来自环境变量 MAODOU_GM_USERS（逗号分隔用户名），代码不写死任何账号
   const gmUserSet = new Set(
@@ -1054,6 +1089,29 @@ export function createGameServer({ log = console.log, busSpeed = 13, busDwellMs 
         }
         if (Object.keys(cells).length) world.farm[pid] = { cells };
       }
+      // 养殖载入：旧数据无 ranch 字段默认空；只认已知地块/动物 kind，
+      // 坏数据丢弃、每地块截断到上限 6 只，不崩服
+      world.ranch = {};
+      for (const [pid, pr] of Object.entries(d.ranch || {})) {
+        if (!PLOT_BY_ID.has(pid) || !pr || typeof pr !== 'object') continue;
+        const animals = {};
+        for (const [aid, an] of Object.entries(pr.animals || {})) {
+          if (Object.keys(animals).length >= RANCH_MAX_PER_PLOT) break;
+          if (!an || typeof an !== 'object' || !RANCH_KINDS[an.kind]) continue;
+          if (typeof aid !== 'string' || !aid || aid.length > 64) continue;
+          const progress = Math.max(0, Math.min(1, Number(an.progress) || 0));
+          animals[aid] = { kind: an.kind, progress,
+            fedUntil: finite(an.fedUntil) ? an.fedUntil : 0,
+            productReady: progress >= 1 && !!an.productReady,
+            nextProductAt: finite(an.nextProductAt) ? an.nextProductAt : 0,
+            seed: Number.isInteger(an.seed) ? an.seed : 0 };
+          const an2 = parseInt(String(aid).replace(/\D/g, ''), 10);
+          if (an2 >= world.nextAnimalSeq) world.nextAnimalSeq = an2 + 1;
+        }
+        if (Object.keys(animals).length) world.ranch[pid] = { animals };
+      }
+      if (Number.isInteger(d.nextAnimalSeq) && d.nextAnimalSeq > world.nextAnimalSeq)
+        world.nextAnimalSeq = d.nextAnimalSeq;
       world.lastFarmTick = finite(d.lastFarmTick) ? d.lastFarmTick : 0;
       world.gmAudit = Array.isArray(d.gmAudit) ? d.gmAudit.slice(-500) : [];
       // 老账号迁移：补初始豆币一次、补 tools、补数字 uid（按 createdAt，无则用户名顺序）
@@ -1158,6 +1216,7 @@ export function createGameServer({ log = console.log, busSpeed = 13, busDwellMs 
         uidScheme: world.uidScheme,
         plots: Object.fromEntries(world.plots),
         farm: world.farm, lastFarmTick: world.lastFarmTick,
+        ranch: world.ranch, nextAnimalSeq: world.nextAnimalSeq,
         nextBuildingSeq: world.nextBuildingSeq,
         nextHouseSeq: world.nextHouseSeq,
         gmAudit: world.gmAudit.slice(-500) };
@@ -1180,8 +1239,10 @@ export function createGameServer({ log = console.log, busSpeed = 13, busDwellMs 
   // 雨/浇水倍率按补算时点状态估算，明示为近似；progress 封顶 1 不会溢出）
   if (world.lastFarmTick > 0 && Date.now() > world.lastFarmTick) {
     const offlineMs = Date.now() - world.lastFarmTick;
-    if (farmAdvance(offlineMs, Date.now())) saveDataNow();
-    log(`[maodou] 种田离线补算 ${Math.round(offlineMs/1000)} 秒（当前天气近似）`);
+    const farmChanged = farmAdvance(offlineMs, Date.now());
+    const ranchChanged = ranchAdvance(offlineMs, Date.now()); // 养殖共用同一 tick 补算
+    if (farmChanged || ranchChanged) saveDataNow();
+    log(`[maodou] 种田/养殖离线补算 ${Math.round(offlineMs/1000)} 秒（当前天气近似）`);
   }
   world.lastFarmTick = Date.now();
   const onlineByUsername = new Map(); // usernameLower -> player
@@ -1555,13 +1616,21 @@ export function createGameServer({ log = console.log, busSpeed = 13, busDwellMs 
       isGM: account ? isGMUsername(account.username) : false,
       // 四期经济快照（旧客户端忽略）：豆币/收购价/收购站/手续费
       economy: { coins: player.coins, prices: SELL_PRICES, shop: SHOP,
-        buyPrices: FARM_BUY_PRICES, // 种子/肥料买入价（收购站只卖不回收）
+        buyPrices: FARM_BUY_PRICES, // 种子/肥料/幼崽买入价（收购站只卖不回收）
         feeRate: MARKET_FEE_RATE, coinStart: COIN_START },
       farm: farmSnapshot(), // 种田全量田格（所有地块可见，旧客户端忽略）
       farmCrops: Object.fromEntries(FARM_CROP_IDS.map(c => [c,
         { seed:FARM_CROPS[c].seed, product:FARM_CROPS[c].product,
           seedPrice:FARM_CROPS[c].seedPrice, sellPrice:FARM_CROPS[c].sellPrice,
           growMs:FARM_CROPS[c].growMs }])),
+      ranch: ranchSnapshot(), // 养殖全量动物（所有地块可见，旧客户端忽略）
+      ranchKinds: Object.fromEntries(RANCH_KIND_IDS.map(k => [k,
+        { young:RANCH_KINDS[k].young, product:RANCH_KINDS[k].product,
+          youngPrice:RANCH_KINDS[k].youngPrice, adultPrice:RANCH_KINDS[k].adultPrice,
+          growMs:RANCH_KINDS[k].growMs, productMs:RANCH_KINDS[k].productMs,
+          productPrice:RANCH_KINDS[k].productPrice }])),
+      ranchMaxPerPlot: RANCH_MAX_PER_PLOT, ranchFeedMs: RANCH_FEED_MS,
+      ranchFeedItems: [...RANCH_FEED_ITEMS],
       workbench: WORKBENCH, recipes: RECIPES,
       land: (expirePlots(), landSnapshot(account)), // 五期地块快照+本人房屋模型包（旧客户端忽略）
       npcs: NPCS, // 六期 NPC 清单（巡逻确定性函数，客户端同公式推算）
@@ -2461,7 +2530,7 @@ export function createGameServer({ log = console.log, busSpeed = 13, busDwellMs 
     if (!a) return reject('need_account');
     if (player.busId) return reject('on_bus');
     const item = String(msg.item || '');
-    if (!(item in FARM_BUY_PRICES)) return reject('unknown_item'); // 只卖种子/肥料
+    if (!(item in FARM_BUY_PRICES)) return reject('unknown_item'); // 只卖种子/肥料/幼崽
     if (!validQty(msg.qty)) return reject('bad_qty');
     if (Math.hypot(player.x - SHOP.x, player.z - SHOP.z) > SHOP.range)
       return reject('too_far_shop');
@@ -2568,6 +2637,164 @@ export function createGameServer({ log = console.log, busSpeed = 13, busDwellMs 
       crop: cropDone, item: product, qty });
     pushInventory(player);
     return done({ crop: cropDone, yield: { item: product, qty } });
+  }
+
+  /* ---- 养殖：服务端权威成长/产出 + 离线推进（村镇共享协议） ----
+     world.ranch: plotId -> {animals:{id:{kind,progress(0..1,>=1成年),
+     fedUntil,productReady,nextProductAt,seed}}}，持久化；地块到期/释放清理。
+     推进挂 farm 同一 tick（farmTimer）与同一 lastFarmTick 离线补算：
+     成长 rate=dt/(growMs*scale)*(喂食期1.6/未喂0.5)，喂食期按
+     [now-dt,now] 与 fedUntil 交集精确切分（离线长时段不全按未喂算）；
+     成年时刻按平均倍率反推，nextProductAt=成年时刻+productMs*scale，
+     已过则直接 productReady（离线回来蛋已下好）。成年后未喂也产，
+     间隔照常。scale=MAODOU_RANCH_GROW_SCALE（默认 1；自检设小值加速）。 */
+  function ranchSnapshot(now = Date.now()) {
+    const out = {};
+    for (const [pid, pr] of Object.entries(world.ranch || {})) {
+      const animals = {};
+      for (const [aid, an] of Object.entries(pr.animals || {}))
+        animals[aid] = { kind: an.kind,
+          progress: Math.round((an.progress || 0) * 10000) / 10000,
+          adult: (an.progress || 0) >= 1,
+          productReady: !!an.productReady,
+          fed: (an.fedUntil || 0) > now,
+          seed: an.seed | 0 };
+      if (Object.keys(animals).length) out[pid] = { animals };
+    }
+    return out;
+  }
+  function broadcastRanch() {
+    broadcast({ type: 'ranch_state', ranch: ranchSnapshot(), serverTime: Date.now() });
+  }
+  function ranchAdvance(dtMs, now = Date.now()) {
+    if (!(dtMs > 0)) return false;
+    const scale = ranchGrowScale > 0 ? ranchGrowScale : 1;
+    let changed = false;
+    for (const pr of Object.values(world.ranch || {})) {
+      for (const an of Object.values(pr.animals || {})) {
+        const cfg = RANCH_KINDS[an.kind];
+        if (!cfg) continue;
+        // 饱腹刚过期也要广播一次（客户端 fed 图标熄灭）
+        if ((an.fedUntil || 0) > now - dtMs && (an.fedUntil || 0) <= now)
+          changed = true;
+        if ((an.progress || 0) < 1) {
+          const fedMs = Math.max(0, Math.min(dtMs,
+            Math.min(now, an.fedUntil || 0) - (now - dtMs)));
+          const factor = (fedMs * 1.6 + (dtMs - fedMs) * 0.5) / dtMs;
+          const before = an.progress || 0;
+          const next = before + dtMs * factor / (cfg.growMs * scale);
+          if (next >= 1) {
+            // 反推成年时刻，产物计时从成年那刻起（离线补算不丢蛋）
+            const msToAdult = (1 - before) * cfg.growMs * scale / factor;
+            an.progress = 1;
+            an.nextProductAt = (now - dtMs) + msToAdult + cfg.productMs * scale;
+            an.productReady = now >= an.nextProductAt;
+          } else an.progress = next;
+          if (an.progress !== before) changed = true;
+        } else if (!an.productReady) {
+          if (!(an.nextProductAt > 0)) {
+            an.nextProductAt = now + cfg.productMs * scale; changed = true;
+          } else if (now >= an.nextProductAt) {
+            an.productReady = true; changed = true;
+          }
+        }
+      }
+    }
+    return changed;
+  }
+  function clearRanch(plotId) {
+    if (world.ranch && world.ranch[plotId]) { delete world.ranch[plotId]; return true; }
+    return false;
+  }
+  function handleRanch(player, msg) {
+    const action = String(msg.action || '');
+    const fail = reason => player.conn.send({ type: 'ranch_result', ok: false,
+      action, plotId: msg.plotId || null,
+      animalId: typeof msg.animalId === 'string' ? msg.animalId : null, reason });
+    const a = accountOf(player);
+    if (!a) return fail('need_account'); // 访客拒绝（显眼报错，不静默）
+    if (player.busId) return fail('on_bus');
+    if (!['place','feed','collect','sell'].includes(action))
+      return fail('unknown_action');
+    expirePlots();
+    const plot = PLOT_BY_ID.get(String(msg.plotId || ''));
+    if (!plot) return fail('unknown_plot');
+    const lease = world.plots.get(plot.id);
+    if (!lease) return fail('plot_free');
+    const me = player.usernameLower;
+    const isOwner = lease.ownerLower === me;
+    // 权限：place/collect/sell 仅主人；feed 主人或主人队友（同 farm 浇水规则）
+    if (action === 'feed') {
+      if (!isOwner && !isTeammateOf(player, lease.ownerLower))
+        return fail('not_owner');
+    } else if (!isOwner) return fail('not_owner');
+    // 距离：站在地块内或距地块矩形 ≤6 米（参照 farm 距离校验）
+    if (plotRectDist(player.x, player.z, plot) > 6) return fail('too_far');
+    if (!world.ranch[plot.id]) world.ranch[plot.id] = { animals: {} };
+    const animals = world.ranch[plot.id].animals;
+    const done = (extra = {}) => {
+      if (!Object.keys(animals).length) delete world.ranch[plot.id];
+      player.conn.send({ type: 'ranch_result', ok: true, action,
+        plotId: plot.id, ...extra });
+      broadcastRanch(); saveDataNow();
+    };
+    if (action === 'place') {
+      const kind = String(msg.kind || '');
+      const cfg = RANCH_KINDS[kind];
+      if (!cfg) return fail('unknown_kind');
+      if (Object.keys(animals).length >= RANCH_MAX_PER_PLOT) return fail('full');
+      if (itemCount(player, cfg.young) < 1) return fail('no_young');
+      addItemTo(player, cfg.young, -1);
+      const seq = world.nextAnimalSeq++;
+      const animalId = 'a' + seq;
+      animals[animalId] = { kind, progress: 0, fedUntil: 0,
+        productReady: false, nextProductAt: 0,
+        // 确定性位置种子：村/镇客户端同 seed 推同站位/游走相位
+        seed: (seq * 1103515245 + 12345) & 0x7fffffff };
+      logEconomy({ kind: 'ranch_place', user: me, plot: plot.id,
+        animal: animalId, animalKind: kind });
+      pushInventory(player);
+      return done({ animalId, kind });
+    }
+    const animalId = String(msg.animalId || '');
+    const an = animals[animalId];
+    if (!an || !RANCH_KINDS[an.kind]) return fail('no_animal');
+    const cfg = RANCH_KINDS[an.kind];
+    if (action === 'feed') {
+      const feedItem = String(msg.feedItem || '');
+      if (!RANCH_FEED_ITEMS.includes(feedItem) ||
+          itemCount(player, feedItem) < 1) return fail('no_feed');
+      addItemTo(player, feedItem, -1);
+      // 延长：从 max(now, 现 fedUntil) 起 +5 分钟（连喂不浪费剩余饱腹）
+      an.fedUntil = Math.max(Date.now(), an.fedUntil || 0) + RANCH_FEED_MS;
+      pushInventory(player);
+      return done({ animalId, kind: an.kind, fedUntil: an.fedUntil });
+    }
+    if (action === 'collect') {
+      if (!an.productReady) return fail('not_ready');
+      const qty = an.kind === 'sheep' ? 1 + Math.floor(Math.random() * 2) : 1; // 羊毛 1~2
+      if (itemCount(player, cfg.product) + qty > ITEM_MAX)
+        return fail('item_overflow');
+      addItemTo(player, cfg.product, qty);
+      an.productReady = false;
+      const scale = ranchGrowScale > 0 ? ranchGrowScale : 1;
+      an.nextProductAt = Date.now() + cfg.productMs * scale;
+      logEconomy({ kind: 'ranch_collect', user: me, plot: plot.id,
+        animal: animalId, animalKind: an.kind, item: cfg.product, qty });
+      pushInventory(player);
+      return done({ animalId, kind: an.kind,
+        yield: { item: cfg.product, qty } });
+    }
+    // sell：成年整只卖给收购站（豆币入账，动物移除）
+    if ((an.progress || 0) < 1) return fail('not_adult');
+    if (player.coins + cfg.adultPrice > COIN_MAX) return fail('coin_overflow');
+    delete animals[animalId];
+    player.coins = roundCoins(player.coins + cfg.adultPrice);
+    logEconomy({ kind: 'ranch_sell', user: me, plot: plot.id,
+      animal: animalId, animalKind: an.kind, coins: cfg.adultPrice });
+    pushInventory(player);
+    return done({ animalId, kind: an.kind, coins: player.coins,
+      gain: cfg.adultPrice });
   }
 
   /* 面对面交易：请求 -> 双方报价 -> 双方确认锁定 -> 原子交换。
@@ -3011,6 +3238,7 @@ export function createGameServer({ log = console.log, busSpeed = 13, busDwellMs 
       const packed = packHouse(plot, lease, 'expired'); // 到期整栋打包，不丢建筑
       world.plots.delete(pid); changed = true; // 到期释放，不退租金
       if (clearFarm(pid)) broadcastFarm(); // 到期清田
+      if (clearRanch(pid)) broadcastRanch(); // 到期清养殖（动物不返还，界面明示）
       broadcast({ type:'plot_update', action:'expired',
         plot:publicPlot(plot), packedHouseId:packed ? packed.id : null });
       log(`[maodou] 地块 ${pid} 到期释放（原主人 ${lease.ownerLower}` +
@@ -3106,6 +3334,7 @@ export function createGameServer({ log = console.log, busSpeed = 13, busDwellMs 
       const packed = packHouse(plot, lease, 'released'); // 整栋打包进模型包
       world.plots.delete(plot.id); // 提前退租不退租金（界面明示）
       if (clearFarm(plot.id)) broadcastFarm(); // 释放清田
+      if (clearRanch(plot.id)) broadcastRanch(); // 释放清养殖（动物不返还，界面明示）
       logEconomy({ kind:'plot_release', user:me, plot:plot.id });
       return done('release',
         { packedHouseId:packed ? packed.id : null,
@@ -3934,6 +4163,7 @@ export function createGameServer({ log = console.log, busSpeed = 13, busDwellMs 
       case 'shop_sell': handleShopSell(player, msg); break;
       case 'shop_buy': handleShopBuy(player, msg); break;
       case 'farm_action': handleFarm(player, msg); break;
+      case 'ranch_action': handleRanch(player, msg); break;
       case 'trade_request': case 'trade_respond': case 'trade_offer':
       case 'trade_confirm': case 'trade_cancel': handleTrade(player, msg); break;
       case 'market_list': case 'market_create': case 'market_buy':
@@ -4070,6 +4300,7 @@ export function createGameServer({ log = console.log, busSpeed = 13, busDwellMs 
     const dt = world.lastFarmTick > 0 ? now - world.lastFarmTick : farmTickMs;
     world.lastFarmTick = now;
     if (farmAdvance(dt, now)) broadcastFarm();
+    if (ranchAdvance(dt, now)) broadcastRanch(); // 养殖共用同一种田 tick
     saveData(); // 持久化 progress + lastFarmTick（防抖写盘）
   }, Math.max(50, farmTickMs));
   if (farmTimer.unref) farmTimer.unref();
