@@ -2496,7 +2496,7 @@ const RANCH_I18N={
  ctxRanch:'🐔 养殖',ctxRanchReady:'🐔 养殖 · 有蛋/毛可收',ctxRanchHungry:'🐔 养殖 · 有动物饿着',
  hintRanch:'按 F 打开养殖面板',hintRanchReady:'按 F 打开养殖面板（有蛋/毛可收！）',
  hintRanchHungry:'按 F 打开养殖面板（有动物还没喂）',
- panelTitle:'🐔 养殖圈舍',panelNote:'喂作物（优先白菜/小麦）长得更快；成年后产蛋/产毛，也可整只出售。幼崽在收购站购买。',
+ panelTitle:'🐔 养殖圈舍',panelNote:'喂作物（优先白菜/小麦）长得更快；成年后产蛋/产毛，整只出售须到乔村收购站旁（出生点旁）。幼崽在收购站购买。',
  placeYoung:'放入幼崽',placeBtn:'放入',feedBtn:'喂食',collectBtn:'收获',sellBtn:'出售',
  adult:'成年',young:'幼崽',growing:'成长 {p}%',fedTag:'已喂',hungryTag:'未喂',
  productReadyTag:'可收获',penCount:'圈舍 {n}/{max}',sellPrice:'卖 {n} 豆币',
@@ -2508,6 +2508,7 @@ const RANCH_I18N={
  ranchFail:'养殖失败：{r}',
  rr_need_account:'注册账号后才能养殖',rr_not_owner:'这不是你的地块',
  rr_not_owner_or_teammate:'只有主人或主人队友能喂食',rr_too_far:'离圈舍太远，走近再操作',
+ rr_too_far_shop:'成年动物要到乔村收购站旁才能出售（出生点旁）',sellAdult:'出售成年动物（在收购站旁）',
  rr_plot_free:'地块还没租',rr_unknown_plot:'地块不存在',rr_unknown_kind:'不认识这种动物',
  rr_unknown_animal:'这只动物不存在',rr_pen_full:'圈舍满了（最多 {max} 只）',
  rr_not_enough_young:'没有这种幼崽，去收购站买',rr_no_feed:'没有作物可喂',
@@ -2519,7 +2520,7 @@ const RANCH_I18N={
  ctxRanch:'🐔 養殖',ctxRanchReady:'🐔 養殖 · 有蛋/毛可收',ctxRanchHungry:'🐔 養殖 · 有動物餓著',
  hintRanch:'按 F 打開養殖面板',hintRanchReady:'按 F 打開養殖面板（有蛋/毛可收！）',
  hintRanchHungry:'按 F 打開養殖面板（有動物還沒餵）',
- panelTitle:'🐔 養殖圈舍',panelNote:'餵作物（優先白菜/小麥）長得更快；成年後產蛋/產毛，也可整隻出售。幼崽在收購站購買。',
+ panelTitle:'🐔 養殖圈舍',panelNote:'餵作物（優先白菜/小麥）長得更快；成年後產蛋/產毛，整隻出售須到喬村收購站旁（出生點旁）。幼崽在收購站購買。',
  placeYoung:'放入幼崽',placeBtn:'放入',feedBtn:'餵食',collectBtn:'收穫',sellBtn:'出售',
  adult:'成年',young:'幼崽',growing:'成長 {p}%',fedTag:'已餵',hungryTag:'未餵',
  productReadyTag:'可收穫',penCount:'圈舍 {n}/{max}',sellPrice:'賣 {n} 豆幣',
@@ -2531,6 +2532,7 @@ const RANCH_I18N={
  ranchFail:'養殖失敗：{r}',
  rr_need_account:'註冊帳號後才能養殖',rr_not_owner:'這不是你的地塊',
  rr_not_owner_or_teammate:'只有主人或主人隊友能餵食',rr_too_far:'離圈舍太遠，走近再操作',
+ rr_too_far_shop:'成年動物要到喬村收購站旁才能出售（出生點旁）',sellAdult:'出售成年動物（在收購站旁）',
  rr_plot_free:'地塊還沒租',rr_unknown_plot:'地塊不存在',rr_unknown_kind:'不認識這種動物',
  rr_unknown_animal:'這隻動物不存在',rr_pen_full:'圈舍滿了（最多 {max} 隻）',
  rr_not_enough_young:'沒有這種幼崽，去收購站買',rr_no_feed:'沒有作物可餵',
@@ -2542,7 +2544,7 @@ const RANCH_I18N={
  ctxRanch:'🐔 Ranch',ctxRanchReady:'🐔 Ranch · eggs/wool ready',ctxRanchHungry:'🐔 Ranch · animals hungry',
  hintRanch:'Press F to open the ranch panel',hintRanchReady:'Press F to open the ranch panel (eggs/wool ready!)',
  hintRanchHungry:'Press F to open the ranch panel (some animals unfed)',
- panelTitle:'🐔 Ranch pen',panelNote:'Feeding crops (cabbage/wheat first) speeds growth. Adults lay eggs / grow wool and can be sold whole. Buy young animals at the stall.',
+ panelTitle:'🐔 Ranch pen',panelNote:'Feeding crops (cabbage/wheat first) speeds growth. Adults lay eggs / grow wool; selling one whole must be done at the buy-back stall in Qiaocun (near spawn). Buy young animals at the stall.',
  placeYoung:'Place a young animal',placeBtn:'Place',feedBtn:'Feed',collectBtn:'Collect',sellBtn:'Sell',
  adult:'Adult',young:'Young',growing:'Growing {p}%',fedTag:'Fed',hungryTag:'Unfed',
  productReadyTag:'Ready to collect',penCount:'Pen {n}/{max}',sellPrice:'Sells for {n} coins',
@@ -2554,6 +2556,7 @@ const RANCH_I18N={
  ranchFail:'Ranching failed: {r}',
  rr_need_account:'Register an account to ranch',rr_not_owner:'This is not your plot',
  rr_not_owner_or_teammate:'Only the owner or their teammates can feed',rr_too_far:'Too far from the pen — walk closer',
+ rr_too_far_shop:'Adult animals can only be sold at the buy-back stall in Qiaocun (near spawn)',sellAdult:'Sell adult animals (at the stall)',
  rr_plot_free:'Plot is not rented',rr_unknown_plot:'No such plot',rr_unknown_kind:'Unknown animal',
  rr_unknown_animal:'No such animal',rr_pen_full:'Pen is full (max {max})',
  rr_not_enough_young:'No such young animal — buy one at the stall',rr_no_feed:'No crops to feed',
@@ -2565,7 +2568,7 @@ const RANCH_I18N={
  ctxRanch:'🐔 飼育',ctxRanchReady:'🐔 飼育 · 卵／毛が収穫できます',ctxRanchHungry:'🐔 飼育 · お腹を空かせた動物がいます',
  hintRanch:'Fキーで畜産パネルを開く',hintRanchReady:'Fキーで畜産パネルを開く（卵／毛が収穫できます！）',
  hintRanchHungry:'Fキーで畜産パネルを開く（餌をあげていない動物がいます）',
- panelTitle:'🐔 畜舎',panelNote:'作物をあげると（白菜・小麦優先）早く育ちます。大人になると卵／毛が取れ、丸ごと売却もできます。子動物は買取所で買えます。',
+ panelTitle:'🐔 畜舎',panelNote:'作物をあげると（白菜・小麦優先）早く育ちます。成体になると卵／毛が取れ、丸ごと売却は喬村の買取所のそば（スポーン地点の近く）でのみできます。子動物は買取所で買えます。',
  placeYoung:'子動物を入れる',placeBtn:'入れる',feedBtn:'餌をあげる',collectBtn:'収穫',sellBtn:'売却',
  adult:'成体',young:'幼体',growing:'成長 {p}%',fedTag:'餌やり済み',hungryTag:'餌なし',
  productReadyTag:'収穫できます',penCount:'畜舎 {n}/{max}',sellPrice:'{n} 豆コインで売却',
@@ -2577,6 +2580,7 @@ const RANCH_I18N={
  ranchFail:'畜産に失敗：{r}',
  rr_need_account:'畜産にはアカウント登録が必要です',rr_not_owner:'あなたの土地ではありません',
  rr_not_owner_or_teammate:'餌やりは所有者かチームメイトのみ',rr_too_far:'畜舎から遠すぎます。近づいてください',
+ rr_too_far_shop:'成体の売却は喬村の買取所のそば（スポーン地点の近く）でのみできます',sellAdult:'成体を売る（買取所のそば）',
  rr_plot_free:'土地が借りられていません',rr_unknown_plot:'土地がありません',rr_unknown_kind:'知らない動物です',
  rr_unknown_animal:'その動物はいません',rr_pen_full:'畜舎がいっぱいです（最大 {max} 匹）',
  rr_not_enough_young:'その子動物がいません。買取所で買ってください',rr_no_feed:'あげられる作物がありません',
@@ -2662,7 +2666,7 @@ const COOK_I18N={
  item_jiaozi:'餃子',item_niangao:'ニエンガオ（年糕）',item_zongzi:'ちまき',item_mooncake:'月餅',item_tangyuan:'タンユエン（湯圓）'}};
 function cookT(key){ const d=COOK_I18N[lang]||COOK_I18N['zh-CN'];
   return d[key]||COOK_I18N['zh-CN'][key]||key; }
-const BUILD_VERSION='2026-12-31.1'; // 版本标识：登录页/HUD 显示，排查缓存旧版
+const BUILD_VERSION='2026-12-31.2'; // 版本标识：登录页/HUD 显示，排查缓存旧版
 const DEFAULT_SERVER='wss://1-94-255-126.sslip.io';
 // 默认联机：无 ?server= 也连默认服务器（旧版无参数=单机，互相看不见的根因）；
 // ?server= 覆盖，?solo=1 才单机
@@ -10233,6 +10237,28 @@ function renderEconomy(){
     row.appendChild(econBtn(farmT('buy10'),'alt',()=>buyAtShop(item,10)));
     shop.appendChild(row);
   }
+  // 出售成年动物（须在收购站旁，服务端同校验 too_far_shop）
+  try{
+    const myPlot=PLOTS.find(pl=>isMyPlot(pl));
+    const adults=myPlot?ranchAnimalsOf(myPlot.id).filter(a=>a.adult):[];
+    if(adults.length){
+      shop.appendChild(econEl('div','🐔 '+ranchT('sellAdult')));
+      for(const a of adults){
+        const def=RANCH_KINDS[a.kind]; if(!def) continue;
+        const row=econEl('div',def.icon+' '+ranchT('animal_'+a.kind)+' · '+
+          ranchT('sellPrice').replace('{n}',def.sellPrice));
+        row.appendChild(econBtn(ranchT('sellBtn'),'danger',()=>{
+          if(!ranchNearShop()){ toast(ranchT('rr_too_far_shop')); return; }
+          mvConfirm(ranchT('confirmSell')
+            .replace('{animal}',ranchT('animal_'+a.kind))
+            .replace('{n}',def.sellPrice),()=>
+            sendRanchAction('sell',myPlot.id,{animalId:a.id,kind:a.kind}),
+            {danger:true});
+        }));
+        shop.appendChild(row);
+      }
+    }
+  }catch(e){}
   // 玩家交易
   const tb=$('tradeBox'); tb.innerHTML='';
   if(!econAccountOk()) tb.appendChild(econEl('div',t.econNeedOnline+' · '+t.needAccountFeature));
@@ -11597,6 +11623,8 @@ function ranchAnimalsOf(plotId){
   const animals=(d&&d.animals)||{};
   return Object.keys(animals).sort().map(id=>({id,...animals[id]}));
 }
+function ranchNearShop(){ // 成年出售须在收购站旁（同服务端 SHOP.range）
+  return Math.hypot(P.x-Economy.shop.x,P.z-Economy.shop.z)<=Economy.shop.range; }
 function ranchFeedPick(){ // 背包有哪个作物用哪个，优先白菜/小麦
   for(const item of RANCH_FEED_ITEMS)
     if((inventory.farm[item]|0)>0) return item;
@@ -11704,6 +11732,7 @@ function renderRanchPanel(){
         !a.productReady,
         ()=>sendRanchAction('collect',plot.id,{animalId:a.id,kind:a.kind})));
       row.appendChild(ranchBtn(ranchT('sellBtn')+' '+def.sellPrice,'danger',!a.adult,()=>{
+        if(!ranchNearShop()){ toast(ranchT('rr_too_far_shop')); return; }
         mvConfirm(ranchT('confirmSell')
           .replace('{animal}',ranchT('animal_'+a.kind))
           .replace('{n}',def.sellPrice),()=>
@@ -11735,6 +11764,7 @@ function sendRanchAction(action,plotId,opts){
 function ranchFailToast(reason){
   const alias={need_account:'rr_need_account',not_owner:'rr_not_owner',
     not_owner_or_teammate:'rr_not_owner_or_teammate',too_far:'rr_too_far',
+    too_far_shop:'rr_too_far_shop',
     plot_free:'rr_plot_free',unknown_plot:'rr_unknown_plot',
     unknown_kind:'rr_unknown_kind',bad_kind:'rr_unknown_kind',
     unknown_animal:'rr_unknown_animal',bad_animal:'rr_unknown_animal',
@@ -11791,6 +11821,7 @@ function localRanchAction(action,plotId,opts){
       toast(ranchT('okCollect').replace('{item}',farmT('item_'+def.product))
         .replace('{n}',qty));
     }else if(action==='sell'){
+      if(!ranchNearShop()) return ranchFailToast('too_far_shop');
       if(!a.adult) return ranchFailToast('not_adult');
       delete animals[opts.animalId];
       inventory.coins=roundCoins(inventory.coins+def.sellPrice);

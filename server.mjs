@@ -19,7 +19,7 @@ import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
 const WS_GUID = '258EAFA5-E914-47DA-95CA-C5AB0DC85B11';
-const SERVER_VERSION = '2026-12-31.1'; // 与游戏 BUILD_VERSION 对齐（GM 总览展示）
+const SERVER_VERSION = '2026-12-31.2'; // 与游戏 BUILD_VERSION 对齐（GM 总览展示）
 const UID_SCHEME = 2; // uid 方案标记：2=从 0001 起（旧方案 10001 起，无标记数据启动时一次性重编号）
 const BOUND = 990;                 // 核心区坐标钳制（米）；扩图时放宽并同步资源清单坐标校验
 /* ---- 扩图分片（2026-12-24）：500m chunk + AOI 兴趣区域 ----
@@ -3030,13 +3030,20 @@ export function createGameServer({ log = console.log, busSpeed = 13, busDwellMs 
     if (!lease) return fail('plot_free');
     const me = player.usernameLower;
     const isOwner = lease.ownerLower === me;
-    // 权限：place/collect/sell 仅主人；feed 主人或主人队友（同 farm 浇水规则）
+    // 权限：place/collect/sell 仅主人；feed 主人或主人队友（同 farm 浇水规则，
+    // 陌生人帮喂报 not_owner_or_teammate，不误报 not_owner）
     if (action === 'feed') {
       if (!isOwner && !isTeammateOf(player, lease.ownerLower))
-        return fail('not_owner');
+        return fail('not_owner_or_teammate');
     } else if (!isOwner) return fail('not_owner');
-    // 距离：站在地块内或距地块矩形 ≤6 米（参照 farm 距离校验）
-    if (plotRectDist(player.x, player.z, plot) > 6) return fail('too_far');
+    // 距离：sell 是卖给收购站，须站在收购站旁（同 shop_sell 的 SHOP.range，
+    // 不要求同时在地块边——地块距收购站 56 米以上，双重要求永远卖不掉）；
+    // 其余动作站在地块内或距地块矩形 ≤6 米（参照 farm 距离校验）
+    if (action === 'sell') {
+      if (Math.hypot(player.x - SHOP.x, player.z - SHOP.z) > SHOP.range)
+        return fail('too_far_shop');
+    } else if (plotRectDist(player.x, player.z, plot) > 6)
+      return fail('too_far');
     if (!world.ranch[plot.id]) world.ranch[plot.id] = { animals: {} };
     const animals = world.ranch[plot.id].animals;
     const done = (extra = {}) => {
