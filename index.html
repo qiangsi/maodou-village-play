@@ -1191,6 +1191,82 @@
   @media (max-width:820px){
     #landRule{max-height:14dvh}
   }
+
+  /* ============================================================
+     建造 UI 家园式改造（2026-12-31.3，村版）：底部建造栏
+     分类页签（墙/地板/门窗/屋顶/装饰）+ 构件大卡横滑 +
+     虚影状态行（绿可放/红不可放+原因）+ 拖动/方向微调
+     （吸附 2 米网格）+ 旋转/层高/确认/取消/编辑拆除。
+     手机大按钮（≥48px）；矮屏横屏贴右下、避开左摇杆，
+     确认/取消常驻可见不被顶出屏幕。
+     ============================================================ */
+  #buildBar{width:min(880px,98vw);padding:10px 12px;
+    bottom:calc(10px + var(--mv-safe-b));
+    max-height:min(74dvh,660px);overflow-y:auto;overscroll-behavior:contain}
+  #buildHead{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+  #buildHead #t-buildTitle{font-size:16px;font-weight:800;margin-right:auto}
+  #buildModeSeg,#buildLevelSeg{display:flex;gap:6px}
+  #buildModeSeg button,#buildLevelSeg button{min-height:48px;padding:8px 18px;
+    border:2px solid rgba(255,248,231,.4);border-radius:999px;cursor:pointer;
+    background:rgba(255,255,255,.08);color:inherit;font-size:15px;font-weight:700}
+  #buildModeSeg button.on,#buildLevelSeg button.on{
+    background:var(--mv-grad-amber);border-color:#e8a33d;color:#2a1a05}
+  #buildLevelSeg button:disabled{opacity:.4;cursor:not-allowed}
+  #buildClose{min-width:48px;min-height:48px;font-size:16px}
+  #buildStatus{min-height:26px;margin-top:6px;font-size:14.5px;font-weight:700;
+    line-height:1.45;overflow-wrap:anywhere}
+  #buildStatus.ok{color:#9fe8a8}
+  #buildStatus.bad{color:#ff9a8a}
+  #buildCats{display:flex;gap:6px;margin-top:4px;overflow-x:auto;
+    padding-bottom:2px;scrollbar-width:none}
+  #buildCats::-webkit-scrollbar{display:none}
+  #buildCats button{flex:1 0 auto;min-height:48px;padding:8px 20px;
+    border:2px solid rgba(255,248,231,.35);border-radius:12px;cursor:pointer;
+    background:rgba(255,255,255,.07);color:inherit;font-size:15px;font-weight:700}
+  #buildCats button.on{border-color:#9ad67e;background:rgba(76,175,109,.4)}
+  #pieceGrid{display:flex;gap:8px;margin-top:8px;overflow-x:auto;
+    padding-bottom:4px;scrollbar-width:none}
+  #pieceGrid::-webkit-scrollbar{display:none}
+  #pieceGrid button{flex:1 0 108px;min-height:66px;padding:8px 6px;
+    font-size:15px;line-height:1.4;border-radius:14px}
+  #pieceGrid button .pieceCost{display:block;font-size:13px;opacity:.92}
+  #pieceGrid button.cant{opacity:.78}
+  #pieceGrid button.cant .pieceCost{color:#ff9a8a;font-weight:800;opacity:1}
+  #buildDrag{margin-top:8px;padding:10px;border:1.5px dashed rgba(154,214,126,.65);
+    border-radius:12px;text-align:center;font-size:14px;font-weight:700;
+    cursor:grab;touch-action:none;user-select:none;-webkit-user-select:none}
+  #buildDrag.dragging{cursor:grabbing;background:rgba(76,175,109,.3)}
+  #buildCtl{display:flex;gap:7px;flex-wrap:wrap;margin-top:9px;align-items:stretch}
+  #buildCtl .act{min-height:54px;min-width:54px;padding:9px 16px;font-size:15.5px;
+    font-weight:700;border-radius:12px}
+  #buildCtl #buildPlace{flex:1 1 160px;font-size:17px;font-weight:800;
+    background:var(--mv-grad-leaf);color:#fff}
+  #buildCtl #buildPlace:disabled{background:#666}
+  #buildCtl #buildDemolish{flex:1 1 160px;font-size:16px;font-weight:800}
+  #buildNudge{display:flex;gap:6px}
+  #buildNudge button{width:54px;min-height:54px;font-size:20px;cursor:pointer;
+    border:2px solid rgba(255,248,231,.4);border-radius:12px;
+    background:rgba(255,255,255,.09);color:inherit}
+  #buildHint{margin-top:8px}
+  @media (max-width:480px){
+    #pieceGrid button{flex-basis:94px}
+    #buildCats button{padding:8px 14px}
+  }
+  @media (max-height:500px){
+    #buildHint{display:none}
+    #buildBar{padding:8px 10px}
+    #buildStatus{min-height:22px;margin-top:3px;font-size:13.5px}
+    #buildCats button,#buildModeSeg button,#buildLevelSeg button{min-height:42px}
+    #pieceGrid{margin-top:5px}
+    #pieceGrid button{min-height:54px}
+    #buildDrag{margin-top:5px;padding:6px}
+    #buildCtl{margin-top:6px}
+    #buildCtl .act,#buildNudge button{min-height:48px}
+    body.touch #buildBar{left:calc(144px + var(--mv-safe-l));
+      right:calc(8px + var(--mv-safe-r));width:auto;transform:none;
+      bottom:calc(8px + var(--mv-safe-b));
+      max-height:calc(100dvh - 16px - var(--mv-safe-t) - var(--mv-safe-b))}
+  }
 </style>
 <script type="importmap">
 {"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js"}}
@@ -1494,15 +1570,35 @@
   <div><button class="act alt" id="npcNext">换一句</button></div>
   <div id="npcQuests"></div>
 </div>
-<div id="buildBar" class="panel">
-  <h3><span id="t-buildTitle">🔨 建造</span>
-    <button class="act danger" id="buildClose" style="float:right">✕</button></h3>
+<div id="buildBar" class="panel" role="dialog" aria-label="build">
+  <div id="buildHead"><span id="t-buildTitle">🔨 建造</span>
+    <div id="buildModeSeg">
+      <button id="buildModeBuild" class="on">🔨 建造</button>
+      <button id="buildModeEdit">✏️ 编辑</button>
+    </div>
+    <button class="act danger" id="buildClose" aria-label="close">✕</button>
+  </div>
+  <div id="buildStatus" role="status"></div>
+  <div id="buildCats"></div>
   <div id="pieceGrid"></div>
+  <div id="buildDrag">✋</div>
   <div id="buildCtl">
+    <button class="act alt" id="buildRotateL" aria-label="rotate left">↺</button>
     <button class="act alt" id="buildRotate">↻ 旋转 (R)</button>
-    <button class="act alt" id="buildLevel">层：1</button>
-    <button class="act" id="buildPlace">放置 (V)</button>
-    <button class="act danger" id="buildDemolish">拆除 (X)</button>
+    <div id="buildLevelSeg">
+      <button id="buildLevel1">1层</button>
+      <button id="buildLevel2">2层</button>
+    </div>
+    <div id="buildNudge">
+      <button data-nudge="left" aria-label="nudge left">◀</button>
+      <button data-nudge="up" aria-label="nudge forward">▲</button>
+      <button data-nudge="down" aria-label="nudge back">▼</button>
+      <button data-nudge="right" aria-label="nudge right">▶</button>
+    </div>
+    <button class="act alt" id="buildFollow">◎ 跟随朝向</button>
+    <button class="act danger" id="buildCancel">✕ 取消</button>
+    <button class="act" id="buildPlace">✓ 确认放置 (V)</button>
+    <button class="act danger" id="buildDemolish" style="display:none">拆除 (X)</button>
   </div>
   <div id="buildHint"></div>
 </div>
@@ -1580,7 +1676,7 @@ const I18N = {
     gm:'GM后台',gmOnline:'在线玩家',gmReports:'举报列表',gmTarget:'目标（用户名）',gmKick:'踢下线',gmBan:'封禁',gmUnban:'解封',gmBanMinutes:'分钟',gmGrantCoins:'发豆币',gmGrantItem:'发物资',gmRefresh:'刷新',gmNoReports:'暂无举报',gmNoOnline:'暂无在线玩家',gmPickTarget:'先点选一位在线玩家或填用户名',gmDone:'GM操作完成',gmFail:'GM操作失败：{r}',announceTitle:'📣 公告',announcePh:'公告内容…',gmSendAnnounce:'发送公告',
     kickedTitle:'你已被管理员请离村子',kickedBack:'回登录页',kickedSolo:'单机继续逛',
     workbench:'工作台',craftHint:'按 F 打开工作台合成工具',craftOpen:'🛠 工作台',craftBtn:'合成',craftNeed:'材料不足',craftDone:'合成成功：{tool}（耐久100）',craftFail:'合成失败：{r}',craftRecipe:'{wood} 木材 + {stone} 石头',tool_stone_axe:'石斧',tool_stone_pick:'石镐',durability:'耐久 {n}/100',toolNone:'未持有',toolBroke:'{tool} 耐久耗尽，已损坏',toolsHud:'工具',craftFar:'走近乔村工作台才能合成',craftDescAxe:'砍树伤害翻倍（2斧倒树）',craftDescPick:'挖矿伤害翻倍（敲击减半）',
-    land:'租地盖房',landTitle:'🏡 宅基地（16×16米）',plotN:'{n}号地',plotFree:'空地可租',plotMine:'我的地',plotOwner:'主人 {name}',plotExpires:'到期 {date}',plotLeft:'剩 {d} 天 {h} 小时',plotRent:'租地 {n} 豆币/{d}天',plotRenew:'续租 +{d}天（{n} 豆币）',plotRelease:'退租',plotRule:'规则：{n} 豆币租 {d} 天 · 一人限租 1 块 · 续租每次 +{d} 天 · 到期/退租时房子打包收进房屋模型包、可在新地块一键摆出或拆解回收一半材料 · 提前退租不退租金 · 队友可帮忙建造 · 拆除返还一半材料给主人。租的是游戏内地块，与现实土地无关。',plotDist:'距你 {d} 米',plotNearHint:'走到地块边才能租/续/退/建造',plotBuildings:'建筑 {n} 件',build:'建造',buildTitle:'🔨 建造（2米网格）',buildOpen:'打开建造',rotate:'↻ 旋转 (R)',level:'层',buildPlaceLabel:'放置 (V)',demolish:'拆除 (X)',buildHint:'走到自己的地里，面朝要放的格子（半透明预览），点放置。墙/门/窗/栅栏贴格子边，R 旋转方向；二层墙和屋顶切到 2 层。拆除拆离你最近的建筑，返还一半材料给主人。',piece_foundation:'地基',piece_floor:'地板',piece_wall:'墙',piece_door_wall:'门墙',piece_window_wall:'窗墙',piece_fence:'栅栏',piece_roof:'屋顶',piece_campfire:'篝火',piece_chest:'储物箱',piece_table:'桌子',landNeedAccount:'租地盖房需注册账号（访客只能看）',landOkRent:'租地成功！打开建造盖房子吧',landOkRenew:'续租成功',landOkRelease:'已退租，房子已打包收进房屋模型包',landExpired:'你的地块到期了，房子已打包收进房屋模型包',buildOk:'建好了',demolishOk:'已拆除，返还一半材料给主人',landFail:'操作失败：{r}',plotHint:'🏡 {n}号地 · {state} · 按 G 打开宅基地',gmPlots:'地块',gmClearPlot:'清建筑',gmPlotFree:'空地',lr_need_account:'需注册账号',lr_not_enough_coins:'豆币不足',lr_already_have_plot:'一人限租一块，先退掉现在的',lr_plot_taken:'这块地已被租走',lr_not_owner:'不是你的地（队友才能帮忙建造）',lr_too_far:'离地块太远，走近点',lr_not_enough_materials:'木头/石头不足',lr_cell_occupied:'这个格子已有同类建筑，调整位置/朝向再试',lr_too_many_buildings:'建筑数量已达上限',lr_plot_free:'这块地还没人租',lr_renew_too_far_ahead:'续租已到上限（最多提前28天）',lr_unknown_piece:'未知建造件',lr_bad_grid:'格子不在地块内，调整位置/朝向再试',lr_bad_name:'地块名不合法（1-16字）',lr_same_name:'与现在的地块名相同',lr_name_taken:'这个地块名已被占用，换一个试试',lr_house_not_found:'房屋模型不存在或已用掉',lr_occupied:'地块上已有建筑，先清空再摆出房屋',lr_out_of_plot:'超出地块范围，调整位置/朝向再试',lr_bad_orientation:'朝向不合法，调整位置/朝向再试',
+    land:'租地盖房',landTitle:'🏡 宅基地（16×16米）',plotN:'{n}号地',plotFree:'空地可租',plotMine:'我的地',plotOwner:'主人 {name}',plotExpires:'到期 {date}',plotLeft:'剩 {d} 天 {h} 小时',plotRent:'租地 {n} 豆币/{d}天',plotRenew:'续租 +{d}天（{n} 豆币）',plotRelease:'退租',plotRule:'规则：{n} 豆币租 {d} 天 · 一人限租 1 块 · 续租每次 +{d} 天 · 到期/退租时房子打包收进房屋模型包、可在新地块一键摆出或拆解回收一半材料 · 提前退租不退租金 · 队友可帮忙建造 · 拆除返还一半材料给主人。租的是游戏内地块，与现实土地无关。',plotDist:'距你 {d} 米',plotNearHint:'走到地块边才能租/续/退/建造',plotBuildings:'建筑 {n} 件',build:'建造',buildTitle:'🔨 建造（2米网格）',buildOpen:'打开建造',rotate:'↻ 旋转 (R)',level:'层',buildPlaceLabel:'放置 (V)',demolish:'拆除 (X)',buildHint:'底部选分类→选构件，半透明虚影绿可放、红不可放（原因见状态行）；拖动虚影或方向按钮微调、自动吸附2米网格，R旋转、T切层，V确认放置、Esc取消预览。墙/门/窗/栅栏贴格子边；二层墙和屋顶切到2层。编辑模式选格拆除，返还一半材料。',piece_foundation:'地基',piece_floor:'地板',piece_wall:'墙',piece_door_wall:'门墙',piece_window_wall:'窗墙',piece_fence:'栅栏',piece_roof:'屋顶',piece_campfire:'篝火',piece_chest:'储物箱',piece_table:'桌子',landNeedAccount:'租地盖房需注册账号（访客只能看）',landOkRent:'租地成功！打开建造盖房子吧',landOkRenew:'续租成功',landOkRelease:'已退租，房子已打包收进房屋模型包',landExpired:'你的地块到期了，房子已打包收进房屋模型包',buildOk:'建好了',demolishOk:'已拆除，返还一半材料给主人',landFail:'操作失败：{r}',plotHint:'🏡 {n}号地 · {state} · 按 G 打开宅基地',gmPlots:'地块',gmClearPlot:'清建筑',gmPlotFree:'空地',lr_need_account:'需注册账号',lr_not_enough_coins:'豆币不足',lr_already_have_plot:'一人限租一块，先退掉现在的',lr_plot_taken:'这块地已被租走',lr_not_owner:'不是你的地（队友才能帮忙建造）',lr_too_far:'离地块太远，走近点',lr_not_enough_materials:'木头/石头不足',lr_cell_occupied:'这个格子已有同类建筑，调整位置/朝向再试',lr_too_many_buildings:'建筑数量已达上限',lr_plot_free:'这块地还没人租',lr_renew_too_far_ahead:'续租已到上限（最多提前28天）',lr_unknown_piece:'未知建造件',lr_bad_grid:'格子不在地块内，调整位置/朝向再试',lr_bad_name:'地块名不合法（1-16字）',lr_same_name:'与现在的地块名相同',lr_name_taken:'这个地块名已被占用，换一个试试',lr_house_not_found:'房屋模型不存在或已用掉',lr_occupied:'地块上已有建筑，先清空再摆出房屋',lr_out_of_plot:'超出地块范围，调整位置/朝向再试',lr_bad_orientation:'朝向不合法，调整位置/朝向再试',
     settings:'设置',sensTitle:'灵敏度',sensMouse:'鼠标视角',sensTouch:'触屏滑动',sensZoom:'缩放（滚轮/捏合）',
     keybindTitle:'自定义按键',keybindHint:'点按键按钮后按任意键绑定；列表顺序即优先级（↑↓调整），同键可重复绑定，按下时优先级高（序号小）的动作先触发；方向键始终可移动；Esc 取消绑定。',
     keybindTouch:'触屏设备用摇杆和按钮操作，自定义按键不适用。',pressKey:'请按键…',keyConflict:'按键「{key}」已绑定「{act}」，已交换',
@@ -1615,7 +1711,7 @@ const I18N = {
     gm:'GM後台',gmOnline:'在線玩家',gmReports:'檢舉列表',gmTarget:'目標（使用者名稱）',gmKick:'踢下線',gmBan:'封禁',gmUnban:'解封',gmBanMinutes:'分鐘',gmGrantCoins:'發豆幣',gmGrantItem:'發物資',gmRefresh:'重新整理',gmNoReports:'暫無檢舉',gmNoOnline:'暫無在線玩家',gmPickTarget:'先點選一位在線玩家或填使用者名稱',gmDone:'GM操作完成',gmFail:'GM操作失敗：{r}',announceTitle:'📣 公告',announcePh:'公告內容…',gmSendAnnounce:'發送公告',
     kickedTitle:'你已被管理員請離村子',kickedBack:'回登入頁',kickedSolo:'單機繼續逛',
     workbench:'工作台',craftHint:'按 F 打開工作台合成工具',craftOpen:'🛠 工作台',craftBtn:'合成',craftNeed:'材料不足',craftDone:'合成成功：{tool}（耐久100）',craftFail:'合成失敗：{r}',craftRecipe:'{wood} 木材 + {stone} 石頭',tool_stone_axe:'石斧',tool_stone_pick:'石鎬',durability:'耐久 {n}/100',toolNone:'未持有',toolBroke:'{tool} 耐久耗盡，已損壞',toolsHud:'工具',craftFar:'走近喬村工作台才能合成',craftDescAxe:'砍樹傷害翻倍（2斧倒樹）',craftDescPick:'挖礦傷害翻倍（敲擊減半）',
-    land:'租地蓋房',landTitle:'🏡 宅基地（16×16米）',plotN:'{n}號地',plotFree:'空地可租',plotMine:'我的地',plotOwner:'主人 {name}',plotExpires:'到期 {date}',plotLeft:'剩 {d} 天 {h} 小時',plotRent:'租地 {n} 豆幣/{d}天',plotRenew:'續租 +{d}天（{n} 豆幣）',plotRelease:'退租',plotRule:'規則：{n} 豆幣租 {d} 天 · 一人限租 1 塊 · 續租每次 +{d} 天 · 到期/退租時房子打包收進房屋模型包、可在新地塊一鍵擺出或拆解回收一半材料 · 提前退租不退租金 · 隊友可幫忙建造 · 拆除返還一半材料給主人。租的是遊戲內地塊，與現實土地無關。',plotDist:'距你 {d} 米',plotNearHint:'走到地塊邊才能租/續/退/建造',plotBuildings:'建築 {n} 件',build:'建造',buildTitle:'🔨 建造（2米網格）',buildOpen:'開啟建造',rotate:'↻ 旋轉 (R)',level:'層',buildPlaceLabel:'放置 (V)',demolish:'拆除 (X)',buildHint:'走到自己的地裡，面朝要放的格子（半透明預覽），點放置。牆/門/窗/柵欄貼格子邊，R 旋轉方向；二層牆和屋頂切到 2 層。拆除拆離你最近的建築，返還一半材料給主人。',piece_foundation:'地基',piece_floor:'地板',piece_wall:'牆',piece_door_wall:'門牆',piece_window_wall:'窗牆',piece_fence:'柵欄',piece_roof:'屋頂',piece_campfire:'篝火',piece_chest:'儲物箱',piece_table:'桌子',landNeedAccount:'租地蓋房需註冊帳號（訪客只能看）',landOkRent:'租地成功！開啟建造蓋房子吧',landOkRenew:'續租成功',landOkRelease:'已退租，房子已打包收進房屋模型包',landExpired:'你的地塊到期了，房子已打包收進房屋模型包',buildOk:'建好了',demolishOk:'已拆除，返還一半材料給主人',landFail:'操作失敗：{r}',plotHint:'🏡 {n}號地 · {state} · 按 G 開啟宅基地',gmPlots:'地塊',gmClearPlot:'清建築',gmPlotFree:'空地',lr_need_account:'需註冊帳號',lr_not_enough_coins:'豆幣不足',lr_already_have_plot:'一人限租一塊，先退掉現在的',lr_plot_taken:'這塊地已被租走',lr_not_owner:'不是你的地（隊友才能幫忙建造）',lr_too_far:'離地塊太遠，走近點',lr_not_enough_materials:'木頭/石頭不足',lr_cell_occupied:'這個格子已有同類建築，調整位置/朝向再試',lr_too_many_buildings:'建築數量已達上限',lr_plot_free:'這塊地還沒人租',lr_renew_too_far_ahead:'續租已到上限（最多提前28天）',lr_unknown_piece:'未知建造件',lr_bad_grid:'格子不在地塊內，調整位置/朝向再試',lr_bad_name:'地塊名不合法（1-16字）',lr_same_name:'與現在的地塊名相同',lr_name_taken:'這個地塊名已被佔用，換一個試試',lr_house_not_found:'房屋模型不存在或已用掉',lr_occupied:'地塊上已有建築，先清空再擺出房屋',lr_out_of_plot:'超出地塊範圍，調整位置/朝向再試',lr_bad_orientation:'朝向不合法，調整位置/朝向再試',
+    land:'租地蓋房',landTitle:'🏡 宅基地（16×16米）',plotN:'{n}號地',plotFree:'空地可租',plotMine:'我的地',plotOwner:'主人 {name}',plotExpires:'到期 {date}',plotLeft:'剩 {d} 天 {h} 小時',plotRent:'租地 {n} 豆幣/{d}天',plotRenew:'續租 +{d}天（{n} 豆幣）',plotRelease:'退租',plotRule:'規則：{n} 豆幣租 {d} 天 · 一人限租 1 塊 · 續租每次 +{d} 天 · 到期/退租時房子打包收進房屋模型包、可在新地塊一鍵擺出或拆解回收一半材料 · 提前退租不退租金 · 隊友可幫忙建造 · 拆除返還一半材料給主人。租的是遊戲內地塊，與現實土地無關。',plotDist:'距你 {d} 米',plotNearHint:'走到地塊邊才能租/續/退/建造',plotBuildings:'建築 {n} 件',build:'建造',buildTitle:'🔨 建造（2米網格）',buildOpen:'開啟建造',rotate:'↻ 旋轉 (R)',level:'層',buildPlaceLabel:'放置 (V)',demolish:'拆除 (X)',buildHint:'底部選分類→選構件，半透明虛影綠可放、紅不可放（原因見狀態行）；拖動虛影或方向按鈕微調、自動吸附2米網格，R旋轉、T切層，V確認放置、Esc取消預覽。牆/門/窗/柵欄貼格子邊；二層牆和屋頂切到2層。編輯模式選格拆除，返還一半材料。',piece_foundation:'地基',piece_floor:'地板',piece_wall:'牆',piece_door_wall:'門牆',piece_window_wall:'窗牆',piece_fence:'柵欄',piece_roof:'屋頂',piece_campfire:'篝火',piece_chest:'儲物箱',piece_table:'桌子',landNeedAccount:'租地蓋房需註冊帳號（訪客只能看）',landOkRent:'租地成功！開啟建造蓋房子吧',landOkRenew:'續租成功',landOkRelease:'已退租，房子已打包收進房屋模型包',landExpired:'你的地塊到期了，房子已打包收進房屋模型包',buildOk:'建好了',demolishOk:'已拆除，返還一半材料給主人',landFail:'操作失敗：{r}',plotHint:'🏡 {n}號地 · {state} · 按 G 開啟宅基地',gmPlots:'地塊',gmClearPlot:'清建築',gmPlotFree:'空地',lr_need_account:'需註冊帳號',lr_not_enough_coins:'豆幣不足',lr_already_have_plot:'一人限租一塊，先退掉現在的',lr_plot_taken:'這塊地已被租走',lr_not_owner:'不是你的地（隊友才能幫忙建造）',lr_too_far:'離地塊太遠，走近點',lr_not_enough_materials:'木頭/石頭不足',lr_cell_occupied:'這個格子已有同類建築，調整位置/朝向再試',lr_too_many_buildings:'建築數量已達上限',lr_plot_free:'這塊地還沒人租',lr_renew_too_far_ahead:'續租已到上限（最多提前28天）',lr_unknown_piece:'未知建造件',lr_bad_grid:'格子不在地塊內，調整位置/朝向再試',lr_bad_name:'地塊名不合法（1-16字）',lr_same_name:'與現在的地塊名相同',lr_name_taken:'這個地塊名已被佔用，換一個試試',lr_house_not_found:'房屋模型不存在或已用掉',lr_occupied:'地塊上已有建築，先清空再擺出房屋',lr_out_of_plot:'超出地塊範圍，調整位置/朝向再試',lr_bad_orientation:'朝向不合法，調整位置/朝向再試',
     settings:'設定',sensTitle:'靈敏度',sensMouse:'滑鼠視角',sensTouch:'觸控滑動',sensZoom:'縮放（滾輪/捏合）',
     keybindTitle:'自訂按鍵',keybindHint:'點按鍵按鈕後按任意鍵綁定；列表順序即優先級（↑↓調整），同鍵可重複綁定，按下時優先級高（序號小）的動作先觸發；方向鍵始終可移動；Esc 取消綁定。',
     keybindTouch:'觸控裝置用搖桿和按鈕操作，自訂按鍵不適用。',pressKey:'請按鍵…',keyConflict:'按鍵「{key}」已綁定「{act}」，已交換',
@@ -1651,7 +1747,7 @@ const I18N = {
     gm:'GM panel',gmOnline:'Online players',gmReports:'Reports',gmTarget:'Target (username)',gmKick:'Kick',gmBan:'Ban',gmUnban:'Unban',gmBanMinutes:'minutes',gmGrantCoins:'Grant coins',gmGrantItem:'Grant item',gmRefresh:'Refresh',gmNoReports:'No reports',gmNoOnline:'No players online',gmPickTarget:'Pick an online player or enter a username',gmDone:'GM action done',gmFail:'GM action failed: {r}',announceTitle:'📣 Announcement',announcePh:'Announcement…',gmSendAnnounce:'Broadcast',
     kickedTitle:'An admin has removed you from the village',kickedBack:'Back to login',kickedSolo:'Keep exploring solo',
     workbench:'Workbench',craftHint:'Press F to craft tools at the workbench',craftOpen:'🛠 Workbench',craftBtn:'Craft',craftNeed:'Not enough materials',craftDone:'Crafted: {tool} (durability 100)',craftFail:'Crafting failed: {r}',craftRecipe:'{wood} wood + {stone} stone',tool_stone_axe:'Stone axe',tool_stone_pick:'Stone pick',durability:'Durability {n}/100',toolNone:'Not owned',toolBroke:'{tool} broke (durability used up)',toolsHud:'Tools',craftFar:'Go to the Qiaocun workbench to craft',craftDescAxe:'Double chopping damage (2 hits per tree)',craftDescPick:'Double mining damage (half the hits)',
-    land:'Land & Build',landTitle:'🏡 Homestead plots (16×16 m)',plotN:'Plot {n}',plotFree:'Vacant',plotMine:'My plot',plotOwner:'Owner {name}',plotExpires:'Expires {date}',plotLeft:'{d}d {h}h left',plotRent:'Rent {n} coins/{d}d',plotRenew:'Renew +{d}d ({n} coins)',plotRelease:'Release',plotRule:'Rules: {n} coins for {d} days · one plot per person · renew adds {d} days · on expiry/release your house is packed into the house model pack to place on a new plot or dismantle for half the materials · early release refunds nothing · teammates may help build · demolishing refunds half the materials to the owner. In-game land only, unrelated to real land.',plotDist:'{d} m away',plotNearHint:'Walk to the plot to rent/renew/release/build',plotBuildings:'{n} buildings',build:'Build',buildTitle:'🔨 Build (2 m grid)',buildOpen:'Open build menu',rotate:'↻ Rotate (R)',level:'Floor',buildPlaceLabel:'Place (V)',demolish:'Demolish (X)',buildHint:'Stand on your plot, face the target cell (ghost preview) and place. Walls/doors/windows/fences sit on the cell edge; R rotates. Switch to floor 2 for upper walls and roofs. Demolish removes the nearest building and refunds half its materials to the owner.',piece_foundation:'Foundation',piece_floor:'Floor',piece_wall:'Wall',piece_door_wall:'Door wall',piece_window_wall:'Window wall',piece_fence:'Fence',piece_roof:'Roof',piece_campfire:'Campfire',piece_chest:'Chest',piece_table:'Table',landNeedAccount:'Renting/building needs an account (guests can only look)',landOkRent:'Plot rented! Open the build menu',landOkRenew:'Renewed',landOkRelease:'Released — house packed into the house model pack',landExpired:'Your plot expired; house packed into the house model pack',buildOk:'Built',demolishOk:'Demolished; half the materials refunded to the owner',landFail:'Failed: {r}',plotHint:'🏡 Plot {n} · {state} · press G for plots',gmPlots:'Plots',gmClearPlot:'Clear buildings',gmPlotFree:'vacant',lr_need_account:'account required',lr_not_enough_coins:'not enough coins',lr_already_have_plot:'one plot per person; release yours first',lr_plot_taken:'already rented',lr_not_owner:'not your plot (teammates may help)',lr_too_far:'too far from the plot',lr_not_enough_materials:'not enough wood/stone',lr_cell_occupied:'cell already has that kind of piece — adjust position/orientation',lr_too_many_buildings:'building limit reached',lr_plot_free:'plot is vacant',lr_renew_too_far_ahead:'renewal cap reached (28 days ahead max)',lr_unknown_piece:'unknown piece',lr_bad_grid:'cell outside the plot — adjust position/orientation',lr_bad_name:'invalid plot name (1-16 chars)',lr_same_name:'that is already the plot name',lr_name_taken:'that plot name is taken',lr_house_not_found:'house model not found or already used',lr_occupied:'plot already has buildings — clear it before placing a house',lr_out_of_plot:'outside the plot — adjust position/orientation',lr_bad_orientation:'invalid orientation — adjust position/orientation',
+    land:'Land & Build',landTitle:'🏡 Homestead plots (16×16 m)',plotN:'Plot {n}',plotFree:'Vacant',plotMine:'My plot',plotOwner:'Owner {name}',plotExpires:'Expires {date}',plotLeft:'{d}d {h}h left',plotRent:'Rent {n} coins/{d}d',plotRenew:'Renew +{d}d ({n} coins)',plotRelease:'Release',plotRule:'Rules: {n} coins for {d} days · one plot per person · renew adds {d} days · on expiry/release your house is packed into the house model pack to place on a new plot or dismantle for half the materials · early release refunds nothing · teammates may help build · demolishing refunds half the materials to the owner. In-game land only, unrelated to real land.',plotDist:'{d} m away',plotNearHint:'Walk to the plot to rent/renew/release/build',plotBuildings:'{n} buildings',build:'Build',buildTitle:'🔨 Build (2 m grid)',buildOpen:'Open build menu',rotate:'↻ Rotate (R)',level:'Floor',buildPlaceLabel:'Place (V)',demolish:'Demolish (X)',buildHint:'Pick a category, then a piece. Green ghost = can place, red = cannot (reason in the status line). Drag the ghost or nudge with the arrows — it snaps to the 2 m grid. R rotates, T switches floor, V confirms, Esc cancels the preview. Walls/doors/windows/fences sit on the cell edge; use floor 2 for upper walls and roofs. Edit mode demolishes by cell and refunds half the materials.',piece_foundation:'Foundation',piece_floor:'Floor',piece_wall:'Wall',piece_door_wall:'Door wall',piece_window_wall:'Window wall',piece_fence:'Fence',piece_roof:'Roof',piece_campfire:'Campfire',piece_chest:'Chest',piece_table:'Table',landNeedAccount:'Renting/building needs an account (guests can only look)',landOkRent:'Plot rented! Open the build menu',landOkRenew:'Renewed',landOkRelease:'Released — house packed into the house model pack',landExpired:'Your plot expired; house packed into the house model pack',buildOk:'Built',demolishOk:'Demolished; half the materials refunded to the owner',landFail:'Failed: {r}',plotHint:'🏡 Plot {n} · {state} · press G for plots',gmPlots:'Plots',gmClearPlot:'Clear buildings',gmPlotFree:'vacant',lr_need_account:'account required',lr_not_enough_coins:'not enough coins',lr_already_have_plot:'one plot per person; release yours first',lr_plot_taken:'already rented',lr_not_owner:'not your plot (teammates may help)',lr_too_far:'too far from the plot',lr_not_enough_materials:'not enough wood/stone',lr_cell_occupied:'cell already has that kind of piece — adjust position/orientation',lr_too_many_buildings:'building limit reached',lr_plot_free:'plot is vacant',lr_renew_too_far_ahead:'renewal cap reached (28 days ahead max)',lr_unknown_piece:'unknown piece',lr_bad_grid:'cell outside the plot — adjust position/orientation',lr_bad_name:'invalid plot name (1-16 chars)',lr_same_name:'that is already the plot name',lr_name_taken:'that plot name is taken',lr_house_not_found:'house model not found or already used',lr_occupied:'plot already has buildings — clear it before placing a house',lr_out_of_plot:'outside the plot — adjust position/orientation',lr_bad_orientation:'invalid orientation — adjust position/orientation',
     settings:'Settings',sensTitle:'Sensitivity',sensMouse:'Mouse look',sensTouch:'Touch swipe',sensZoom:'Zoom (wheel/pinch)',
     keybindTitle:'Custom keys',keybindHint:'Click a key button, then press any key to bind. List order is priority (use ↑↓); the same key may be bound to several actions — the highest priority (smallest number) fires first. Arrow keys always move. Esc cancels.',
     keybindTouch:'Touch devices use the joystick and buttons; custom keys do not apply.',pressKey:'Press a key…',
@@ -1687,7 +1783,7 @@ const I18N = {
     gm:'GMパネル',gmOnline:'オンラインプレイヤー',gmReports:'通報一覧',gmTarget:'対象（ユーザー名）',gmKick:'キック',gmBan:'BAN',gmUnban:'BAN解除',gmBanMinutes:'分',gmGrantCoins:'豆コイン付与',gmGrantItem:'アイテム付与',gmRefresh:'更新',gmNoReports:'通報はありません',gmNoOnline:'オンラインの人はいません',gmPickTarget:'オンラインの人を選ぶかユーザー名を入力',gmDone:'GM操作完了',gmFail:'GM操作失敗：{r}',announceTitle:'📣 お知らせ',announcePh:'お知らせ内容…',gmSendAnnounce:'放送する',
     kickedTitle:'管理者により村から退出させられました',kickedBack:'ログイン画面に戻る',kickedSolo:'ソロで続ける',
     workbench:'作業台',craftHint:'Fキーで作業台を開いて道具を作る',craftOpen:'🛠 作業台',craftBtn:'作る',craftNeed:'材料不足',craftDone:'作成成功：{tool}（耐久100）',craftFail:'作成失敗：{r}',craftRecipe:'木材{wood} + 石{stone}',tool_stone_axe:'石の斧',tool_stone_pick:'石のツルハシ',durability:'耐久 {n}/100',toolNone:'未所持',toolBroke:'{tool} が壊れました（耐久切れ）',toolsHud:'道具',craftFar:'喬村の作業台に近づいてください',craftDescAxe:'伐採ダメージ2倍（2回で倒木）',craftDescPick:'採掘ダメージ2倍（回数半分）',
-    land:'土地レンタルと建築',landTitle:'🏡 宅地（16×16m）',plotN:'{n}番地',plotFree:'借りられる空き地',plotMine:'自分の土地',plotOwner:'所有者 {name}',plotExpires:'有効期限：{date}',plotLeft:'残り{d}日{h}時間',plotRent:'土地を借りる {n}豆コイン/{d}日',plotRenew:'更新 +{d}日（{n}豆コイン）',plotRelease:'解約',plotRule:'ルール：{n}豆コインで{d}日間 · 一人1区画まで · 更新1回につき+{d}日 · 期限切れ／解約時は家が家モデルパックに収納され、新しい区画にワンクリックで設置したり、解体して材料の半分を回収したりできます · 途中解約でも返金なし · チームメイトも建築をお手伝いできます · 解体すると材料の半分が所有者に返ります。借りるのはゲーム内の区画で、現実の土地とは関係ありません。',plotDist:'ここから{d}m',plotNearHint:'区画のそばに立たないと、土地を借りたり更新・解約したり、建築したりできません。',plotBuildings:'建築物{n}件',build:'建築',buildTitle:'🔨 建築（2mグリッド）',buildOpen:'建築メニューを開く',rotate:'↻ 回転 (R)',level:'階',buildPlaceLabel:'設置 (V)',demolish:'解体 (X)',buildHint:'自分の土地に入り、置きたいマスに向かって（半透明のプレビューを確認して）「配置」を押してください。壁・ドア・窓・柵はマスの辺に沿って置かれ、Rキーで向きを回転できます。2階の壁と屋根は2階に切り替えてから置いてください。「解体」では一番近い建築物が解体され、材料の半分が所有者に返却されます。',piece_foundation:'基礎',piece_floor:'床',piece_wall:'壁',piece_door_wall:'ドア付きの壁',piece_window_wall:'窓付きの壁',piece_fence:'柵',piece_roof:'屋根',piece_campfire:'焚き火',piece_chest:'収納箱',piece_table:'テーブル',landNeedAccount:'土地を借りて家を建てるにはアカウント登録が必要です（ゲストは見るだけです）',landOkRent:'土地を借りられました！建築メニューを開いて家を建てましょう。',landOkRenew:'土地の更新が完了しました',landOkRelease:'解約しました。家は家モデルパックに収納されました。',landExpired:'あなたの区画の期限が切れました。家は家モデルパックに収納されました。',buildOk:'配置しました',demolishOk:'解体しました。材料の半分が所有者に返却されました。',landFail:'操作に失敗しました：{r}',plotHint:'🏡 {n}番地 · {state} · Gキーで宅地を開く',gmPlots:'区画',gmClearPlot:'建築物を全て撤去',gmPlotFree:'空き地',lr_need_account:'アカウント登録が必要',lr_not_enough_coins:'豆コイン不足',lr_already_have_plot:'借りられるのは1人1区画までです。先に今の土地を解約してください。',lr_plot_taken:'この土地はすでに借りられています。',lr_not_owner:'あなたの土地ではありません。建築を手伝えるのは所有者のチームメイトだけです。',lr_too_far:'区画から離れすぎています。近づいてからもう一度お試しください。',lr_not_enough_materials:'木材/石が不足',lr_cell_occupied:'そのマスには同種の建築物があります。位置/向きを調整してください',lr_too_many_buildings:'建築物の数が上限に達しています。これ以上は置けません。',lr_plot_free:'この土地はまだ誰も借りていません。',lr_renew_too_far_ahead:'更新上限（最大28日先まで）',lr_unknown_piece:'不明な建築物です。',lr_bad_grid:'そのマスは区画の外です。位置や向きを変えてもう一度お試しください。',lr_bad_name:'土地名は1〜16文字で入力してください。',lr_same_name:'今の土地名と同じです。別の名前を入力してください。',lr_name_taken:'その土地名はすでに使われています。別の名前をお試しください。',lr_house_not_found:'その家のモデルは見つからないか、すでに使用済みです。',lr_occupied:'その区画にはすでに建築物があります。全て撤去してから家を置いてください。',lr_out_of_plot:'区画の範囲外です。位置や向きを変えてもう一度お試しください。',lr_bad_orientation:'向きが不正です。位置/向きを調整してください',
+    land:'土地レンタルと建築',landTitle:'🏡 宅地（16×16m）',plotN:'{n}番地',plotFree:'借りられる空き地',plotMine:'自分の土地',plotOwner:'所有者 {name}',plotExpires:'有効期限：{date}',plotLeft:'残り{d}日{h}時間',plotRent:'土地を借りる {n}豆コイン/{d}日',plotRenew:'更新 +{d}日（{n}豆コイン）',plotRelease:'解約',plotRule:'ルール：{n}豆コインで{d}日間 · 一人1区画まで · 更新1回につき+{d}日 · 期限切れ／解約時は家が家モデルパックに収納され、新しい区画にワンクリックで設置したり、解体して材料の半分を回収したりできます · 途中解約でも返金なし · チームメイトも建築をお手伝いできます · 解体すると材料の半分が所有者に返ります。借りるのはゲーム内の区画で、現実の土地とは関係ありません。',plotDist:'ここから{d}m',plotNearHint:'区画のそばに立たないと、土地を借りたり更新・解約したり、建築したりできません。',plotBuildings:'建築物{n}件',build:'建築',buildTitle:'🔨 建築（2mグリッド）',buildOpen:'建築メニューを開く',rotate:'↻ 回転 (R)',level:'階',buildPlaceLabel:'設置 (V)',demolish:'解体 (X)',buildHint:'下のカテゴリ→部材を選ぶと半透明プレビューが出ます。緑＝設置可、赤＝設置不可（理由はステータス行）。ドラッグや方向ボタンで微調整でき、2mグリッドに吸着します。R回転、T階切替、V確定、Escでプレビュー取消。壁・ドア・窓・柵はマスの辺沿い。2階の壁と屋根は2階で。編集モードでマスを選んで解体すると材料の半分が返ります。',piece_foundation:'基礎',piece_floor:'床',piece_wall:'壁',piece_door_wall:'ドア付きの壁',piece_window_wall:'窓付きの壁',piece_fence:'柵',piece_roof:'屋根',piece_campfire:'焚き火',piece_chest:'収納箱',piece_table:'テーブル',landNeedAccount:'土地を借りて家を建てるにはアカウント登録が必要です（ゲストは見るだけです）',landOkRent:'土地を借りられました！建築メニューを開いて家を建てましょう。',landOkRenew:'土地の更新が完了しました',landOkRelease:'解約しました。家は家モデルパックに収納されました。',landExpired:'あなたの区画の期限が切れました。家は家モデルパックに収納されました。',buildOk:'配置しました',demolishOk:'解体しました。材料の半分が所有者に返却されました。',landFail:'操作に失敗しました：{r}',plotHint:'🏡 {n}番地 · {state} · Gキーで宅地を開く',gmPlots:'区画',gmClearPlot:'建築物を全て撤去',gmPlotFree:'空き地',lr_need_account:'アカウント登録が必要',lr_not_enough_coins:'豆コイン不足',lr_already_have_plot:'借りられるのは1人1区画までです。先に今の土地を解約してください。',lr_plot_taken:'この土地はすでに借りられています。',lr_not_owner:'あなたの土地ではありません。建築を手伝えるのは所有者のチームメイトだけです。',lr_too_far:'区画から離れすぎています。近づいてからもう一度お試しください。',lr_not_enough_materials:'木材/石が不足',lr_cell_occupied:'そのマスには同種の建築物があります。位置/向きを調整してください',lr_too_many_buildings:'建築物の数が上限に達しています。これ以上は置けません。',lr_plot_free:'この土地はまだ誰も借りていません。',lr_renew_too_far_ahead:'更新上限（最大28日先まで）',lr_unknown_piece:'不明な建築物です。',lr_bad_grid:'そのマスは区画の外です。位置や向きを変えてもう一度お試しください。',lr_bad_name:'土地名は1〜16文字で入力してください。',lr_same_name:'今の土地名と同じです。別の名前を入力してください。',lr_name_taken:'その土地名はすでに使われています。別の名前をお試しください。',lr_house_not_found:'その家のモデルは見つからないか、すでに使用済みです。',lr_occupied:'その区画にはすでに建築物があります。全て撤去してから家を置いてください。',lr_out_of_plot:'区画の範囲外です。位置や向きを変えてもう一度お試しください。',lr_bad_orientation:'向きが不正です。位置/向きを調整してください',
     settings:'設定',sensTitle:'感度',sensMouse:'マウス視点',sensTouch:'タッチスワイプ',sensZoom:'ズーム（ホイール/ピンチ）',
     keybindTitle:'キー割り当て',keybindHint:'ボタンをクリックしてから、割り当てたいキーを押してください。リストの順序が優先順位です（↑↓で変更）。同じキーを複数の操作に割り当てでき、押したときは優先順位の高い（番号の小さい）操作が先に実行されます。方向キーでの移動は常に有効です。Escキーでキャンセルできます。',
     keybindTouch:'タッチ操作の端末ではスティックとボタンを使うため、キー割り当てはできません。',pressKey:'キーを押してください…',
@@ -2007,6 +2103,58 @@ const FB_I18N={
   gmResetPasswordNeedUser:'登録済みプレイヤーを選択するか、ユーザー名を入力してください（ゲストにはパスワードがありません）'}};
 function ft(key){ const d=FB_I18N[lang]||FB_I18N['zh-CN'];
   return d[key]||FB_I18N['zh-CN'][key]||key; }
+/* 建造 UI 文案（四语，2026-12-31.3 家园式底部建造栏） */
+const BUILD_I18N={
+ 'zh-CN':{cat_wall:'🧱 墙体',cat_floor:'🟫 地板',cat_doorwin:'🚪 门窗',
+  cat_roof:'🏠 屋顶',cat_decor:'🪑 装饰',modeBuild:'🔨 建造',modeEdit:'✏️ 编辑',
+  confirmPlace:'✓ 确认放置',cancelPlace:'✕ 取消',followBtn:'◎ 跟随朝向',
+  dragPad:'✋ 按住拖动虚影 · 自动吸附 2 米网格',
+  statusOk:'✓ 绿色虚影：可以放置（{name} · {cost}）',
+  statusCancelled:'已取消预览：点选构件，或拖动/方向微调重新预览',
+  statusOut:'✕ 红色虚影：不在可建造地块内，走到自己的地里再放',
+  editHint:'编辑模式：方向按钮/拖动选格，红色格子是将拆除的建筑。',
+  editTarget:'✏️ 将拆除：{name}（{level}层）· 返还 {refund}',
+  demolishConfirm:'拆除「{name}」？返还一半材料（{refund}）给主人。放错不用怕：拆掉就能重建，试错成本低。',
+  trialHint:'预览、拖动、旋转都不花材料；确认放置才扣材料。放错可进「编辑」拆除，返还一半材料。',
+  levelBtn:'{n}层',refundNone:'无'},
+ 'zh-TW':{cat_wall:'🧱 牆體',cat_floor:'🟫 地板',cat_doorwin:'🚪 門窗',
+  cat_roof:'🏠 屋頂',cat_decor:'🪑 裝飾',modeBuild:'🔨 建造',modeEdit:'✏️ 編輯',
+  confirmPlace:'✓ 確認放置',cancelPlace:'✕ 取消',followBtn:'◎ 跟隨朝向',
+  dragPad:'✋ 按住拖動虛影 · 自動吸附 2 米網格',
+  statusOk:'✓ 綠色虛影：可以放置（{name} · {cost}）',
+  statusCancelled:'已取消預覽：點選構件，或拖動/方向微調重新預覽',
+  statusOut:'✕ 紅色虛影：不在可建造地塊內，走到自己的地裡再放',
+  editHint:'編輯模式：方向按鈕/拖動選格，紅色格子是將拆除的建築。',
+  editTarget:'✏️ 將拆除：{name}（{level}層）· 返還 {refund}',
+  demolishConfirm:'拆除「{name}」？返還一半材料（{refund}）給主人。放錯不用怕：拆掉就能重建，試錯成本低。',
+  trialHint:'預覽、拖動、旋轉都不花材料；確認放置才扣材料。放錯可進「編輯」拆除，返還一半材料。',
+  levelBtn:'{n}層',refundNone:'無'},
+ 'en':{cat_wall:'🧱 Walls',cat_floor:'🟫 Floors',cat_doorwin:'🚪 Doors & windows',
+  cat_roof:'🏠 Roofs',cat_decor:'🪑 Decor',modeBuild:'🔨 Build',modeEdit:'✏️ Edit',
+  confirmPlace:'✓ Confirm',cancelPlace:'✕ Cancel',followBtn:'◎ Follow facing',
+  dragPad:'✋ Hold & drag the ghost · snaps to the 2 m grid',
+  statusOk:'✓ Green ghost: can place ({name} · {cost})',
+  statusCancelled:'Preview cancelled — pick a piece, or drag/nudge to preview again',
+  statusOut:'✕ Red ghost: not on a buildable plot — stand on your plot first',
+  editHint:'Edit mode: pick a cell with the arrows or by dragging; the red cell is what will be demolished.',
+  editTarget:'✏️ Will demolish: {name} (floor {level}) · refunds {refund}',
+  demolishConfirm:'Demolish "{name}"? Half its materials ({refund}) go back to the owner. Misplaced it? Just demolish and rebuild — trial and error is cheap.',
+  trialHint:'Previewing, dragging and rotating cost nothing; materials are only spent on Confirm. Misplaced? Demolish in Edit mode for half the materials back.',
+  levelBtn:'Floor {n}',refundNone:'nothing'},
+ 'ja':{cat_wall:'🧱 壁',cat_floor:'🟫 床',cat_doorwin:'🚪 ドア・窓',
+  cat_roof:'🏠 屋根',cat_decor:'🪑 装飾',modeBuild:'🔨 建築',modeEdit:'✏️ 編集',
+  confirmPlace:'✓ 確定',cancelPlace:'✕ 取消',followBtn:'◎ 向きに追従',
+  dragPad:'✋ 長押しドラッグでプレビュー移動 · 2mグリッドに吸着',
+  statusOk:'✓ 緑のプレビュー：設置できます（{name} · {cost}）',
+  statusCancelled:'プレビューを取消しました。部材を選ぶか、ドラッグ/方向ボタンで再表示',
+  statusOut:'✕ 赤のプレビュー：建築できる区画の外です。自分の土地に入ってください',
+  editHint:'編集モード：方向ボタン/ドラッグでマスを選択。赤いマスが解体対象です。',
+  editTarget:'✏️ 解体対象：{name}（{level}階）· 返却 {refund}',
+  demolishConfirm:'「{name}」を解体しますか？材料の半分（{refund}）が所有者に返ります。置き間違えても解体して建て直せます。試行錯誤は低コストです。',
+  trialHint:'プレビュー・ドラッグ・回転は材料を消費しません。確定したときだけ消費します。置き間違えたら編集モードで解体すれば材料の半分が返ります。',
+  levelBtn:'{n}階',refundNone:'なし'}};
+function bt(key){ const d=BUILD_I18N[lang]||BUILD_I18N['zh-CN'];
+  return d[key]||BUILD_I18N['zh-CN'][key]||key; }
 /* 钓鱼图鉴/小游戏文案（四语） */
 const FISH_I18N={
  "zh-CN": {
@@ -2666,7 +2814,7 @@ const COOK_I18N={
  item_jiaozi:'餃子',item_niangao:'ニエンガオ（年糕）',item_zongzi:'ちまき',item_mooncake:'月餅',item_tangyuan:'タンユエン（湯圓）'}};
 function cookT(key){ const d=COOK_I18N[lang]||COOK_I18N['zh-CN'];
   return d[key]||COOK_I18N['zh-CN'][key]||key; }
-const BUILD_VERSION='2026-12-31.2'; // 版本标识：登录页/HUD 显示，排查缓存旧版
+const BUILD_VERSION='2026-12-31.3'; // 版本标识：登录页/HUD 显示，排查缓存旧版
 const DEFAULT_SERVER='wss://1-94-255-126.sslip.io';
 // 默认联机：无 ?server= 也连默认服务器（旧版无参数=单机，互相看不见的根因）；
 // ?server= 覆盖，?solo=1 才单机
@@ -2760,7 +2908,9 @@ function closeTopPanel(){
       closeFishMethod(); return true; }
     if(typeof cookOpen!=='undefined'&&cookOpen){ toggleCook(false); return true; }
     if(typeof craftOpen!=='undefined'&&craftOpen){ toggleCraft(false); return true; }
-    if(typeof Land!=='undefined'&&Land.buildOpen){ toggleBuild(false); return true; }
+    if(typeof Land!=='undefined'&&Land.buildOpen){
+      if(!Land.ghostOff){ cancelBuildPlacement(); return true; }
+      toggleBuild(false); return true; }
     if(vis('npcDialog')){ closeNpcDialog(); return true; }
     if(vis('wishDialog')){ closeWishDialog(); return true; }
     if(typeof settingsOpen!=='undefined'&&settingsOpen){
@@ -2935,7 +3085,7 @@ const TOUCH_TEXT={
   plotHint:'🏡 {n}号地 · {state} · 点「租地/宅基地」按钮互动',
   plotHintNamed:'🏡 {name} · {state} · 点「租地/宅基地」按钮互动',
   rotate:'↻ 旋转',buildPlaceLabel:'放置',demolish:'拆除',
-  buildHint:'走到自己的地里，面朝要放的格子（半透明预览），点放置。墙/门/窗/栅栏贴格子边，点「旋转」换方向；二层墙和屋顶切到 2 层。拆除拆离你最近的建筑，返还一半材料给主人。',
+  buildHint:'底部选分类→选构件，半透明虚影绿可放、红不可放（原因见状态行）；拖动虚影或方向按钮微调、自动吸附2米网格，点「旋转」换方向、点层数切层，点「确认放置」落位、「取消」撤预览。墙/门/窗/栅栏贴格子边；二层墙和屋顶切到2层。编辑模式选格拆除，返还一半材料。',
   animalHint:'点「抚摸」按钮抚摸{name}',animalFeedHint:'点「喂食」按钮喂{name}一条鱼',
   questTalk:'点「对话」按钮与{name}对话',wishTalk:'点「对话」按钮与{name}说话',
   wishTraceHint:'点「查看」按钮看看这里留下的东西',
@@ -2964,7 +3114,7 @@ const TOUCH_TEXT={
   plotHint:'🏡 {n}號地 · {state} · 點「租地/宅基地」按鈕互動',
   plotHintNamed:'🏡 {name} · {state} · 點「租地/宅基地」按鈕互動',
   rotate:'↻ 旋轉',buildPlaceLabel:'放置',demolish:'拆除',
-  buildHint:'走到自己的地裡，面朝要放的格子（半透明預覽），點放置。牆/門/窗/柵欄貼格子邊，點「旋轉」換方向；二層牆和屋頂切到 2 層。拆除拆離你最近的建築，返還一半材料給主人。',
+  buildHint:'底部選分類→選構件，半透明虛影綠可放、紅不可放（原因見狀態行）；拖動虛影或方向按鈕微調、自動吸附2米網格，點「旋轉」換方向、點層數切層，點「確認放置」落位、「取消」撤預覽。牆/門/窗/柵欄貼格子邊；二層牆和屋頂切到2層。編輯模式選格拆除，返還一半材料。',
   animalHint:'點「撫摸」按鈕撫摸{name}',animalFeedHint:'點「餵食」按鈕餵{name}一條魚',
   questTalk:'點「對話」按鈕與{name}對話',wishTalk:'點「對話」按鈕與{name}說話',
   wishTraceHint:'點「查看」按鈕看看這裡留下的東西',
@@ -2994,7 +3144,7 @@ const TOUCH_TEXT={
   plotHint:'🏡 Plot {n} · {state} · tap the Rent / Plot button',
   plotHintNamed:'🏡 {name} · {state} · tap the Rent / Plot button',
   rotate:'↻ Rotate',buildPlaceLabel:'Place',demolish:'Demolish',
-  buildHint:'Stand on your plot, face the target cell (ghost preview) and tap Place. Walls/doors/windows/fences sit on the cell edge; tap Rotate to turn. Switch to floor 2 for upper walls and roofs. Demolish removes the nearest building and refunds half its materials to the owner.',
+  buildHint:'Pick a category, then a piece. Green ghost = can place, red = cannot (reason in the status line). Drag the ghost or nudge with the arrows — it snaps to the 2 m grid. Tap Rotate to turn, tap a floor number to switch floors, Confirm to place, Cancel to drop the preview. Walls/doors/windows/fences sit on the cell edge; use floor 2 for upper walls and roofs. Edit mode demolishes by cell and refunds half the materials.',
   animalHint:'Tap Pet to pet the {name}',animalFeedHint:'Tap Feed to give the {name} a fish',
   questTalk:'Tap Talk to speak with {name}',wishTalk:'Tap Talk to speak with {name}',
   wishTraceHint:'Tap Look to see what was left here',
@@ -3025,7 +3175,7 @@ const TOUCH_TEXT={
   plotHint:'🏡 {n}番地 · {state} · 「土地を借りる／宅地」ボタンをタップ',
   plotHintNamed:'🏡 {name} · {state} · 「土地を借りる／宅地」ボタンをタップ',
   rotate:'↻ 回転',buildPlaceLabel:'設置',demolish:'解体',
-  buildHint:'自分の土地に入り、置きたいマスに向かって（半透明のプレビューを確認して）「設置」をタップしてください。壁・ドア・窓・柵はマスの辺に沿って置かれ、「回転」ボタンで向きを変えられます。2階の壁と屋根は2階に切り替えてから置いてください。「解体」では一番近い建築物が解体され、材料の半分が所有者に返却されます。',
+  buildHint:'下のカテゴリ→部材を選ぶと半透明プレビューが出ます。緑＝設置可、赤＝設置不可（理由はステータス行）。ドラッグや方向ボタンで微調整でき、2mグリッドに吸着します。「回転」で向き、「階」ボタンで階切替、「確定」で設置、「取消」でプレビューを消せます。壁・ドア・窓・柵はマスの辺沿い。2階の壁と屋根は2階で。編集モードでマスを選んで解体すると材料の半分が返ります。',
   animalHint:'「なでる」ボタンで{name}をなでる',animalFeedHint:'「餌をあげる」ボタンで{name}に魚をあげる',
   questTalk:'「話す」ボタンで{name}と話す',wishTalk:'「話す」ボタンで{name}に話しかける',
   wishTraceHint:'「見る」ボタンでここに残されたものを見る',
@@ -3428,6 +3578,13 @@ const BUILD_PIECES={ // 与服务端一致：group=同格同层占用槽，cost 
   chest:{group:'decor',cost:{wood:5,stone:1},icon:'📦'},
   table:{group:'decor',cost:{wood:3},icon:'🪑'}};
 const BUILD_PIECE_IDS=Object.keys(BUILD_PIECES);
+/* 底部建造栏分类（家园式）：墙/地板/门窗/屋顶/装饰，仅 UI 分组，
+   构件 id 与服务端协议不变 */
+const BUILD_CATS=[['wall',['wall','fence']],['floor',['foundation','floor']],
+  ['doorwin',['door_wall','window_wall']],['roof',['roof']],
+  ['decor',['campfire','chest','table']]];
+function buildCatOf(piece){ for(const [cat,ids] of BUILD_CATS)
+  if(ids.includes(piece)) return cat; return 'wall'; }
 function inPlotArea(x,z,margin){ return PLOTS.some(pl=>
   Math.abs(x-pl.x)<=pl.size/2+(margin||0)&&Math.abs(z-pl.z)<=pl.size/2+(margin||0)); }
 function plotRectDist(px,pz,plot){
@@ -7677,6 +7834,10 @@ addEventListener('keydown',e=>{
     const idx=['Digit1','Digit2','Digit3','Digit4'].indexOf(e.code);
     if(idx>=0){ chooseFishMethod(FISH_METHOD_IDS[idx]); return; }
   }
+  if(e.shiftKey&&ARROW_ACTIONS[e.code]&&started&&
+      typeof Land!=='undefined'&&Land.buildOpen){
+    nudgeBuild({ArrowUp:'up',ArrowDown:'down',ArrowLeft:'left',
+      ArrowRight:'right'}[e.code]); e.preventDefault(); return; }
   const act=actionForCode(e.code,typeof Land!=='undefined'&&Land.buildOpen);
   if(act) keys[act]=true;
   if(act==='run'&&e.code==='ShiftRight') keys.run=true;
@@ -7695,8 +7856,11 @@ addEventListener('keydown',e=>{
     const fi=nearestFarmAction(3);
     if(fi&&fi.action==='plant') cycleFarmSeed(); } // R 换当前种子（建造时 R 旋转）
   if(act==='buildLevel'&&started&&Land.buildOpen){ Land.level=Land.level?0:1; renderBuild(); }
-  if(act==='buildPlace'&&started&&Land.buildOpen) tryPlaceBuilding();
-  if(act==='buildDemolish'&&started&&Land.buildOpen) tryDemolishBuilding();
+  if(act==='buildPlace'&&started&&Land.buildOpen&&Land.mode==='build')
+    tryPlaceBuilding();
+  if(act==='buildDemolish'&&started&&Land.buildOpen){
+    if(Land.mode!=='edit'){ Land.mode='edit'; Land.ghostOff=false; renderBuild(); }
+    else tryDemolishBuilding(); }
   if(act==='view'&&started&&!e.repeat) toggleView();
   if(e.code==='Escape') closeTopPanel();
 });
@@ -10443,6 +10607,8 @@ $('marketBtn').onclick=()=>{ Sound.ui(); toggleEconomy(); };
    到期释放清建筑、退租不退钱；2 米网格模块化建造（10 件），
    主人/队友可建拆，拆除返还一半材料给主人。访客只能看。 */
 const Land={open:false,buildOpen:false,piece:'wall',rot:0,level:0,
+  cat:'wall',mode:'build',manual:null,ghostOff:false,grid:null,gridPlotId:null,
+  cellHi:null,statusText:'',
   selectedId:null,serverPlots:new Map(),rentCoins:PLOT_RENT_COINS,
   rentDays:PLOT_RENT_DAYS,maxBuildings:PLOT_MAX_BUILDINGS,
   houseModels:[], // 联机房屋模型包（welcome/land_result/land_notice 下发）
@@ -10964,8 +11130,9 @@ function toggleBuild(force){
   Land.buildOpen=(force!==undefined)?force:!Land.buildOpen;
   $('buildBar').style.display=Land.buildOpen?'block':'none';
   if(Land.buildOpen){ if(document.pointerLockElement) document.exitPointerLock();
+    Land.ghostOff=false; Land.cat=buildCatOf(Land.piece);
     Sound.ui(); renderBuild(); }
-  else clearGhost();
+  else { clearGhost(); clearBuildGuides(); }
 }
 function pieceCostText(piece){
   const c=BUILD_PIECES[piece].cost, parts=[];
@@ -10973,66 +11140,258 @@ function pieceCostText(piece){
   if(c.stone) parts.push('🪨'+c.stone);
   return parts.join(' ');
 }
+function refundCostText(type){ // 拆除返还一半（与服务端 floor(cost/2) 一致）
+  const c=BUILD_PIECES[type].cost, parts=[];
+  if(Math.floor((c.wood||0)/2)) parts.push('🪵'+Math.floor((c.wood||0)/2));
+  if(Math.floor((c.stone||0)/2)) parts.push('🪨'+Math.floor((c.stone||0)/2));
+  return parts.length?parts.join(' '):bt('refundNone');
+}
 function canAfford(piece){
   const c=BUILD_PIECES[piece].cost;
   return inventory.items.wood.count>=(c.wood||0)&&
     (inventory.ores.stone|0)>=(c.stone||0);
 }
+function buildLevelFor(piece){
+  return (BUILD_PIECES[piece].group==='structure'||
+    BUILD_PIECES[piece].group==='top')?Land.level:0;
+}
 function renderBuild(){
   const t=I18N[lang], grid=$('pieceGrid'); if(!grid) return;
+  const edit=Land.mode==='edit';
   $('t-buildTitle').textContent=t.buildTitle;
+  const mb=$('buildModeBuild'), me=$('buildModeEdit');
+  mb.textContent=bt('modeBuild'); me.textContent=bt('modeEdit');
+  mb.className=edit?'':'on'; me.className=edit?'on':'';
   $('buildRotate').textContent=tx('rotate',t.rotate);
-  $('buildLevel').textContent=t.level+'：'+(Land.level+1);
-  $('buildPlace').textContent=tx('buildPlaceLabel',t.buildPlaceLabel);
+  $('buildRotate').style.display=edit?'none':'';
+  $('buildRotateL').style.display=edit?'none':'';
+  $('buildLevelSeg').style.display=edit?'none':'flex';
+  const canLevel=BUILD_PIECES[Land.piece].group==='structure'||
+    BUILD_PIECES[Land.piece].group==='top';
+  for(const n of [1,2]){ const b=$('buildLevel'+n);
+    b.textContent=bt('levelBtn').replace('{n}',n);
+    b.className=Land.level===n-1?'on':'';
+    b.disabled=n===2&&!canLevel; }
+  $('buildFollow').textContent=bt('followBtn');
+  $('buildCancel').textContent=bt('cancelPlace');
+  $('buildPlace').textContent=bt('confirmPlace')+(isTouchUi()?'':' (V)');
+  $('buildPlace').style.display=edit?'none':'';
   $('buildDemolish').textContent=tx('demolish',t.demolish);
-  $('buildHint').textContent=tx('buildHint',t.buildHint);
-  grid.innerHTML='';
-  for(const id of BUILD_PIECE_IDS){
+  $('buildDemolish').style.display=edit?'':'none';
+  $('buildDrag').textContent=bt('dragPad');
+  $('buildHint').textContent=(edit?bt('editHint')
+    :tx('buildHint',t.buildHint))+' '+bt('trialHint');
+  // 分类页签
+  const cats=$('buildCats'); cats.innerHTML='';
+  cats.style.display=edit?'none':'flex';
+  for(const [cat,ids] of BUILD_CATS){
     const b=document.createElement('button');
-    b.className=Land.piece===id?'on':'';
-    b.disabled=!canAfford(id);
-    b.textContent=BUILD_PIECES[id].icon+' '+t['piece_'+id]+'\n'+pieceCostText(id);
-    b.style.whiteSpace='pre-line';
-    b.onclick=()=>{ Land.piece=id;
+    b.className=Land.cat===cat?'on':'';
+    b.textContent=bt('cat_'+cat);
+    b.onclick=()=>{ Land.cat=cat; Land.mode='build'; Land.ghostOff=false;
+      if(!ids.includes(Land.piece)){ Land.piece=ids[0];
+        if(BUILD_PIECES[Land.piece].group==='base'||
+           BUILD_PIECES[Land.piece].group==='decor') Land.level=0; }
+      Sound.ui(); renderBuild(); };
+    cats.appendChild(b);
+  }
+  // 当前分类的构件大卡；材料不够也能选（红色成本+状态行说明），
+  // 先预览再决定，试错不花材料
+  grid.innerHTML=''; grid.style.display=edit?'none':'flex';
+  const ids=(BUILD_CATS.find(c=>c[0]===Land.cat)||BUILD_CATS[0])[1];
+  for(const id of ids){
+    const b=document.createElement('button');
+    b.className=(Land.piece===id?'on':'')+(canAfford(id)?'':' cant');
+    const name=document.createElement('span');
+    name.textContent=BUILD_PIECES[id].icon+' '+t['piece_'+id];
+    const cost=document.createElement('span'); cost.className='pieceCost';
+    cost.textContent=pieceCostText(id);
+    b.appendChild(name); b.appendChild(cost);
+    b.onclick=()=>{ Land.piece=id; Land.ghostOff=false;
       if(BUILD_PIECES[id].group==='base'||BUILD_PIECES[id].group==='decor')
         Land.level=0;
       Sound.ui(); renderBuild(); };
     grid.appendChild(b);
   }
+  Land.ghostKey=''; // 分类/构件/层变化后强制刷新虚影
 }
-function buildTarget(){ // 面朝前方 3.2 米的格子（须在可建造地块内）
+function buildFacingCell(){ // 面朝前方 3.2 米的格子；地块外 6 米内钳到边缘格显红
   const tx=P.x+Math.sin(P.heading)*3.2, tz=P.z+Math.cos(P.heading)*3.2;
+  let best=null,bd=1e9;
   for(const plot of PLOTS){
-    if(Math.abs(tx-plot.x)>plot.size/2||Math.abs(tz-plot.z)>plot.size/2) continue;
-    const gx=Math.floor((tx-(plot.x-plot.size/2))/PLOT_CELL);
-    const gz=Math.floor((tz-(plot.z-plot.size/2))/PLOT_CELL);
-    if(gx<0||gx>=PLOT_GRID||gz<0||gz>=PLOT_GRID) return null;
-    return {plot,gx,gz,can:canBuildPlot(plot)};
+    const d=plotRectDist(tx,tz,plot);
+    if(d<bd){ bd=d; best=plot; }
   }
-  return null;
+  if(!best||bd>6) return null;
+  const gx=Math.max(0,Math.min(PLOT_GRID-1,
+    Math.floor((tx-(best.x-best.size/2))/PLOT_CELL)));
+  const gz=Math.max(0,Math.min(PLOT_GRID-1,
+    Math.floor((tz-(best.z-best.size/2))/PLOT_CELL)));
+  return {plot:best,gx,gz,inside:bd===0};
+}
+function buildTarget(){ // 手动选格（拖动/微调，吸附网格）优先，否则跟随朝向
+  if(Land.manual){
+    const plot=PLOTS.find(pl=>pl.id===Land.manual.plotId);
+    if(plot) return {plot,gx:Land.manual.gx,gz:Land.manual.gz,
+      inside:true,manual:true,can:canBuildPlot(plot)};
+    Land.manual=null;
+  }
+  const f=buildFacingCell(); if(!f) return null;
+  return {plot:f.plot,gx:f.gx,gz:f.gz,inside:f.inside,
+    can:canBuildPlot(f.plot)};
+}
+function buildValidity(target){ // 与服务端校验同口径（顺序：越界→主人→太远→占用→上限→材料）
+  const t=I18N[lang];
+  if(!target||!target.inside) return {ok:false,reason:bt('statusOut')};
+  if(!target.can){ const st=landPlotState(target.plot);
+    return {ok:false,reason:'✕ '+(st.owner?t.lr_not_owner:t.lr_plot_free)}; }
+  if(plotRectDist(P.x,P.z,target.plot)>10)
+    return {ok:false,reason:'✕ '+t.lr_too_far};
+  const level=buildLevelFor(Land.piece), st=landPlotState(target.plot);
+  if(st.buildings.some(b=>b.gx===target.gx&&b.gz===target.gz&&
+      b.level===level&&
+      BUILD_PIECES[b.type].group===BUILD_PIECES[Land.piece].group))
+    return {ok:false,reason:'✕ '+t.lr_cell_occupied};
+  if(st.buildings.length>=Land.maxBuildings)
+    return {ok:false,reason:'✕ '+t.lr_too_many_buildings};
+  if(!canAfford(Land.piece))
+    return {ok:false,reason:'✕ '+t.lr_not_enough_materials+
+      '（'+pieceCostText(Land.piece)+'）'};
+  return {ok:true,reason:''};
+}
+function setBuildStatus(text,ok){
+  if(Land.statusText===text) return;
+  Land.statusText=text;
+  const el=$('buildStatus'); if(!el) return;
+  el.textContent=text; el.className=ok?'ok':'bad';
+}
+function cancelBuildPlacement(){ // 取消预览（不退出建造栏）
+  Land.ghostOff=true; Land.manual=null;
+  clearGhost(); clearBuildGuides();
+  setBuildStatus(bt('statusCancelled'),false);
+  const p=$('buildPlace'); if(p) p.disabled=true;
+  const d=$('buildDemolish'); if(d) d.disabled=true;
+  Sound.ui();
+}
+function nudgeBuild(dir){ // 方向微调一格（相对朝向，吸附 2 米网格）
+  let target=buildTarget();
+  if(!target||!target.inside){
+    const f=buildFacingCell();
+    if(!f){ toast(bt('statusOut')); return; }
+    target={plot:f.plot,gx:f.gx,gz:f.gz,inside:true};
+  }
+  const sx=Math.sin(P.heading), sz=Math.cos(P.heading);
+  const fwd=Math.abs(sx)>Math.abs(sz)?[Math.sign(sx)||1,0]:[0,Math.sign(sz)||1];
+  const right=[-fwd[1],fwd[0]];
+  const step={up:fwd,down:[-fwd[0],-fwd[1]],right:right,
+    left:[-right[0],-right[1]]}[dir];
+  if(!step) return;
+  Land.manual={plotId:target.plot.id,
+    gx:Math.max(0,Math.min(PLOT_GRID-1,target.gx+step[0])),
+    gz:Math.max(0,Math.min(PLOT_GRID-1,target.gz+step[1]))};
+  Land.ghostOff=false; Sound.ui();
+}
+function editTarget(){ // 编辑模式拆除对象：手动选格优先（高层先拆），否则最近
+  if(Land.manual){
+    const plot=PLOTS.find(pl=>pl.id===Land.manual.plotId);
+    if(plot&&canBuildPlot(plot)){
+      const inCell=landPlotState(plot).buildings.filter(b=>
+        b.gx===Land.manual.gx&&b.gz===Land.manual.gz)
+        .sort((a,b)=>b.level-a.level);
+      if(inCell.length) return {plot,building:inCell[0]};
+    }
+    return null;
+  }
+  let best=null,bd=5.5*5.5;
+  for(const plot of PLOTS){
+    if(!canBuildPlot(plot)) continue;
+    for(const b of landPlotState(plot).buildings){
+      const pos=buildingWorldPos(plot,b);
+      const d=dist2(P.x,P.z,pos.x,pos.z);
+      if(d<bd){ bd=d; best={plot,building:b}; }
+    }
+  }
+  return best;
 }
 function clearGhost(){
   if(Land.ghost){ scene.remove(Land.ghost); Land.ghost=null; Land.ghostKey=''; }
 }
+function clearBuildGuides(){
+  if(Land.grid){ scene.remove(Land.grid); Land.grid=null; Land.gridPlotId=null; }
+  if(Land.cellHi){ scene.remove(Land.cellHi); Land.cellHi=null; }
+}
+function updateBuildGuides(plot,cell,ok,y){ // 网格 + 目标格高亮（绿可放/红不可）
+  if(Land.gridPlotId!==plot.id){
+    if(Land.grid) scene.remove(Land.grid);
+    const g=new THREE.GridHelper(plot.size,PLOT_GRID,0x9ad67e,0x9ad67e);
+    g.material.transparent=true; g.material.opacity=0.32;
+    g.material.depthWrite=false;
+    g.position.set(plot.x,0.07,plot.z); g.renderOrder=1;
+    scene.add(g); Land.grid=g; Land.gridPlotId=plot.id;
+  }
+  if(!Land.cellHi){
+    const hi=new THREE.Mesh(new THREE.PlaneGeometry(1.92,1.92),
+      new THREE.MeshBasicMaterial({color:0x4caf6d,transparent:true,
+        opacity:0.38,depthWrite:false,side:THREE.DoubleSide}));
+    hi.rotation.x=-Math.PI/2; hi.renderOrder=2;
+    scene.add(hi); Land.cellHi=hi;
+  }
+  const pos=buildingWorldPos(plot,cell);
+  Land.cellHi.position.set(pos.x,(y||0)+0.06,pos.z);
+  Land.cellHi.material.color.set(ok?0x4caf6d:0xd23b2a);
+}
 function updateGhost(){
-  if(!Land.buildOpen||!started){ clearGhost(); return; }
+  if(!Land.buildOpen||!started){ clearGhost(); clearBuildGuides(); return; }
+  const placeBtn=$('buildPlace'), demolishBtn=$('buildDemolish');
+  if(Land.ghostOff){ clearGhost(); clearBuildGuides();
+    setBuildStatus(bt('statusCancelled'),false);
+    if(placeBtn) placeBtn.disabled=true;
+    if(demolishBtn) demolishBtn.disabled=true;
+    return; }
+  if(Land.mode==='edit'){
+    clearGhost();
+    const et=editTarget(), cell=et
+      ?{plot:et.plot,gx:et.building.gx,gz:et.building.gz,inside:true}
+      :buildTarget();
+    if(!cell||!cell.inside){ clearBuildGuides();
+      setBuildStatus(bt('editHint')+' '+ft('demolishNone'),false); }
+    else{
+      updateBuildGuides(cell.plot,cell,false,
+        et?buildingY(et.building):0);
+      setBuildStatus(et
+        ?bt('editTarget').replace('{name}',I18N[lang]['piece_'+et.building.type])
+          .replace('{level}',et.building.level+1)
+          .replace('{refund}',refundCostText(et.building.type))
+        :ft('demolishNone'),!!et);
+    }
+    if(demolishBtn) demolishBtn.disabled=!et;
+    return;
+  }
   const target=buildTarget();
-  if(!target||!target.can){ clearGhost(); return; }
-  const level=(BUILD_PIECES[Land.piece].group==='structure'||
-    BUILD_PIECES[Land.piece].group==='top')?Land.level:0;
-  const key=[target.plot.id,target.gx,target.gz,Land.piece,Land.rot,level].join('|');
-  const pos=buildingWorldPos(target.plot,target);
+  if(!target){ clearGhost(); clearBuildGuides();
+    setBuildStatus(bt('statusOut'),false);
+    if(placeBtn) placeBtn.disabled=true;
+    return; }
+  const level=buildLevelFor(Land.piece), v=buildValidity(target);
+  updateBuildGuides(target.plot,target,v.ok,
+    buildingY({type:Land.piece,level}));
+  setBuildStatus(v.ok
+    ?bt('statusOk').replace('{name}',I18N[lang]['piece_'+Land.piece])
+      .replace('{cost}',pieceCostText(Land.piece))
+    :v.reason,v.ok);
+  if(placeBtn) placeBtn.disabled=!v.ok;
+  const key=[target.plot.id,target.gx,target.gz,Land.piece,Land.rot,
+    level,v.ok?1:0].join('|');
   if(key!==Land.ghostKey){
     clearGhost();
     const mesh=makeBuildingMesh(Land.piece);
-    const ok=canAfford(Land.piece)&&!landPlotState(target.plot).buildings.some(b=>
-      b.gx===target.gx&&b.gz===target.gz&&b.level===level&&
-      BUILD_PIECES[b.type].group===BUILD_PIECES[Land.piece].group);
     mesh.traverse(o=>{ if(o.isMesh){ o.material=o.material.clone();
       o.material.transparent=true; o.material.opacity=0.55;
       o.material.depthWrite=false;
-      if(o.material.emissive) o.material.emissive.set(ok?0x1d5c2e:0x7a1d12);
+      if(o.material.emissive)
+        o.material.emissive.set(v.ok?0x2e8b3a:0xa02010);
       o.castShadow=false; } });
+    const pos=buildingWorldPos(target.plot,target);
     mesh.position.set(pos.x,buildingY({type:Land.piece,level}),pos.z);
     mesh.rotation.y=Land.rot*Math.PI/2;
     scene.add(mesh); Land.ghost=mesh; Land.ghostKey=key;
@@ -11041,7 +11400,8 @@ function updateGhost(){
 function tryPlaceBuilding(){
   if(!started) return;
   const t=I18N[lang], target=buildTarget();
-  if(!target){ // 不在任何地块内：调整位置/朝向，不是「不是你的地」
+  if(Land.ghostOff){ toast(bt('statusCancelled')); return; }
+  if(!target||!target.inside){ // 不在任何地块内：调整位置/朝向，不是「不是你的地」
     toast(t.landFail.replace('{r}',t.lr_out_of_plot)); return; }
   if(!target.can){
     const st=landPlotState(target.plot);
@@ -11075,17 +11435,17 @@ function tryPlaceBuilding(){
 }
 function tryDemolishBuilding(){
   if(!started) return;
-  const t=I18N[lang];
-  let best=null,bd=5.5*5.5;
-  for(const plot of PLOTS){
-    if(!canBuildPlot(plot)) continue;
-    for(const b of landPlotState(plot).buildings){
-      const pos=buildingWorldPos(plot,b);
-      const d=dist2(P.x,P.z,pos.x,pos.z);
-      if(d<bd){ bd=d; best={plot,building:b}; }
-    }
-  }
+  const best=editTarget();
   if(!best){ toast(ft('demolishNone')); return; }
+  const name=I18N[lang]['piece_'+best.building.type];
+  mvConfirm(bt('demolishConfirm').replace('{name}',name)
+      .replace('{refund}',refundCostText(best.building.type)),
+    ()=>doDemolishBuilding(best),
+    {title:bt('modeEdit'),danger:true,
+     okText:tx('demolish',I18N[lang].demolish)});
+}
+function doDemolishBuilding(best){ // 协议不变：build_remove / 单机同规则
+  const t=I18N[lang];
   if(landOnline()){
     Net.send({type:'build_remove',plotId:best.plot.id,
       buildingId:best.building.id});
@@ -11256,9 +11616,40 @@ $('landBtn').onclick=()=>{ Sound.ui(); toggleLand(); };
 $('landClose').onclick=()=>toggleLand(false);
 $('buildClose').onclick=()=>toggleBuild(false);
 $('buildRotate').onclick=()=>{ Land.rot=(Land.rot+1)%4; Sound.ui(); };
-$('buildLevel').onclick=()=>{ Land.level=Land.level?0:1; Sound.ui(); renderBuild(); };
+$('buildRotateL').onclick=()=>{ Land.rot=(Land.rot+3)%4; Sound.ui(); };
+$('buildLevel1').onclick=()=>{ Land.level=0; Sound.ui(); renderBuild(); };
+$('buildLevel2').onclick=()=>{ Land.level=1; Sound.ui(); renderBuild(); };
 $('buildPlace').onclick=()=>tryPlaceBuilding();
 $('buildDemolish').onclick=()=>tryDemolishBuilding();
+$('buildCancel').onclick=()=>cancelBuildPlacement();
+$('buildFollow').onclick=()=>{ Land.manual=null; Land.ghostOff=false;
+  Sound.ui(); };
+$('buildModeBuild').onclick=()=>{ Land.mode='build'; Land.ghostOff=false;
+  Sound.ui(); renderBuild(); };
+$('buildModeEdit').onclick=()=>{ Land.mode='edit'; Land.ghostOff=false;
+  Sound.ui(); renderBuild(); };
+document.querySelectorAll('#buildNudge [data-nudge]').forEach(b=>{
+  b.onclick=()=>nudgeBuild(b.dataset.nudge); });
+{ // 拖动虚影：每 30px 一格（相对朝向），吸附网格；松手停在选格
+  const dragEl=$('buildDrag'); let drag=null;
+  dragEl.addEventListener('pointerdown',e=>{
+    drag={id:e.pointerId,x:e.clientX,y:e.clientY,ax:0,ay:0};
+    try{ dragEl.setPointerCapture(e.pointerId); }catch(_){}
+    dragEl.classList.add('dragging'); e.preventDefault(); });
+  dragEl.addEventListener('pointermove',e=>{
+    if(!drag||e.pointerId!==drag.id) return;
+    drag.ax+=e.clientX-drag.x; drag.ay+=e.clientY-drag.y;
+    drag.x=e.clientX; drag.y=e.clientY;
+    while(drag.ax>=30){ nudgeBuild('right'); drag.ax-=30; }
+    while(drag.ax<=-30){ nudgeBuild('left'); drag.ax+=30; }
+    while(drag.ay<=-30){ nudgeBuild('up'); drag.ay+=30; }
+    while(drag.ay>=30){ nudgeBuild('down'); drag.ay-=30; }
+    e.preventDefault(); });
+  const endDrag=e=>{ if(drag&&e.pointerId===drag.id){
+    drag=null; dragEl.classList.remove('dragging'); } };
+  dragEl.addEventListener('pointerup',endDrag);
+  dragEl.addEventListener('pointercancel',endDrag);
+}
 refreshAllPlots();
 
 /* ============ 种田系统（2026-12-30，村镇共享协议） ============
@@ -14561,6 +14952,7 @@ window.__maodou={resources,nodes,houses,colliders,inventory,player:P,bikes,Sound
   get TouchLayout(){return TouchLayout;},
   renderRename,updateResetVisibility,View,toggleView,setViewMode,isFirstPerson,renderViewUi,
   landPlotState,canBuildPlot,buildTarget,tryPlaceBuilding,tryDemolishBuilding,
+  BUILD_CATS,buildCatOf,buildValidity,nudgeBuild,cancelBuildPlacement,editTarget,
   Farm,FARM_CROPS,FARM_ITEM_IDS,farmCellCenter,nearestFarmAction,doFarmAction,
   farmHintText,cycleFarmSeed,buyAtShop,itemName,itemOwned,
   Ranch,RANCH_KINDS,ranchPenCenter,nearestRanchAction,doRanchAction,
