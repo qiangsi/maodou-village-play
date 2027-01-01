@@ -19,7 +19,7 @@ import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
 const WS_GUID = '258EAFA5-E914-47DA-95CA-C5AB0DC85B11';
-const SERVER_VERSION = '2026-12-31.2'; // 与游戏 BUILD_VERSION 对齐（GM 总览展示）
+const SERVER_VERSION = '2027-01-01.1'; // 与游戏 BUILD_VERSION 对齐（GM 总览展示）
 const UID_SCHEME = 2; // uid 方案标记：2=从 0001 起（旧方案 10001 起，无标记数据启动时一次性重编号）
 const BOUND = 990;                 // 核心区坐标钳制（米）；扩图时放宽并同步资源清单坐标校验
 /* ---- 扩图分片（2026-12-24）：500m chunk + AOI 兴趣区域 ----

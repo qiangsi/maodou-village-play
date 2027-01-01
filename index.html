@@ -2656,7 +2656,7 @@ const RANCH_I18N={
  ranchFail:'养殖失败：{r}',
  rr_need_account:'注册账号后才能养殖',rr_not_owner:'这不是你的地块',
  rr_not_owner_or_teammate:'只有主人或主人队友能喂食',rr_too_far:'离圈舍太远，走近再操作',
- rr_too_far_shop:'成年动物要到乔村收购站旁才能出售（出生点旁）',sellAdult:'出售成年动物（在收购站旁）',
+ rr_too_far_shop:'成年动物要到乔村收购站旁才能出售（出生点旁）',sellAdult:'出售成年动物（在收购站旁）',sellAdultError:'成年动物出售区显示失败，请刷新重试，动物还在',
  rr_plot_free:'地块还没租',rr_unknown_plot:'地块不存在',rr_unknown_kind:'不认识这种动物',
  rr_unknown_animal:'这只动物不存在',rr_pen_full:'圈舍满了（最多 {max} 只）',
  rr_not_enough_young:'没有这种幼崽，去收购站买',rr_no_feed:'没有作物可喂',
@@ -2680,7 +2680,7 @@ const RANCH_I18N={
  ranchFail:'養殖失敗：{r}',
  rr_need_account:'註冊帳號後才能養殖',rr_not_owner:'這不是你的地塊',
  rr_not_owner_or_teammate:'只有主人或主人隊友能餵食',rr_too_far:'離圈舍太遠，走近再操作',
- rr_too_far_shop:'成年動物要到喬村收購站旁才能出售（出生點旁）',sellAdult:'出售成年動物（在收購站旁）',
+ rr_too_far_shop:'成年動物要到喬村收購站旁才能出售（出生點旁）',sellAdult:'出售成年動物（在收購站旁）',sellAdultError:'成年動物出售區顯示失敗，刷新再試，動物還在',
  rr_plot_free:'地塊還沒租',rr_unknown_plot:'地塊不存在',rr_unknown_kind:'不認識這種動物',
  rr_unknown_animal:'這隻動物不存在',rr_pen_full:'圈舍滿了（最多 {max} 隻）',
  rr_not_enough_young:'沒有這種幼崽，去收購站買',rr_no_feed:'沒有作物可餵',
@@ -2704,7 +2704,7 @@ const RANCH_I18N={
  ranchFail:'Ranching failed: {r}',
  rr_need_account:'Register an account to ranch',rr_not_owner:'This is not your plot',
  rr_not_owner_or_teammate:'Only the owner or their teammates can feed',rr_too_far:'Too far from the pen — walk closer',
- rr_too_far_shop:'Adult animals can only be sold at the buy-back stall in Qiaocun (near spawn)',sellAdult:'Sell adult animals (at the stall)',
+ rr_too_far_shop:'Adult animals can only be sold at the buy-back stall in Qiaocun (near spawn)',sellAdult:'Sell adult animals (at the stall)',sellAdultError:'The sell-adult section failed to load — refresh and retry; your animals are safe',
  rr_plot_free:'Plot is not rented',rr_unknown_plot:'No such plot',rr_unknown_kind:'Unknown animal',
  rr_unknown_animal:'No such animal',rr_pen_full:'Pen is full (max {max})',
  rr_not_enough_young:'No such young animal — buy one at the stall',rr_no_feed:'No crops to feed',
@@ -2728,7 +2728,7 @@ const RANCH_I18N={
  ranchFail:'畜産に失敗：{r}',
  rr_need_account:'畜産にはアカウント登録が必要です',rr_not_owner:'あなたの土地ではありません',
  rr_not_owner_or_teammate:'餌やりは所有者かチームメイトのみ',rr_too_far:'畜舎から遠すぎます。近づいてください',
- rr_too_far_shop:'成体の売却は喬村の買取所のそば（スポーン地点の近く）でのみできます',sellAdult:'成体を売る（買取所のそば）',
+ rr_too_far_shop:'成体の売却は喬村の買取所のそば（スポーン地点の近く）でのみできます',sellAdult:'成体を売る（買取所のそば）',sellAdultError:'成体売却の表示に失敗しました。もう一度開いてください。動物は消えません',
  rr_plot_free:'土地が借りられていません',rr_unknown_plot:'土地がありません',rr_unknown_kind:'知らない動物です',
  rr_unknown_animal:'その動物はいません',rr_pen_full:'畜舎がいっぱいです（最大 {max} 匹）',
  rr_not_enough_young:'その子動物がいません。買取所で買ってください',rr_no_feed:'あげられる作物がありません',
@@ -2814,7 +2814,7 @@ const COOK_I18N={
  item_jiaozi:'餃子',item_niangao:'ニエンガオ（年糕）',item_zongzi:'ちまき',item_mooncake:'月餅',item_tangyuan:'タンユエン（湯圓）'}};
 function cookT(key){ const d=COOK_I18N[lang]||COOK_I18N['zh-CN'];
   return d[key]||COOK_I18N['zh-CN'][key]||key; }
-const BUILD_VERSION='2026-12-31.3'; // 版本标识：登录页/HUD 显示，排查缓存旧版
+const BUILD_VERSION='2027-01-01.1'; // 版本标识：登录页/HUD 显示，排查缓存旧版
 const DEFAULT_SERVER='wss://1-94-255-126.sslip.io';
 // 默认联机：无 ?server= 也连默认服务器（旧版无参数=单机，互相看不见的根因）；
 // ?server= 覆盖，?solo=1 才单机
@@ -10422,7 +10422,14 @@ function renderEconomy(){
         shop.appendChild(row);
       }
     }
-  }catch(e){}
+  }catch(e){
+    // 禁止静默兜底：出售区异常须 warn + 面板明示，不能整区悄悄消失
+    console.warn('[maodou] sell-adult shop section failed',e);
+    try{ shop.appendChild(econEl('div','⚠ '+ranchT('sellAdultError'))); }
+    catch(e2){ console.warn('[maodou] sell-adult error notice failed',e2);
+      try{ shop.appendChild(econEl('div','⚠ Sell-adult section failed to load — refresh and retry; your animals are safe')); }
+      catch(e3){ console.warn('[maodou] sell-adult fallback notice failed',e3); } }
+  }
   // 玩家交易
   const tb=$('tradeBox'); tb.innerHTML='';
   if(!econAccountOk()) tb.appendChild(econEl('div',t.econNeedOnline+' · '+t.needAccountFeature));
