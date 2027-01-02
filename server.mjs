@@ -19,7 +19,7 @@ import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
 const WS_GUID = '258EAFA5-E914-47DA-95CA-C5AB0DC85B11';
-const SERVER_VERSION = '2027-01-01.1'; // 与游戏 BUILD_VERSION 对齐（GM 总览展示）
+const SERVER_VERSION = '2027-01-02.1'; // 与游戏 BUILD_VERSION 对齐（GM 总览展示）
 const UID_SCHEME = 2; // uid 方案标记：2=从 0001 起（旧方案 10001 起，无标记数据启动时一次性重编号）
 const BOUND = 990;                 // 核心区坐标钳制（米）；扩图时放宽并同步资源清单坐标校验
 /* ---- 扩图分片（2026-12-24）：500m chunk + AOI 兴趣区域 ----
@@ -1812,6 +1812,73 @@ export function createGameServer({ log = console.log, busSpeed = 13, busDwellMs 
       action: 'change_password', ...issued });
   }
 
+
+  /* ---- 一次性测试预置（2027-01-02，用户选 A；验收后删此段） ----
+     背景：GM 后台只有 gm_grant（发币/物品）与 gm_clear_plot（清建筑），
+     没有发地块/成年动物的指令，且 GM 身份=MAODOUA 账号密码、无单独
+     GM 密码。等效路：EdamameTester 下次登录 hello 时服务端一次性预置
+     汤圆材料+地块+成年鸡，节日任务保持未领；account.preset20270102
+     落盘标记防重复，材料用补足到下限（重试不刷）。全程写 gmAudit+日志，
+     失败（无空地/圈舍满）显眼 log 且不置标记、下次登录重试。 */
+  function applyTestPreset20270102(player, account) {
+    if (!account || player.usernameLower !== 'edamametester') return null;
+    if (account.preset20270102) return null;
+    expirePlots();
+    // 汤圆材料 wheat1+egg1，补足到 3 份；cabbage 3 份作喂食料
+    for (const [item, floor] of [['wheat',3],['egg',3],['cabbage',3]])
+      if ((player.farm[item] | 0) < floor) player.farm[item] = floor;
+    // 地块：已有则保留，否则第一块空地免租金租 7 天（GM 预置等效）
+    let plotId = myPlotId(player.usernameLower);
+    if (!plotId) {
+      const free = PLOTS.find(pl => !world.plots.has(pl.id));
+      if (!free) {
+        log('[maodou] 预置失败：无空地块，EdamameTester 下次登录重试');
+        persistPlayer(player); saveDataNow();
+        return { ok:false, reason:'no_free_plot' };
+      }
+      world.plots.set(free.id, { ownerLower:player.usernameLower,
+        ownerName:account.displayName, uid:account.uid ?? null, name:null,
+        rentedAt:Date.now(), expiresAt:Date.now() + plotRentMs, buildings:[] });
+      plotId = free.id;
+      broadcast({ type:'plot_update', action:'rent', plot:publicPlot(free),
+        by:player.usernameLower });
+    }
+    // 成年动物：该地块已有成年则保留，否则放一只成年鸡（可收蛋/可出售验 too_far_shop）
+    if (!world.ranch[plotId]) world.ranch[plotId] = { animals:{} };
+    const animals = world.ranch[plotId].animals;
+    let adultId = Object.keys(animals).find(id =>
+      RANCH_KINDS[animals[id].kind] && (animals[id].progress || 0) >= 1) || null;
+    if (!adultId) {
+      if (Object.keys(animals).length >= RANCH_MAX_PER_PLOT) {
+        log(`[maodou] 预置失败：${plotId} 圈舍已满且无成年动物，下次登录重试`);
+        persistPlayer(player); saveDataNow();
+        return { ok:false, reason:'ranch_full_no_adult', plotId };
+      }
+      const seq = world.nextAnimalSeq++;
+      adultId = 'a' + seq;
+      animals[adultId] = { kind:'chicken', progress:1, fedUntil:0,
+        productReady:true, nextProductAt:0,
+        seed:(seq * 1103515245 + 12345) & 0x7fffffff };
+      broadcastRanch();
+    }
+    // 节日任务保持未领：已领则清掉本届记录（ready 保留，可直接领）
+    const tasks = ensureFestivalTasks(account);
+    let festivalReset = false;
+    if (tasks['new_year:2027'] && tasks['new_year:2027'].state === 'claimed') {
+      delete tasks['new_year:2027']; festivalReset = true;
+    }
+    account.preset20270102 = { at:Date.now(), plotId, adultId, festivalReset };
+    world.gmAudit.push({ ts:Date.now(), gm:'preset-20270102', action:'grant',
+      target:account.username,
+      detail:`wheat/egg/cabbage>=3 plot=${plotId} adult=${adultId} festivalReset=${festivalReset}` });
+    if (world.gmAudit.length > 500)
+      world.gmAudit.splice(0, world.gmAudit.length - 500);
+    persistPlayer(player); saveDataNow();
+    log(`[maodou] 测试预置完成 EdamameTester plot=${plotId} adult=${adultId} festivalReset=${festivalReset}`);
+    return { ok:true, plotId, adultId, festivalReset,
+      festivalTask:festivalTaskFor(player) };
+  }
+
   function handleHello(conn, msg) {
     if (conn.player) return; // 重复 hello 忽略
     // 三期：带有效 token（或刚 auth 成功）= 账号玩家，背包/位置以服务端账号为准，
@@ -1863,6 +1930,7 @@ export function createGameServer({ log = console.log, busSpeed = 13, busDwellMs 
       conn,
     };
     player.title = player.titles.length ? player.titles[player.titles.length - 1] : null;
+    const testPreset = applyTestPreset20270102(player, account); // 一次性预置，见上
     // 烹饪恢复：账号未完成的一锅继续计时；离线期间已到时则直接入包
     let cookDoneOffline = null;
     if (account && account.cooking && COOK_RECIPES[account.cooking.recipeId] &&
@@ -1927,6 +1995,7 @@ export function createGameServer({ log = console.log, busSpeed = 13, busDwellMs 
       // 季节节日：当前季节作物倍率 + 节日任务状态（旧客户端忽略）
       seasonCropFactors: seasonCropFactors(currentSeasonFestival().season),
       festivalTask: festivalTaskFor(player),
+      testPreset,
       land: (expirePlots(), landSnapshot(account)), // 五期地块快照+本人房屋模型包（旧客户端忽略）
       npcs: NPCS, // 六期 NPC 清单（巡逻确定性函数，客户端同公式推算）
       env: envSnapshot(), // 七期昼夜/天气（旧客户端忽略）
